@@ -1,6 +1,6 @@
 class_name Fx extends Node3D
 # tyre smoke, skid marks and paint splashes (pooled, drawn with three MultiMeshes)
-var P: Play; var sm: MultiMesh; var sk: MultiMesh; var pm: MultiMesh; var S := []; var si := 0; var ki := 0; var pi := 0; var ct := 0.0; var last := {}
+var P: Play; var sm: MultiMesh; var sk: MultiMesh; var pm: MultiMesh; var S := []; var si := 0; var ki := 0; var pi := 0; var ct := 0.0; var last := {}; var mb: Material; var qb: QuadMesh
 const NS := 60; const NK := 420; const NP := 40
 func _mm(n: int, m: Mesh, mat: Material) -> MultiMesh:
 	var i := MultiMeshInstance3D.new(); var q := MultiMesh.new(); q.transform_format = MultiMesh.TRANSFORM_3D; q.use_colors = true; q.mesh = m; q.instance_count = n; i.multimesh = q; i.material_override = mat; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.custom_aabb = AABB(Vector3(-1e5,-1e3,-1e5),Vector3(2e5,3e3,2e5)); add_child(i)
@@ -8,9 +8,13 @@ func _mm(n: int, m: Mesh, mat: Material) -> MultiMesh:
 	return q
 func setup(p: Play) -> void:
 	P = p; var g := GradientTexture2D.new(); g.width = 64; g.height = 64; g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5,0.5); g.fill_to = Vector2(0.5,0.0); var r := Gradient.new(); r.colors = PackedColorArray([Color(1,1,1,0.9),Color(1,1,1,0.45),Color(1,1,1,0)]); r.offsets = PackedFloat32Array([0,0.5,1]); g.gradient = r
-	var m := StandardMaterial3D.new(); m.albedo_texture = g; m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.billboard_keep_scale = true; sm = _mm(NS,QuadMesh.new(),m); for k in NS: S.append([Vector3.ZERO,Vector3.ZERO,9.0,1.0])
+	var m := StandardMaterial3D.new(); m.albedo_texture = g; m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.billboard_keep_scale = true; mb = m; qb = QuadMesh.new(); sm = _mm(NS,qb,m); for k in NS: S.append([Vector3.ZERO,Vector3.ZERO,9.0,1.0])
 	var k2 := StandardMaterial3D.new(); k2.vertex_color_use_as_albedo = true; k2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; k2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; k2.cull_mode = BaseMaterial3D.CULL_DISABLED; k2.render_priority = 1; var pl := PlaneMesh.new(); pl.size = Vector2(1,1); sk = _mm(NK,pl,k2)
 	var k3 := StandardMaterial3D.new(); k3.albedo_texture = g; k3.vertex_color_use_as_albedo = true; k3.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; k3.alpha_scissor_threshold = 0.3; k3.cull_mode = BaseMaterial3D.CULL_DISABLED; pm = _mm(NP,pl,k3)
+func cloud(n: int) -> MultiMeshInstance3D:
+	var i := MultiMeshInstance3D.new(); var q := MultiMesh.new(); q.transform_format = MultiMesh.TRANSFORM_3D; q.use_colors = true; q.mesh = qb; q.instance_count = n; i.multimesh = q; i.material_override = mb; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.custom_aabb = AABB(Vector3(-8,-2,-8),Vector3(16,10,16))
+	for k in n: q.set_instance_transform(k,Transform3D(Basis().scaled(Vector3.ONE*0.0001),Vector3.ZERO))
+	return i
 func puff(p: Vector3, a := 1.0) -> void: S[si] = [p+Vector3(randf_range(-0.2,0.2),0.25,randf_range(-0.2,0.2)),Vector3(randf_range(-0.7,0.7),randf_range(0.7,1.5),randf_range(-0.7,0.7)),0.0,a]; si = (si+1)%NS
 func tick(dt: float) -> void:
 	var night: float = P.sky.night if P.sky else 0.0; var g := lerpf(0.92,0.30,night)

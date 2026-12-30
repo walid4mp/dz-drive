@@ -1,0 +1,2 @@
+# all human meshes, 4 processes
+cd /home/user/dz-drive-game; for i in 0 1 2 3; do PART=$i/4 timeout 100 /opt/godot/godot --headless -s scripts/bake_humans.gd > /tmp/bh$i.txt 2>&1 & done; wait; grep -hE "SCRIPT|Parse|Failed" /tmp/bh?.txt | head; cp /home/user/dz-tools/hraw/joints.json human/; for f in human/*.res; do n=$(basename $f .res); [ -f /home/user/dz-tools/hraw/${n#lo_}.raw ] || { echo "stale $n"; rm $f; }; done; du -sh human; ls -S human/*.res | head -5 | xargs ls -la | awk '{print $5,$9}'

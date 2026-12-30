@@ -1,6 +1,6 @@
 extends Node
 # LAN rooms: ENet for state, UDP broadcast for discovery.
-const PORT := 27015; const DPORT := 27016; const VER := 3
+const PORT := 27015; const DPORT := 27016; const VER := 4
 var peers := {}   # id -> {info:Array, st:Array, t:msec}
 var active := false; var hosting := false; var rooms := {}; var udp: PacketPeerUDP; var tick := 0.0
 signal joined(region: int); signal failed; signal ended; signal said(name: String, idx: int); signal event(id: int, k: String, v)
@@ -9,7 +9,7 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(func(id): peers.erase(id))
 	multiplayer.connection_failed.connect(func(): leave(); failed.emit())
 	multiplayer.server_disconnected.connect(func(): leave(); ended.emit())
-func my_info() -> Array: var o: Dictionary = G.s.own[G.s.car]; return [str(G.s.name).left(16),G.s.car,int(o.c),int(o.w),int(o.s),int(o.p),G.s.look.duplicate(),o.get("t",[0,0,0,0])]
+func my_info() -> Array: var o: Dictionary = G.s.own[G.s.car]; return [str(G.s.name).left(16),G.s.car,int(o.c),int(o.w),int(o.s),int(o.p),G.s.look.duplicate(),o.get("t",[0,0,0,0,0]),Gear.ids().map(func(k): return int(G.s.icol.get(k,Gear.ITEMS[k].col)))]
 func host() -> bool:
 	leave(); var p := ENetMultiplayerPeer.new(); if p.create_server(PORT,7) != OK: return false
 	multiplayer.multiplayer_peer = p; active = true; hosting = true; udp = PacketPeerUDP.new(); udp.set_broadcast_enabled(true); return true
@@ -40,13 +40,12 @@ func push_info() -> void: if ok(): _info.rpc(my_info())
 func say(i: int) -> void: if ok(): _say.rpc(i); said.emit(G.s.name,i)
 func set_region(r: int) -> void: if hosting and ok(): _room.rpc(r,VER)
 @rpc("any_peer","reliable") func _info(a: Array) -> void:
-	var id := multiplayer.get_remote_sender_id(); if a.size() != 8 or not a[7] is Array or a[7].size() != 4 or not a[6] is Dictionary or not CarVis.SPEC.has(str(a[1])): return
-	var lk: Dictionary = G.defaults().look; var lim := {"f":1,"skin":3,"hair":4,"hc":5,"top":3,"tc":7,"pants":3,"glasses":1,"beard":1}
-	for k in lim: lk[k] = clampi(int(a[6].get(k,0)),0,lim[k])
-	var e: Dictionary = peers.get(id,{"st":[],"t":0}); e["info"] = [str(a[0]).left(16),str(a[1]),clampi(int(a[2]),0,9),clampi(int(a[3]),0,4),clampi(int(a[4]),0,3),clampi(int(a[5]),0,7),lk,a[7].map(func(x): return clampi(int(x),0,3))]; e["dirty"] = true; peers[id] = e
+	var id := multiplayer.get_remote_sender_id(); if a.size() != 9 or not a[7] is Array or a[7].size() != 5 or not a[8] is Array or a[8].size() != Gear.ITEMS.size() or not a[6] is Dictionary or not CarVis.SPEC.has(str(a[1])): return
+	var lk := Wear.clean(a[6])
+	var e: Dictionary = peers.get(id,{"st":[],"t":0}); e["info"] = [str(a[0]).left(16),str(a[1]),clampi(int(a[2]),0,9),clampi(int(a[3]),0,7),clampi(int(a[4]),0,3),clampi(int(a[5]),0,7),lk,a[7].map(func(x): return clampi(int(x),0,3) if x is int or x is float else 0),a[8].map(func(x): return clampi(int(x),0,15) if x is int or x is float else 0)]; e["dirty"] = true; peers[id] = e
 @rpc("any_peer","unreliable_ordered") func _state(a: Array) -> void:
-	var id := multiplayer.get_remote_sender_id(); if a.size() != 11 or not a[0] is Vector3 or not a[0].is_finite() or not a[5] is Vector3 or not a[5].is_finite() or not peers.has(id): return
-	for k in [1,3,4,6,7,8,9,10]: if not (a[k] is float or a[k] is int) or not is_finite(a[k]): return
+	var id := multiplayer.get_remote_sender_id(); if a.size() != 12 or not a[0] is Vector3 or not a[0].is_finite() or not a[5] is Vector3 or not a[5].is_finite() or not peers.has(id): return
+	for k in [1,3,4,6,7,8,9,10,11]: if not (a[k] is float or a[k] is int) or not is_finite(a[k]): return
 	if not a[2] is bool: return
 	peers[id].st = a; peers[id].t = Time.get_ticks_msec()
 @rpc("any_peer","reliable") func _say(i: int) -> void:
@@ -54,8 +53,8 @@ func set_region(r: int) -> void: if hosting and ok(): _room.rpc(r,VER)
 @rpc("authority","reliable") func _room(r: int, v: int) -> void: if v == VER: joined.emit(clampi(r,0,7))
 
 # seat requests, help, shared destinations: checked by the receiver, never about money
-const EV := ["ask","inv","want","seat","no","left","off","help","dest","call","hang"]
+const EV := ["ask","inv","want","seat","no","left","off","help","dest","call","hang","smoke","ball","splat"]
 func send(id: int, k: String, v = 0) -> void: if ok() and peers.has(id): _ev.rpc_id(id,k,v)
 @rpc("any_peer","reliable") func _ev(k: String, v) -> void:
-	var id := multiplayer.get_remote_sender_id(); if not k in EV or not peers.has(id) or not (v is int or v is Vector3): return
+	var id := multiplayer.get_remote_sender_id(); if not k in EV or not peers.has(id) or not (v is int or v is Vector3 or v is Array and v.size() <= 7 and v.all(func(x): return x is float and is_finite(x))): return
 	event.emit(id,k,v)

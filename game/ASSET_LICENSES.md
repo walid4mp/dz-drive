@@ -1,0 +1,74 @@
+# تراخيص الأصول
+
+كل أصل داخل اللعبة مذكور هنا مع مصدره وصاحبه وترخيصه. الأصول الخارجية ثلاثية الأبعاد المستعملة كلها **CC0** (تسمح بالاستعمال التجاري والتعديل دون شرط).
+
+> **تنبيه عن أسماء السيارات:** المجسمات من صنع هذا المشروع ولا تحمل أي شعار شركة. لكن أسماء مثل Clio وGolf وM3 وتصاميمها ملك لأصحابها، وترخيص المجسم لا يغطي ذلك. قبل النشر التجاري احصل على إذن الشركات، أو اجعل `REAL := false` في `scripts/game.gd` فتظهر أسماء مخترعة بدلًا منها. الأشكال تبقى مستوحاة من سيارات حقيقية، لذلك يفيد رأي قانوني.
+
+## أصول خارجية مدمجة في اللعبة
+
+### الشخصيات والشعر والملابس (`human/`)
+المصدر: مكتبة MakeHuman/MPFB المجتمعية، مأخوذة من https://github.com/ffunch/vrm-avatar-maker (النسخة `1435345c`، ملف `ASSETS.md` فيها يذكر الترخيص لكل قطعة). عُدّلت كلها: أُعيد قياسها على الجسم وقُلّل عدد مثلثاتها ولُوّنت من جديد. الموقع الأصلي: http://www.makehumancommunity.org
+
+| القطعة | المؤلف | الترخيص |
+|---|---|---|
+| الجسم، البشرة، العيون، الرموش، الحواجب | MakeHuman team | CC0 |
+| شعر: short01–04, afro01, bob01, bob02, long01, ponytail01, braid01 | MakeHuman team | CC0 |
+| شعر: culturalibre_hair_05 | culturalibre | CC0 |
+| شعر: cortu_short_messy_hair, cortu_straight_bangs؛ سروال cargo | Cortu Johnstone | CC0 |
+| شعر: toigo_curled_under_bob | MRT | CC0 |
+| لحى وشارب: rehmanpolanski_*, beard_goatee | Rehman Polanski | CC0 |
+| أطقم رجالية ونسائية: male_casualsuit01/03/04/05, male_elegantsuit01, male_worksuit01, female_casualsuit01, female_elegantsuit01, female_sportsuit01 | MakeHuman team | CC0 |
+| أحذية shoes01, 03, 04, 05, 06؛ قبعة fedora | MakeHuman team | CC0 |
+| قمصان وسراويل وفساتين وأحذية toigo_* (sweater, t-shirt, wool pants, harem pants, skirts, dresses, ankle boots, cloth shoes, round glasses) | MRT | CC0 |
+| namuhekam_male_polo_shirt | Namuhekam | CC0 |
+| donitz_monk_robe وغطاء رأسها (أساس القشابية والبرنوس) | Donitz | CC0 |
+| mindfront_kimono (أساس القفطان والجبة) | Mindfront | CC0 |
+| matcreator_mc-skinsuit وours_space_suit المشتق منه (أساس بدلة الدراج وبدلة السباق) | MatCreator | CC0 |
+| culturalibre_motorcycle_helmet, hero_mask_3, hero_mask_4 | culturalibre | CC0 |
+| نظارات spamrakuen_* | spamrakuen | CC0 |
+| قبعة cloche (أساس قبعة bucket) | AEthelraed_Unraed | CC0 |
+
+### OpenGameArt
+| الأصل | المؤلف | الترخيص | الرابط |
+|---|---|---|---|
+| Hats / Clothing / Props (بيريه، خوذة أشغال، سماعات، قبعة قش، قبعة عالية) | Teh_Bucket | CC0 | https://opengameart.org/content/hats-clothing-props |
+| Flatcap | plaggy | CC0 | https://opengameart.org/content/flatcap |
+| LowPoly Glasses Pack (نظارة aviator) | iPoly3D | CC0 | https://opengameart.org/content/lowpoly-glasses-pack |
+| Car sound effects pack (أبواب، صندوق، تشغيل وإطفاء) | انظر الصفحة | CC0 | https://opengameart.org/content/car-sound-effects-pack-low-quality |
+| Crash Collision | qubodup | CC0 | https://opengameart.org/content/crash-collision |
+| Rain (loopable) | انظر الصفحة | CC0 | https://opengameart.org/content/rain-loopable |
+
+### مصادر أخرى
+| الأصل | المؤلف | الترخيص | الرابط |
+|---|---|---|---|
+| أثاث الشوارع: City Kit Commercial / Roads / Suburban, Furniture Kit | Kenney | CC0 | https://kenney.nl/assets |
+| الطرق والمباني والأماكن | OpenStreetMap contributors، عبر Overture Maps | **ODbL**: النسبة إلزامية داخل اللعبة والمتجر | https://openstreetmap.org/copyright |
+| الارتفاعات | Mapzen / AWS Terrain Tiles | بيانات عامة مع ذكر المصدر | https://registry.opendata.aws/terrain-tiles/ |
+| خط Cairo | The Cairo Project Authors | OFL 1.1 (`fonts/Cairo-OFL.txt`) | https://fonts.google.com/specimen/Cairo |
+| محرك Godot 4.5 | Godot contributors | MIT | https://godotengine.org/license |
+
+## من صنع هذا المشروع
+- كل السيارات والدراجات والمقصورات والجنوط (`veh/`، يولّدها `tools/cars*.py` و`tools/bikes*.py`).
+- الأدوات (درع، قاذف ألوان، دخان، مكبّر صوت، منظار، كرة، قمع، علم) ومتاجر WHSTO واللوحات.
+- الشاشية والشاش والقبعة الصوفية والخوذة المفتوحة والساعة والسلسلة والوشاح والحقائب والقفازات والكمامة.
+- أصوات المحركات وباقي المؤثرات، وكل النسيج في `tex/`. شعارات WHSTO تخص صاحب المشروع.
+
+## أصول نُزّلت وقورنت ولم تُستعمل
+| الأصل | الترخيص | السبب |
+|---|---|---|
+| Ultimate 3D Car Assets Pack، Free Low Poly Vehicles Pack (rgsdev)، Car VW Corradon (nander)، 3D Vehicles Pack، LOW POLY CAR UPDATE Pack، UAZ-452، Fancy Motorcycle (Snabisch) | CC0 | أقل تفصيلًا من مركبات اللعبة، وأبوابها لا تُفتح |
+| Rigged Car | CC-BY 3.0 | أقل جودة |
+| Glasses 1 و5، Sneakers | CC0 | بدائل أفضل موجودة |
+| Military backpacks | CC-BY 4.0 | صُنعت حقيبة خاصة بدلًا منها |
+
+## أصول استُبعدت
+| الأصل | السبب |
+|---|---|
+| Low poly Ford Focus، Simple helmets، Low-poly racing helmet، Old jeep | تراخيص GPL أو CC-BY-SA تفرض شروطًا على المشروع كله |
+| Aston Martin، Hyundai i20 | CC-BY 4.0، لكن التنزيل لم يكتمل |
+| Chevrolet Camaro، Muscle car، Army backpack | CC-BY 3.0، لم تكن أفضل من الموجود |
+
+## مواقع لم يؤخذ منها شيء
+- **Sketchfab وPoly Pizza وPoly Haven وBlenderKit وMixamo:** شبكة بيئة العمل لا تسمح بالوصول إليها. Sketchfab وBlenderKit وMixamo تطلب حسابًا أيضًا.
+- **Freesound:** تنزيل الملف الأصلي يحتاج حسابًا.
+- **Quaternius:** متاح وCC0، لكن أسلوبه المبسّط لا يناسب نماذج اللعبة.

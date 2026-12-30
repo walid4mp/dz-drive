@@ -15,8 +15,8 @@ var eon := false; var eT := 0.0; var drift := 0.0; var slip := 0.0; var dscore :
 var seats := [null,null,null,null]; var seat := -1; var ride_id := 0; var asked := {}; var chatT := 0.0; var drv: Human
 # health and equipment
 var life := 100.0; var out := 0.0; var limp := 0.0; var hurtT := 0.0; var item := ""; var torch: SpotLight3D; var fall := 0.0
-var nav := false; var navn := ""; var gems := []; var disc := 0.0; var bubbles := []; var sp3 := []
-signal finished(ok: bool, title: String, lines: Array, coins: int); signal note(t: String); signal ask(kind: String, from: int, text: String); signal talkto(q: Dictionary); signal gate(r: int)
+var nav := false; var navn := ""; var gems := []; var disc := 0.0; var bubbles := []; var sp3 := []; var gear: Gear; var shops: Shops; var tank := 100.0; var fuelT := 0.0; var stp := 0.0; var man := false; var shopat := {}; var pumpat := false
+signal finished(ok: bool, title: String, lines: Array, coins: int); signal note(t: String); signal ask(kind: String, from: int, text: String); signal talkto(q: Dictionary); signal gate(r: int); signal shop(k: String)
 func scr_off() -> bool: return not active
 func me_pos() -> Vector3: return pos if driving else hp
 func toast(t: String) -> void: note.emit(t)
@@ -25,7 +25,7 @@ func setup(w: World) -> void:
 	car = CarVis.new(); add_child(car); me = Human.new(); add_child(me); eng = EngineSnd.new(); add_child(eng); refresh(); skid = _loop("skid")
 	head = SpotLight3D.new(); head.spot_range = 42; head.spot_angle = 34; head.light_energy = 0.0; head.light_color = Color(1,0.95,0.84); add_child(head); torch = SpotLight3D.new(); torch.spot_range = 22; torch.spot_angle = 24; torch.light_energy = 0.0; add_child(torch)
 	beacon = MeshInstance3D.new(); var b := ML.MB.new(); b.loft(Transform3D(),[[0,3,3],[14,3,3]],28,Color.WHITE,[Color(1,0.78,0.1,0.75),Color(1,0.78,0.1,0.0)]); b.loft(Transform3D(),[[0.15,3.2,3.2],[0.15,2.6,2.6]],28,Color(1,0.8,0.1,0.95)); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true; beacon.mesh = b.commit(ArrayMesh.new(),m); beacon.visible = false; add_child(beacon)
-	place_car(W.spawn,W.spawn_yaw); fx = Fx.new(); add_child(fx); fx.setup(self); police = Police.new(); add_child(police); police.setup(self); crowd = Crowd.new(); add_child(crowd); crowd.setup(self); tr = Traffic.new(); add_child(tr); tr.setup(self); sky = Weather.new(); add_child(sky); sky.setup(self)
+	place_car(W.spawn,W.spawn_yaw); fx = Fx.new(); add_child(fx); fx.setup(self); police = Police.new(); add_child(police); police.setup(self); crowd = Crowd.new(); add_child(crowd); crowd.setup(self); tr = Traffic.new(); add_child(tr); tr.setup(self); sky = Weather.new(); add_child(sky); sky.setup(self); gear = Gear.new(); add_child(gear); gear.setup(self); shops = W.shops
 	var r2 := RandomNumberGenerator.new(); r2.seed = 11
 	if W is GeoWorld: W.streamed.connect(_streamed); for k in W.chunks: _streamed(k,W.chunks[k].park)
 	for p in W.parked:
@@ -33,7 +33,7 @@ func setup(w: World) -> void:
 		_park(p,r2,null); W.add_circ(p[0].x,p[0].z-1.1,0.95); W.add_circ(p[0].x,p[0].z+1.1,0.95)
 	var r3 := RandomNumberGenerator.new(); r3.seed = hash(W.id)+5
 	for k in 20: var p := W.road_point(r3,W.spawn,60,2600 if W.geo else 700); gems.append([Vector3(p.x+r3.randf_range(-2,2),W.ground(p.x,p.z)+1.1,p.z),null])
-func _park(p: Array, r: RandomNumberGenerator, key) -> void: var q: String = ["nour","atlas","golf","djurdjura","sahra","wahrani","golf","scooter"][r.randi()%8]; parks.append([p,q,G.PAINT[r.randi()%8],null,key])
+func _park(p: Array, r: RandomNumberGenerator, key) -> void: var q: String = ["nour","atlas","golf","djurdjura","symbol","wahrani","logan","scooter","clio","p208","p301","ibiza","accent","hilux","picanto","doblo","cclass","f500","vespa","symbol","logan"][r.randi()%21]; parks.append([p,q,G.PAINT[r.randi()%8],null,key])
 func _streamed(k: Vector2i, park: Array) -> void:
 	for i in range(parks.size()-1,-1,-1):
 		var q = parks[i][4]; if q == null or q == k or not W.chunks.has(q): if parks[i][3] != null: parks[i][3].queue_free()
@@ -42,7 +42,8 @@ func _streamed(k: Vector2i, park: Array) -> void:
 func _loop(n: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new(); var s: AudioStreamWAV = load("res://snd/%s.wav"%n).duplicate(); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = int(s.get_length()*s.mix_rate); p.stream = s; p.volume_db = -80; add_child(p); p.play(); return p
 func refresh() -> void:
-	var o: Dictionary = G.s.own[G.s.car]; tune = o.get("t",[0,0,0,0]); spec = G.car(G.s.car).duplicate(); spec.v = spec.v*(1.0+0.04*tune[0]); spec.a = spec.a*(1.0+0.10*tune[0]); spec.b = spec.b*(1.0+0.12*tune[1]); spec.g = spec.g*(1.0+0.05*tune[2]); car.setup(G.s.car,G.PAINT[int(o.c)],int(o.w),int(o.s),int(o.p)); car.tune(tune); car.cabin(); plk = G.look(G.s.look); me.setup(plk); eng.setup(spec.eng,spec.v); drv = null
+	var o: Dictionary = G.s.own[G.s.car]; tune = o.get("t",[0,0,0,0,0]); spec = G.car(G.s.car).duplicate(); spec.v = spec.v*(1.0+0.04*tune[0]); spec.a = spec.a*(1.0+0.10*tune[0]); spec.b = spec.b*(1.0+0.12*tune[1]); spec.g = spec.g*(1.0+0.05*tune[2])*[1.0,1.05,1.11,0.99][int(tune[4]) if tune.size() > 4 else 0]; man = bool(G.s.man) and spec.eng != "sc"; eng.man = man; tank = float(G.s.fuel.get(G.s.car,100.0)); car.setup(G.s.car,G.PAINT[int(o.c)],int(o.w),int(o.s),int(o.p)); car.tune(tune); car.cabin(); plk = G.look(G.s.look); me.setup(plk); if gear: gear.held = "?"; gear.show_held()
+	eng.setup(spec.eng,spec.v,float(spec.get("ep",1.0))); drv = null
 	for s in seats: if s != null and s.k == "npc": s.h = null
 	Net.push_info()
 func place_car(p: Vector3, y: float) -> void:
@@ -86,9 +87,10 @@ func _physics_process(dt: float) -> void:
 	elif seat >= 0: _passenger(dt)
 	elif driving: _drive(dt,frozen)
 	else: _walk(dt)
+	gear.tick(dt); if shops: shops.tick(self)
 	tr.tick(dt); crowd.tick(dt); police.tick(dt); fx.tick(dt); sky.tick(dt); _seatvis(); if out <= 0: _mission(dt); _camera(dt)
 	_remote(dt); _parkvis(); _world(dt); _bubbles()
-	netT += dt; if netT > 0.066: netT = 0; Net.send_state([pos if driving else hp,yaw if driving else hyaw,driving,vel.dot(fwd(yaw)) if driving else hspd,6 if out > 0 or fall > 0 else emote,pos,yaw,ride_id if seat >= 0 else 0,maxi(seat,0),(1 if lights() else 0)|(2 if burn or absf(slip) > 0.25 else 0),wh])
+	netT += dt; if netT > 0.066: netT = 0; Net.send_state([pos if driving else hp,yaw if driving else hyaw,driving,vel.dot(fwd(yaw)) if driving else hspd,6 if out > 0 or fall > 0 else emote,pos,yaw,ride_id if seat >= 0 else 0,maxi(seat,0),(1 if lights() else 0)|(2 if burn or absf(slip) > 0.25 else 0),wh,0 if item == "" or driving or seat >= 0 else Gear.ids().find(item)+1])
 	saveT += dt; if saveT > 15: saveT = 0; G.save()
 func lights() -> bool: return lit == 1 or lit == 2 and sky.night > 0.35
 func _status(dt: float) -> void:
@@ -105,6 +107,7 @@ func _status(dt: float) -> void:
 		chatT = rng.randf_range(11,19); var c := seats.filter(func(s): return s != null and s.k == "npc"); if c.size() > 0 and driving: var s: Dictionary = c[rng.randi()%c.size()]; say({"seat":s,"p":pos},"chat",2.3)
 func hurt(a: float) -> void: # races are never lost by fainting
 	if out > 0 or a <= 0: return
+	if item == "shield" and not driving: a *= 0.35; G.snd("thud",0.6,1.7)
 	life = maxf(0.0 if ms != "race" else 10.0,life-a*(1.0 if ms != "race" else 0.4)); hurtT = 6.0; hud.flash = minf(1.0,a/30.0); if a > 12: limp = 8.0
 	if life <= 0:
 		out = 12.0; G.snd("thud",0.8); police.clear(); clear_mission(); if driving: driving = false; var f := fwd(yaw); hp = pos+Vector3(f.z,0,-f.x)*1.8; hp.y = W.ground(hp.x,hp.z,pos.y+0.5); vel = Vector3.ZERO; eon = false; eng.mute()
@@ -118,18 +121,13 @@ func arrested(l: int) -> void:
 	var fine := mini(300*l,int(G.s.coins)); G.s.coins -= fine; police.clear(); clear_mission(); hud.black = 1.0; toast(G.t("arrested")+"  -"+G.money(fine)); unstuck()
 func heal(a: float) -> void: life = minf(100,life+a); limp = 0; G.snd("coin",0.6,1.3)
 func crime(a: float) -> void: police.crime(a)
-func use(k: String) -> void: # equipment
-	match k:
-		"kit":
-			if int(G.s.items.kit) > 0 and life < 100: G.s.items.kit -= 1; heal(60); toast(G.t("kit")+"  %d"%G.s.items.kit)
-			else: toast(G.t("nokit"))
-		"torch","paint": item = "" if item == k else k; G.snd("click")
+func use(k: String) -> void: gear.use(k)
 func safe() -> bool: return W is GeoWorld and W.places.any(func(q): return q[2] in ["hosp","mosque","police"] and absf(q[3]-hp.x) < 60 and absf(q[4]-hp.z) < 60)
 func shoot() -> void:
 	if item != "paint" or driving or seat >= 0 or hurtT > 5.8 and false: return
 	if safe(): toast(G.t("safezone")); return
 	if int(G.s.items.paint) <= 0: toast(G.t("noammo")); return
-	G.s.items.paint -= 1; G.snd("pop",0.6,1.6); var f := -cam.global_basis.z; hyaw = atan2(-f.x,-f.z); var from := hp+Vector3(0,1.4,0); var q := crowd.shot(from,f); fx.paint(from,f,q)
+	G.s.items.paint -= 1; G.snd("pop",0.6,1.6); var f := -cam.global_basis.z; hyaw = atan2(-f.x,-f.z); var from := hp+Vector3(0,1.4,0); var q := crowd.shot(from,f); fx.paint(from,f,q); gear.share("splat",[from.x,from.y,from.z,f.x,f.y,f.z])
 	if not q.is_empty(): q.st = "flee"; q.t = 7.0; q.f = Vector3(f.x,0,f.z).normalized(); say(q,"horn_ped",1.95); crime(0.5)
 func _drive(dt: float, frozen: bool) -> void:
 	var i := hud.inp; var thr: float = i.gas; var brk: float = i.brake; if G.s.auto and brk < 0.1 and i.drift < 0.5: thr = maxf(thr,1.0)
@@ -137,12 +135,14 @@ func _drive(dt: float, frozen: bool) -> void:
 	if not eon: thr = 0.0
 	var mode := int(G.s.cm); var sens: float = G.s.sens; if mode == 0 or absf(i.steer) in [0.0,1.0]: st = move_toward(st,i.steer,dt*(4.2 if absf(i.steer) > 0.05 else 6.5)*sens)
 	else: st = lerpf(st,i.steer,1.0-exp(-14.0*dt))
-	var f := fwd(yaw); var r := Vector3(-f.z,0,f.x); var vf := vel.dot(f); var vl := vel.dot(r); var vm: float = spec.v/3.6; var h := W.ground(pos.x,pos.z,pos.y); var air := pos.y > h+0.25; var off := not W.on_road(pos.x,pos.z) and not W.in_city(pos.x,pos.z); var rough := (0.85 if G.s.car in ["djurdjura","sahra","enduro"] else 0.5) if off else 1.0; var bike := car.bike
-	var hb: bool = i.hand > 0.5; var db: bool = i.drift > 0.5 and not bike; var dr: String = spec.get("dr","fwd"); burn = false; var wet: float = sky.rain
+	var f := fwd(yaw); var r := Vector3(-f.z,0,f.x); var vf := vel.dot(f); var vl := vel.dot(r); var vm: float = spec.v/3.6; var h := W.ground(pos.x,pos.z,pos.y); var air := pos.y > h+0.25; var off := not W.on_road(pos.x,pos.z) and not W.in_city(pos.x,pos.z); var rough := (0.85 if G.s.car in G.ROUGH else 0.5) if off else 1.0; var kg: float = spec.get("kg",1200); var pax := 0; for q in seats: if q != null: pax += 1
+	var ty := int(tune[4]) if tune.size() > 4 else 0; var load := kg/(kg+75.0*pax)*eng.pull(vf); var hv := pow(1250.0/clampf(kg if not car.bike else 1250.0,700,2600),0.35); if tank <= 0.0 and G.s.fuelon: vm = minf(vm,11.0)
+	var bike := car.bike
+	var hb: bool = i.hand > 0.5; var db: bool = i.drift > 0.5 and not bike; var dr: String = spec.get("dr","fwd"); burn = false; var wet: float = sky.rain*[1.0,1.1,1.7,0.35][ty]
 	if not air:
 		if thr > 0.3 and (brk > 0.3 or db and hb) and absf(vf) < 5.0 and not bike and not frozen: burn = true; vf = move_toward(vf,0.0,5*dt); yaw -= st*(1.7 if dr != "fwd" else 0.7)*dt
 		else:
-			if thr > 0.05: vf += spec.a*thr*maxf(0.0,1.0-pow(maxf(vf,0)/(vm*rough),2.2))*dt*(1.0 if vf >= 0 else 2.2)*(0.80 if absf(slip) > 0.3 else 1.0)
+			if thr > 0.05: vf += spec.a*load*thr*maxf(0.0,1.0-pow(maxf(vf,0)/(vm*rough),2.2))*dt*(1.0 if vf >= 0 else 2.2)*(0.80 if absf(slip) > 0.3 else 1.0)
 			if brk > 0.05: vf = maxf(vf-spec.b*(1.0-0.3*wet)*brk*dt,0.0) if vf > 0.6 else maxf(vf-5.5*brk*dt,-10.0)
 		if thr < 0.05 and brk < 0.05: vf = move_toward(vf,0.0,(1.6+absf(vf)*0.03)*dt)
 		if vf > vm*rough: vf = move_toward(vf,vm*rough,14*dt)
@@ -150,12 +150,13 @@ func _drive(dt: float, frozen: bool) -> void:
 		var sp := absf(vf); var ld := (hb or db) and sp > 4.0; if not ld and absf(slip) > 0.22 and thr > 0.5 and dr != "fwd" and absf(st) > 0.25: ld = true
 		drift = move_toward(drift,1.0 if ld else 0.0,dt*(6.0 if ld else 2.2)); var g: float = spec.g*(1.0 if not off else 0.75)*(1.0-0.28*wet); var rate := vf/2.65*tan(st*lerpf(0.58,0.16,clampf(sp/38.0,0,1))); var cap := (g*1.55+2.0)/maxf(sp,2.5)
 		var spin := st*clampf(sp/9.0,0,1)*(1.15 if db else 0.75)*signf(vf); if G.s.assist and absf(slip) > 0.55 and signf(slip) != signf(st): spin *= clampf(1.9-absf(slip)*1.6,0.0,1.0)
-		var want := clampf(rate,-cap,cap)+spin*drift; if G.s.assist and signf(slip) != signf(want) and absf(slip) > 0.5: want *= clampf(1.0-(absf(slip)-0.5)*2.0,0.0,1.0)
-		yr = lerpf(yr,want,1.0-exp(-(16.0-9.0*drift)*dt)); yaw -= yr*dt; if hb: vf = move_toward(vf,0,(3.2 if not bike else 5.0)*dt)
+		var want := clampf(rate,-cap,cap)+spin*drift*(0.72 if bike else 1.0); if G.s.assist and signf(slip) != signf(want) and absf(slip) > 0.5: want *= clampf(1.0-(absf(slip)-0.5)*2.0,0.0,1.0)
+		yr = lerpf(yr,want,1.0-exp(-(16.0-9.0*drift)*hv*dt)); yaw -= yr*dt; if hb: vf = move_toward(vf,0,(3.2 if not bike else 5.0)*dt)
 		vel = f*vf+r*vl; f = fwd(yaw); r = Vector3(-f.z,0,f.x); vf = vel.dot(f); vl = vel.dot(r); var lost := g*(1.75+absf(vl)*0.12)*dt*lerpf(1.0,0.26 if db else 0.33,drift); var nl := move_toward(vl,0,lost); if drift > 0.3 and thr > 0.3: vf += absf(vl-nl)*0.62*signf(vf)
 		vl = nl; vel = f*vf+r*vl
 	slip = atan2(vl,maxf(absf(vf),3.0)) if absf(vf)+absf(vl) > 4 else 0.0; _score(dt,air)
-	if bike: _wheelie(dt,i.whe > 0.5,thr,brk,vf,air)
+	if bike: _wheelie(dt,i.whe > 0.5,thr,brk,vf,air); if not driving: return
+	_burn(dt,thr,vf)
 	var o := pos; pos += vel*dt
 	# obstacles: two circles + moving cars
 	var CR := 0.48 if car.bike else 0.95; var push := Vector2.ZERO; var hl: float = car.spec.L*0.5-CR; var hitc = null
@@ -168,7 +169,7 @@ func _drive(dt: float, frozen: bool) -> void:
 	if push.length() > 0.0005:
 		pos.x += push.x; pos.z += push.y; var n := Vector3(push.x,0,push.y).normalized(); var into := vel.dot(n)
 		if into < 0:
-			vel -= n*into*1.25; vel *= 1.0-minf(0.35,-into*0.03)
+			vel -= n*into*1.25; vel *= 1.0-minf(0.35,-into*0.03)*clampf(1300.0/kg,0.6,1.5)
 			if into < -3.5 and bump <= 0:
 				G.snd("crash",minf(1,-into/16)); bump = 0.4; shake = minf(0.5,-into*0.03); dscore = 0; if into < -12: Input.vibrate_handheld(60)
 				if into < -9: hurt((-into-9)*(2.2 if not bike else 4.5))
@@ -190,19 +191,38 @@ func _drive(dt: float, frozen: bool) -> void:
 	skid.volume_db = linear_to_db(maxf(0.0001,G.s.sfx*sl*0.5))
 func _score(dt: float, air: bool) -> void:
 	var v := vel.length()
-	if absf(slip) > 0.2 and v > 6.5 and not air and not car.bike: dscore += absf(slip)*v*dt*14.0; dhold = 1.1
+	if absf(slip) > 0.2 and v > 6.5 and not air: dscore += absf(slip)*v*dt*14.0; dhold = 1.1
 	else: dhold -= dt; if dhold <= 0 and dscore > 0: _bank()
 func _bank() -> void:
 	if dscore >= 60: var p := int(dscore); dsum += p; G.s.dbest = maxi(int(G.s.dbest),p); if ms == "": G.earn(p/20,p/60)
 	if dscore >= 60: hud.pop = [G.t("driftpts")+"  +%d"%int(dscore),1.8]
 	dscore = 0
+func _burn(dt: float, thr: float, vf: float) -> void: # fuel: a full tank lasts about 90 km of game road, less with a big engine
+	if not G.s.fuelon or not eon: return
+	var was := tank; tank = maxf(0.0,tank-dt*(0.006+absf(vf)*minf(W.scale_km,3.0)*(0.35+thr*0.9)*sqrt(float(spec.get("hp",100))/110.0)/900.0)); if was > 12.0 and tank <= 12.0 or was > 0.0 and tank <= 0.0: toast(G.t("lowfuel"))
+	fuelT += dt; if fuelT > 3.0: fuelT = 0.0; G.s.fuel[G.s.car] = tank
+func at_pump() -> bool:
+	if vel.length() > 3.0 or tank > 96.0 or not driving: return false
+	for q in W.pumps(): if Vector2(q.x-pos.x,q.z-pos.z).length() < 17.0: return true
+	return false
+func refuel() -> void:
+	if not at_pump() or not G.pay(int((100.0-tank)*0.9)): return
+	tank = 100.0; G.s.fuel[G.s.car] = 100.0; G.snd("gas",0.9); toast(G.t("filled")); G.save()
 func _wheelie(dt: float, hold: bool, thr: float, brk: float, vf: float, air: bool) -> void:
+	if wh < 0.0 or hold and brk > 0.3 and vf > 5.0 and wh < 0.15: _stoppie(dt,hold and brk > 0.3,vf,air); return
 	if hold and vf > 2.5 and thr > 0.2: wh += dt*(1.5+thr*0.9)*clampf(1.35-wh*0.75,0.25,1.2)
 	else: wh = move_toward(wh,0.0,dt*(1.5+brk*2.5)*(0.6+wh))
 	if wh > 0.35: dtot += dt*vf; hud.whel = dtot
 	elif dtot > 0: if dtot > 25: G.earn(int(dtot/4),int(dtot/12)); hud.pop = [G.t("wheelie")+"  %d "%int(dtot)+G.t("m"),1.8]
 	if wh <= 0.35: dtot = 0.0
 	if wh > 1.22 and not air: tumble(); hurt(12)
+func _stoppie(dt: float, hold: bool, vf: float, air: bool) -> void: # front brake and body weight forward: the back wheel leaves the ground
+	if hold and vf > 1.5: wh = minf(wh,0.0)-dt*(0.95+wh*0.35)
+	else: wh = move_toward(wh,0.0,dt*(1.2+absf(wh)))
+	if wh < -0.18: stp += dt*maxf(vf,0); hud.whel = stp
+	elif stp > 0 and wh > -0.05: if stp > 6: G.earn(int(stp*2),int(stp/2)); hud.pop = [G.t("stoppie")+"  %d "%int(stp)+G.t("m"),1.8]
+	if wh > -0.05 and not hold: stp = 0.0; wh = 0.0
+	if wh < -1.0 and not air: tumble(); hurt(14)
 func tumble() -> void: # thrown off the bike
 	driving = false; var f := fwd(yaw); hp = pos+f*1.6+Vector3(f.z,0,-f.x)*0.7; hp.y = W.ground(hp.x,hp.z,pos.y+0.5); hyaw = yaw; hspd = 0; fall = 2.6; wh = 0; vel = Vector3.ZERO; me.visible = true; look = Vector2(yaw,0.1); G.snd("thud",1.0); emote = 0; for k in range(1,4): if seats[k] != null: unboard(k)
 func jump() -> void:
@@ -211,8 +231,8 @@ func _apply_car(dt: float) -> void:
 	var f := fwd(yaw); var r := Vector3(-f.z,0,f.x); var a := W.ground(pos.x+f.x*1.4,pos.z+f.z*1.4,pos.y); var b := W.ground(pos.x-f.x*1.4,pos.z-f.z*1.4,pos.y); var c := W.ground(pos.x+r.x*0.8,pos.z+r.z*0.8,pos.y); var d := W.ground(pos.x-r.x*0.8,pos.z-r.z*0.8,pos.y); var n := ((r*1.6+Vector3.UP*(c-d)).cross(f*2.8+Vector3.UP*(a-b))).normalized(); if n.y < 0.35 or pos.y > W.ground(pos.x,pos.z,pos.y)+0.3: n = up
 	up = up.lerp(n,1.0-exp(-10*dt) if dt > 0 else 1.0).normalized(); cy = lerpf(cy,pos.y,1.0-exp(-22*dt)) if dt > 0 and absf(cy-pos.y) < 0.5 else pos.y; var z := -(f-up*f.dot(up)).normalized(); var vl := vel.dot(r); car.transform = Transform3D(Basis(up.cross(z),up,z),Vector3(pos.x,cy,pos.z))
 	if car.bike: car.body.rotation.z = lerpf(car.body.rotation.z,clampf(-atan(vel.dot(f)*yr/9.8),-0.68,0.68) if driving and active else 0.14,1-exp(-7*dt) if dt > 0 else 1.0)
-	else: car.body.rotation.z = lerpf(car.body.rotation.z,clampf(-st*absf(vel.length())*0.0016-vl*0.004,-0.06,0.06),0.15)
-	if car.bike: var pv := Vector3(0,car.spec.R2,car.spec.zr); car.body.rotation.x = wh; car.body.position = pv-Basis(Vector3.RIGHT,wh)*pv
+	else: var tl: float = car.spec.H/1.45; tl *= tl; car.body.rotation.z = lerpf(car.body.rotation.z,clampf(-st*absf(vel.length())*0.0016*tl-vl*0.004*tl,-0.10,0.10),0.15)
+	if car.bike: var pv := Vector3(0,car.spec.R2,car.spec.zr) if wh >= 0 else Vector3(0,car.spec.R,car.spec.zf); car.body.rotation.x = wh; car.body.position = pv-Basis(Vector3.RIGHT,wh)*pv
 	else: car.body.position.y = car.lower; var ac := clampf((vel.dot(f)-get_meta("lv",0.0))/maxf(dt,0.001)/60.0,-0.35,0.25) if dt > 0 else 0.0; set_meta("lv",vel.dot(f)); car.body.rotation.x = lerpf(car.body.rotation.x,ac*0.12,0.12)
 func _others() -> Array:
 	var o := []; for t in traffic: if t.on and t.p.distance_squared_to(pos) < 100: o.append([t.p,t.d,t])
@@ -230,11 +250,12 @@ func _walk(dt: float) -> void:
 	else: hspd = move_toward(hspd,0,dt*14)
 	hp += fwd(hyaw)*hspd*dt; var p := W.resolve(hp.x,hp.z,0.34,hp.y); hp.x += p.x; hp.z += p.y; var cf := fwd(yaw)
 	for s in [-1.2,0.0,1.2]: var q: Vector3 = pos+cf*s; var d := Vector2(hp.x-q.x,hp.z-q.z); if d.length() < 1.2 and d.length() > 0.01: d = d.normalized()*(1.2-d.length()); hp.x += d.x; hp.z += d.y
-	for t in traffic: if t.on and t.p.distance_squared_to(hp) < 9: var d: Vector3 = hp-t.p; d.y = 0; if d.length() < 1.5 and t.v > 3 and hurtT < 5: hurt(t.v*3.0); hp += t.d*1.5+d.normalized(); fall = 2.0; t.halt = 4.0; G.snd("thud",1.0)
-	var h := W.ground(hp.x,hp.z,hp.y); if hp.y-h > 4.5 and hp.y-h < 40: hurt((hp.y-h-4.0)*9.0)
+	for t in traffic: if t.on and t.p.distance_squared_to(hp) < 9: var d: Vector3 = hp-t.p; d.y = 0; if d.length() < 1.5 and t.v > 3 and hurtT < 5: hurt(t.v*3.0); hp += t.d*1.5+d.normalized(); fall = 2.0 if item != "shield" or t.v > 9 else 0.0; t.halt = 4.0; G.snd("thud",1.0)
+	var h := W.ground(hp.x,hp.z,hp.y); if shops: h = shops.floor_at(hp,h)
+	if hp.y-h > 4.5 and hp.y-h < 40: hurt((hp.y-h-4.0)*9.0)
 	hp.y = lerpf(hp.y,h,1-exp(-16*dt)) if absf(h-hp.y) < 1.5 else h
 	if W.P.sea and h < (-0.9 if W.geo else -1.9) or h < -40: hp = pos+Vector3(1.8,0,0)
-	me.position = hp; me.rotation = Vector3(0,hyaw,0); me.animate(dt,hspd,emote if emote > 0 else (10 if item in ["torch","paint"] else 0))
+	me.position = hp; me.rotation = Vector3(0,hyaw,0); me.animate(dt,hspd,emote if emote > 0 else me.hold_mode)
 # ------------------------------------------------------------ getting in and out, seats
 func can_enter() -> bool: return seat < 0 and not driving and fall <= 0 and hp.distance_to(pos) < 4.2
 func toggle_car() -> void:
@@ -311,17 +332,22 @@ func on_net(id: int, k: String, v) -> void: # events between friends; the owner 
 		"left": for q in 4: if seats[q] != null and seats[q].k == "peer" and seats[q].id == id: seats[q] = null; toast(nm+"  "+G.t("gotout"))
 		"off": if ride_id == id: leave_ride()
 		"help": revive()
+		"smoke": if v is Array and v.size() == 4 and Vector3(v[0],v[1],v[2]).distance_to(me_pos()) < 400: gear.smoke(Vector3(v[0],v[1],v[2]),int(v[3]))
+		"ball": if v is Array and v.size() == 6 and Vector3(v[0],v[1],v[2]).distance_to(me_pos()) < 160: gear.on_ball(v)
+		"splat": if v is Array and v.size() == 6 and G.s.gear: fx.paint(Vector3(v[0],v[1],v[2]),Vector3(v[3],v[4],v[5]).normalized(),{})
 		"dest": if v is Vector3 and v.is_finite(): go_to(v,nm)
 func accept(id: int) -> void: var k := free_seat(); if k > 0 and driving: seats[k] = {"k":"peer","id":id}; Net.send(id,"seat",k)
 func do_emote(k: int) -> void: emote = 0 if emote == k else k; emo_t = 2.6; hspd = 0
 func drag(d: Vector2) -> void:
-	look_t = 1.6; look.x -= d.x*0.006; look.y = clampf(look.y+d.y*0.004,-0.25,0.7)
+	look_t = 1.6; if gear and gear.zoom: d *= 0.25
+	look.x -= d.x*0.006; look.y = clampf(look.y+d.y*0.004,-0.25,0.7)
 func _camera(dt: float) -> void:
 	shake = move_toward(shake,0,dt*1.2); var jit := Vector3(rng.randf()-0.5,rng.randf()-0.5,0)*shake
 	if seat >= 0 and remotes.has(ride_id):
 		var c: CarVis = remotes[ride_id].car; var y := c.rotation.y+look.x
 		if cammode == 2: cam.global_transform = Transform3D(c.global_basis*Basis(Vector3.UP,look.x),c.global_transform*(spos(c,seat)+Vector3(0,1.28 if not c.bike else 1.35,-0.1))); cam.fov = 74; return
 		cam.look_at_from_position(c.position-fwd(y)*7.5+Vector3.UP*(2.8+look.y*4),c.position+Vector3.UP*1.2); cam.fov = 62; return
+	if car.op: car.op.inner(driving and cammode == 2)
 	if driving:
 		look_t -= dt; if look_t < 0: look = look.lerp(Vector2.ZERO,1-exp(-4*dt)); look.x = clampf(look.x,-PI,PI)
 		var v := vel.length(); var f := fwd(yaw); var H: float = 1.42 if car.bike else car.spec.H
@@ -329,14 +355,17 @@ func _camera(dt: float) -> void:
 		var dir := f; if v > 4 and vel.dot(f) > 0: dir = (f*0.62+vel.normalized()*0.38).normalized()
 		var ang := atan2(-dir.x,-dir.z)+look.x; var dist := ((6.0 if cammode == 0 else 8.6)-(1.7 if car.bike else 0.0))+v*0.018; var hh := H+(0.95 if cammode == 0 else 2.1)+look.y*4; var want := Vector3(pos.x,cy,pos.z)-fwd(ang)*dist+Vector3.UP*hh
 		cpos = cpos.lerp(want,1-exp(-(9.0+v*0.12)*dt)) if cpos.distance_to(want) < 30 else want; want = cpos; want.y = maxf(want.y,W.ground(want.x,want.z,want.y)+0.6); var aim := Vector3(pos.x,cy+H*0.80+0.25,pos.z)+fwd(ang)*3.2; cam.look_at_from_position(want+jit,aim); cam.fov = lerpf(cam.fov,60+minf(v*0.28,18),1-exp(-4*dt))
+	elif gear.zoom: # binoculars
+		var e := hp+Vector3(0,1.62,0); var a := Vector3(-sin(look.x)*cos(look.y),-sin(look.y),-cos(look.x)*cos(look.y)); cam.look_at_from_position(e+a*0.4,e+a*5.0); cam.fov = 13.0; me.visible = false
 	else:
+		if out <= 0: me.visible = true
 		var p := hp+Vector3(0,1.5,0); var dv := Vector3(sin(look.x)*cos(look.y),sin(look.y)+0.12,cos(look.x)*cos(look.y)).normalized(); var d := 3.6; for k in 8: var q := p+dv*(0.6+k*0.43); if W.resolve(q.x,q.z,0.2).length() > 0.01 : d = 0.4+k*0.43; break
 		var want := p+dv*d+Vector3(cos(look.x),0,-sin(look.x))*0.42; want.y = maxf(want.y,W.ground(want.x,want.z,want.y)+0.35); cpos = want; cam.look_at_from_position(want,p+Vector3(cos(look.x),0,-sin(look.x))*0.42); cam.fov = lerpf(cam.fov,62,0.2)
 func _parkvis(force := false) -> void:
 	if not force and Engine.get_physics_frames()%20: return
 	var c := me_pos(); var made := 0
 	for k in parks:
-		var d: float = k[0][0].distance_to(c); if d < 95 and k[3] == null and made < (99 if force else 1): made += 1; var n := CarVis.new().setup(k[1],k[2],randi()%5,0,randi()%8); n.position = k[0][0]; n.rotation.y = k[0][1]; add_child(n); k[3] = n
+		var d: float = k[0][0].distance_to(c); if d < 95 and k[3] == null and made < (99 if force else 1): made += 1; var n := CarVis.new().setup(k[1],k[2],[0,5,3,1,2,5][randi()%6],0,randi()%8); n.position = k[0][0]; n.rotation.y = k[0][1]; add_child(n); k[3] = n
 		elif d > 125 and k[3] != null: k[3].queue_free(); k[3] = null
 # ------------------------------------------------------------ remote players
 func _remote(dt: float) -> void:
@@ -348,7 +377,7 @@ func _remote(dt: float) -> void:
 		var e: Dictionary = Net.peers[id]; if not e.has("info"): continue
 		if not remotes.has(id): var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.font_size = 64; l.outline_size = 18; l.pixel_size = 0.006; l.font = UI.font(); l.no_depth_test = true; add_child(l); var c := CarVis.new(); add_child(c); var h := Human.new(); add_child(h); remotes[id] = {"car":c,"hum":h,"tag":l,"at":0}; e.dirty = true
 		var R: Dictionary = remotes[id]; if e.get("dirty",false): e.dirty = false; var f: Array = e.info; R.car.setup(f[1],G.PAINT[f[2]],f[3],f[4],f[5]); R.car.tune(f[7]); R.car.cabin(); R.hum.setup(G.look(f[6])); R.tag.text = f[0]; R.at = 0; if R.has("sit"): R.erase("sit")
-		var s: Array = e.st; var on := s.size() == 11; R.car.visible = on; R.hum.visible = on and not s[2]; R.tag.visible = on; if not on: continue
+		var s: Array = e.st; var on := s.size() == 12; R.car.visible = on; R.hum.visible = on and not s[2]; R.tag.visible = on; if not on: continue
 		var who := int(s[7]); var host: CarVis = null; if who == multiplayer.get_unique_id(): host = car
 		elif remotes.has(who): host = remotes[who].car
 		var wasin: int = R.at; if wasin != who and R.has("sit"): if is_instance_valid(R.sit): R.sit.queue_free()
@@ -362,7 +391,9 @@ func _remote(dt: float) -> void:
 		if s[2] and R.car.bike: var dy := wrapf(n.rotation.y-R.get("ry",n.rotation.y),-PI,PI)/maxf(dt,0.001); R.ry = n.rotation.y; R.car.body.rotation.z = lerpf(R.car.body.rotation.z,clampf(atan(float(s[3])*dy/9.8),-0.8,0.8),0.12); R.car.body.rotation.x = s[10]
 		if s[2]:
 			R.car.animate(dt,s[3],0,false); if int(s[9])&2: fx.puff(R.car.position-fwd(R.car.rotation.y)*1.3)
-		else: R.hum.animate(dt,s[3],int(s[4])); R.car.position = s[5]; R.car.rotation.y = s[6]
+		else:
+			var hi := clampi(int(s[11]),0,Gear.ITEMS.size()); var hn: String = "" if hi == 0 else Gear.ids()[hi-1]; if R.hum.hid != hn: R.hum.hold(hn,Wear.COL[e.info[8][hi-1]] if hi > 0 else Color.WHITE)
+			R.hum.animate(dt,s[3],int(s[4]) if int(s[4]) > 0 else R.hum.hold_mode); R.car.position = s[5]; R.car.rotation.y = s[6]
 		R.tag.position = n.position+Vector3(0,2.3,0)
 # ------------------------------------------------------------ GPS and missions
 func set_target(p: Vector3) -> void: target = p; beacon.visible = true; beacon.position = Vector3(p.x,W.ground(p.x,p.z)+0.05,p.z); rtT = 0; route = PackedVector2Array()

@@ -87,5 +87,7 @@ def scooter():
     P.box((0,.305,-.16),(.20,.035,.24),'satin'); P.loft([ring(.02,.42,.13,.10,.7),ring(.10,.52,.17,.20,.7),ring(.30,.56,.185,.20,.7),ring(.55,.64,.165,.13,.7),ring(.78,.72,.10,.055,.7),ring(.84,.735,.03,.02)],'paint',26); P.loft([ring(.02,.73,.09,.03),ring(.10,.755,.145,.045,.7),ring(.32,.765,.155,.045,.7),ring(.44,.80,.15,.045,.7),ring(.68,.815,.12,.035,.7),ring(.76,.81,.05,.02)],'seat',22)
     lampq(P,.85,.715,.085,.026,'tailb',0,True); P.tube([(.10,.80,.66),(.12,.86,.84),(-.12,.86,.84),(-.10,.80,.66)],.013,'gloss',8,18); P.box((0,.56,.80),(.085,.055,.004),'white',R=[[1,0,0],[0,.95,.31],[0,-.31,.95]]); P.box((-.12,.27,.44),(.05,.09,.26),'dark'); P.lathe([(-.17,.09),(-.185,.08),(-.19,.001)],'steel',(0,.27,.28),seg=20,way=(-1,0,0)); muffler(P,[(.05,.30,.20),(.12,.24,.30)],(.13,.24,.34),(.15,.33,.78),.052,'dark'); P.box((0,.42,.62),(.085,.02,.20),'gloss')
     fin('scooter',P,F,dict(L=1.86,W=.72,H=1.12,R=R,R2=R,zf=zf,zr=zr,fy=.70,fz=-.49,seat=[.80,.26],grip=[.29,1.01,-.35],peg=[.13,.36,-.17],lean=.06)); bwheel('whf_scooter',R,.11,'dark','five',.10); bwheel('whr_scooter',R,.13,'dark','five',0)
-sport();naked();enduro();scooter()
-for f in(OUT+'spec.json','/home/user/dz-drive-game/veh/spec.json'): d=json.load(open(f)); d.update(SP); json.dump(d,open(f,'w'))
+if __name__!='__main__': SP.clear()
+else:
+  sport();naked();enduro();scooter()
+  for f in(OUT+'spec.json','/home/user/dz-drive-game/veh/spec.json'): d=json.load(open(f)); d.update(SP); json.dump(d,open(f,'w'))

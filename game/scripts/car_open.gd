@@ -5,14 +5,14 @@ static var SH := {}
 static func variant(s: Shader) -> Shader: # the same look, plus the panel cut and dark inner faces
 	if SH.has(s): return SH[s]
 	var c := s.code; var i := c.find("shader_type spatial;")+20; if not "cull_disabled" in c: c = c.insert(i,"\nrender_mode cull_disabled;")
-	i = c.find("#include"); c = c.insert(i,"#include \"res://shaders/open.gdshaderinc\"\n")
+	i = c.find("#include"); c = c.insert(i,"#include \"res://shaders/open.gdshaderinc\"\nuniform float op_inner = 0.0;\n")
 	if "void vertex(){" in c: c = c.replace("void vertex(){","void vertex(){ oq = VERTEX; ")
 	else: c = c.replace("void fragment(){","void vertex(){ oq = VERTEX; }\nvoid fragment(){")
-	c = c.replace("void fragment(){","void fragment(){ panel_cut(oq); "); var e := c.find("void light()"); e = c.rfind("}",e if e > 0 else c.length()); c = c.insert(e," if (!FRONT_FACING) { ALBEDO = vec3(0.24,0.24,0.25); EMISSION = vec3(0.085); } ")
+	c = c.replace("void fragment(){","void fragment(){ panel_cut(oq); "); var e := c.find("void light()"); e = c.rfind("}",e if e > 0 else c.length()); c = c.insert(e," if (!FRONT_FACING) { ALBEDO = vec3(0.24,0.24,0.25); EMISSION = vec3(0.085); } else if (op_inner > 0.5 && oq.z > oa.x-0.24 && oq.z < 1.7 && abs(oq.x) < ob.z-0.04 && oq.y < oc.x-0.25) { ALBEDO = vec3(0.05); EMISSION = vec3(0.012); METALLIC = 0.0; ROUGHNESS = 1.0; SPECULAR = 0.0; } ")
 	var n := Shader.new(); n.code = c; SH[s] = n; return n
 func has(k: int) -> bool:
 	if car == null or car.bike: return false
-	return not (k in [3,4] and car.spec.d3 > 8.0) and not (k == 6 and car.id == "sahra")
+	return not (k in [3,4] and car.spec.d3 > 8.0) and not (k == 6 and car.id in ["sahra","hilux"])
 func _hinge(k: int) -> Vector3:
 	var s := car.spec; var hw: float = s.W*0.5; var hl: float = s.L*0.5
 	match k:
@@ -25,7 +25,7 @@ func _slope() -> float: return 0.62/maxf(0.3,car.spec.H-0.12-car.spec.pr[0])
 func _mat(m: ShaderMaterial, part: int) -> ShaderMaterial:
 	var s := car.spec; var n := ShaderMaterial.new(); n.shader = variant(m.shader)
 	for u in m.shader.get_shader_uniform_list(): var v = m.get_shader_parameter(u.name); if v != null: n.set_shader_parameter(u.name,v)
-	n.set_shader_parameter("op_part",part); n.set_shader_parameter("oa",Vector4(s.d1,s.d2,s.d3,s.hood)); n.set_shader_parameter("ob",Vector4(s.boot,s.L*0.5,s.W*0.5,s.belt)); n.set_shader_parameter("oc",Vector4(s.H,s.pr[0]+0.07,_slope(),0.0 if car.id == "sahra" else 1.0)); n.set_shader_parameter("ow",Vector4(s.zf,s.zr,s.R,0)); n.set_shader_parameter("ohatch",1.0 if hatch() else 0.0); return n
+	n.set_shader_parameter("op_part",part); n.set_shader_parameter("oa",Vector4(s.d1,s.d2,s.d3,s.hood)); n.set_shader_parameter("ob",Vector4(s.boot,s.L*0.5,s.W*0.5,s.belt)); n.set_shader_parameter("oc",Vector4(s.H,s.pr[0]+0.07,_slope(),0.0 if car.id in ["sahra","hilux"] else 1.0)); n.set_shader_parameter("ow",Vector4(s.zf,s.zr,s.R,0)); n.set_shader_parameter("ohatch",1.0 if hatch() else 0.0); return n
 func _src(i: int) -> ShaderMaterial: return keep[i]
 func _build() -> void:
 	built = true; pan = [null,null,null,null,null,null,null]
@@ -36,6 +36,12 @@ func _build() -> void:
 	b.bx(Vector3(w*0.52,0.56,zm+d*0.18),Vector3(0.22,0.20,0.17),Color(0.02,0.06,0.16)); b.bx(Vector3(w*0.52+0.05,0.67,zm+d*0.18),Vector3(0.03,0.03,0.03),Color(0.6,0.05,0.04)); b.bx(Vector3(-w*0.52,0.56,zm-d*0.15),Vector3(0.20,0.18,0.22),Color(0.55,0.56,0.52)); b.bx(Vector3(-w*0.52,0.665,zm-d*0.15),Vector3(0.08,0.03,0.08),Color(0.10,0.25,0.55)); b.bx(Vector3(0,0.52,z0+0.05),Vector3(w*1.2,0.26,0.05),k*0.6)
 	b.bx(Vector3(0,0.50,hl-0.62),Vector3(w*1.30,0.05,0.95),Color(0.05,0.05,0.052)); b.bx(Vector3(0.22,0.60,hl-0.55),Vector3(0.42,0.17,0.26),Color(0.20,0.05,0.04))
 	var n := MeshInstance3D.new(); n.mesh = b.commit(ArrayMesh.new(),ML.std("cabin",Color.WHITE,0.9)); bay.add_child(n)
+var inn := false
+func inner(v: bool) -> void: # seen from the seats: roof, pillars and doors get their inner side
+	if inn == v or car == null or car.bike: return
+	inn = v; if not built: _build(); bay.visible = false
+	for m in shell: m.set_shader_parameter("op_inner",1.0 if v else 0.0)
+	if not on: for i in keep.size(): main.set_surface_override_material(i,shell[i] if v and int(main.mesh.surface_get_name(i)) != 1 else keep[i])
 func _panel(k: int) -> void:
 	var p := Node3D.new(); p.position = _hinge(k); add_child(p); var m := MeshInstance3D.new(); m.mesh = main.mesh; m.position = -p.position; m.lod_bias = 0.6; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.add_child(m); pan[k] = p
 	for i in main.mesh.get_surface_count(): m.set_surface_override_material(i,_mat(keep[i],k))
@@ -62,7 +68,7 @@ func _process(dt: float) -> void:
 			5: pan[k].rotation.x = 0.95*a
 			6: pan[k].rotation.x = -(1.25 if hatch() else 1.05)*a
 	if on != (mask > 0):
-		on = mask > 0; bay.visible = on; for i in keep.size(): main.set_surface_override_material(i,shell[i] if on else keep[i])
+		on = mask > 0; bay.visible = on; for i in keep.size(): main.set_surface_override_material(i,shell[i] if on or inn and int(main.mesh.surface_get_name(i)) != 1 else keep[i])
 		if car.has_meta("sides"): var sd = car.get_meta("sides"); if is_instance_valid(sd): sd.visible = not on
 	for m in shell: m.set_shader_parameter("op_mask",mask)
 	if on: for i in keep.size(): if keep[i] == car.lamp: for u in ["lights","brake"]: shell[i].set_shader_parameter(u,car.lamp.get_shader_parameter(u))

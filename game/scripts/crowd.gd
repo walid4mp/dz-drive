@@ -3,7 +3,7 @@ class_name Crowd extends Node3D
 var P: Play; var W: World; var rng := RandomNumberGenerator.new(); var peds := []; var near := PackedInt32Array(); var np := Vector3(1e9,0,0)
 func setup(p: Play) -> void:
 	P = p; W = p.W; rng.randomize()
-	for k in [8,14,20][int(G.s.q)]: var lk := G.rand_look(rng); var h := Human.new().setup(G.look(lk),true); add_child(h); peds.append({"n":h,"p":Vector3(0,-500,0),"f":Vector3.FORWARD,"st":"off","t":0.0,"v":rng.randf_range(1.05,1.65),"cool":0.0,"lk":lk,"id":k,"like":0})
+	for k in [8,14,20,28][int(G.s.q)]: var lk := G.rand_look(rng); var h := Human.new().setup(G.look(lk),true); add_child(h); peds.append({"n":h,"p":Vector3(0,-500,0),"f":Vector3.FORWARD,"st":"off","t":0.0,"v":rng.randf_range(1.05,1.65),"cool":0.0,"lk":lk,"id":k,"like":0})
 	scan(true); for q in peds: spawn(q,true)
 func scan(force := false) -> void:
 	var c := P.me_pos(); if not force and c.distance_to(np) < 30: return
