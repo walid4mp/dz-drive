@@ -29,8 +29,8 @@ func net_ready() -> void:
 		var L := 0.0; for i in range(eof[e],eof[e+1]-1): L += Vector2(ept[2*i],ept[2*i+1]).distance_to(Vector2(ept[2*i+2],ept[2*i+3]))
 		elen[e] = L; eby[a*1000003+b] = e; if not eone(e): eby[b*1000003+a] = e
 	if geo:
-		graph.reserve_space(n+8); for k in n: graph.add_point(k,Vector2(nodes[2*k],nodes[2*k+1]),1.0+best[k]*0.13)
-		for e in ecount(): graph.connect_points(eab[2*e],eab[2*e+1],eone(e) == 0)
+		graph.reserve_space(n+8); for k in n: graph.add_point(k,Vector2(nodes[2*k],nodes[2*k+1]),1.0+best[k]*0.13 if best[k] < 6 else best[k]*0.45)
+		for e in ecount(): if ecls(e) != 8: graph.connect_points(eab[2*e],eab[2*e+1],eone(e) == 0) # no cars through pedestrian streets
 func lane(e: int, dir: int, off: float) -> PackedVector2Array: # the line a car or walker follows, right of the centre, shortened at junctions
 	var p := edge_pts(e); var a := eab[2*e]; var b := eab[2*e+1]
 	if dir < 0: p.reverse(); var t := a; a = b; b = t
@@ -121,7 +121,8 @@ func add_circ(x: float, z: float, r: float) -> void:
 			var k := Vector2i(a,b); if not cells.has(k): cells[k] = []
 			cells[k].append(Vector3(x,z,r))
 # push a circle out of obstacles; returns the push vector (xz)
-func resolve(x: float, z: float, r: float) -> Vector2:
+func eground(_e: int, x: float, z: float) -> float: return ground(x,z)
+func resolve(x: float, z: float, r: float, _y := -9999.0) -> Vector2:
 	var p := Vector2(x,z); var o := p; var seen := []
 	for a in range(floori((x-r)/24),floori((x+r)/24)+1):
 		for b in range(floori((z-r)/24),floori((z+r)/24)+1):

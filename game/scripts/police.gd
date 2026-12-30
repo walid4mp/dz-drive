@@ -25,7 +25,7 @@ func place(c: Dictionary, lo: float, hi: float) -> bool:
 	var L := W.edges_near(P.me_pos(),hi); if L.is_empty(): return false
 	for k in 30:
 		var e := L[rng.randi()%L.size()]; if W.ecls(e) > 5 and W.ecls(e) != 9: continue
-		var pts := W.lane(e,1,Traffic.offs(W,e,1)); var i := rng.randi()%(pts.size()-1); var g := pts[i].lerp(pts[i+1],0.5); var p := Vector3(g.x,W.ground(g.x,g.y),g.y); var d := p.distance_to(P.me_pos()); if d < lo or d > hi or W.resolve(g.x,g.y,1.2).length() > 0.05: continue
+		var pts := W.lane(e,1,Traffic.offs(W,e,1)); var i := rng.randi()%(pts.size()-1); var g := pts[i].lerp(pts[i+1],0.5); var p := Vector3(g.x,W.eground(e,g.x,g.y),g.y); var d := p.distance_to(P.me_pos()); if d < lo or d > hi or W.resolve(g.x,g.y,1.2).length() > 0.05: continue
 		var dd := (pts[i+1]-pts[i]).normalized(); c.p = p; c.yaw = atan2(-dd.x,-dd.y); c.d = Vector3(dd.x,0,dd.y); c.v = 6.0; c.on = true; c.n.visible = true; c.rt = 0.0; c.stk = 0.0; c.n.position = p; return true
 	return false
 func los(a: Vector3, b: Vector3) -> bool:
@@ -41,6 +41,7 @@ func tick(dt: float) -> void:
 		var hunt := i < l; i += 1
 		if hunt:
 			if not c.on or c.p.distance_to(me) > 420: if place(c,70,230): c.mode = "hunt"
+			if c.on and c.mode != "hunt": c.rt = 0.0
 			c.mode = "hunt" if c.on else "off"
 		elif c.mode == "hunt": c.mode = "leave"; c.t = 10.0
 		elif c.mode == "off" and i == 1 and pt < 0 and P.ms != "race": pt = 20.0; if place(c,90,230): c.mode = "patrol"; c.rt = 0
@@ -86,12 +87,12 @@ func _go(c: Dictionary, dt: float, me: Vector3) -> void: # follows the road netw
 	if c.mode == "patrol": for t in P.traffic: if t.on: var g: Vector3 = t.p-c.p; var ah := g.x*f.x+g.z*f.y; if ah > 0 and ah < 14 and absf(g.x*f.y-g.z*f.x) < 1.8: want = minf(want,maxf(0,ah-7))
 	if c.mode != "help": c.v = move_toward(c.v,want,dt*(8.5 if want > c.v else 14.0))
 	if c.rev > 0: c.rev -= dt; c.v = -4.5; an = -an
-	c.yaw -= clampf(an*3.2,-1.7,1.7)*dt*clampf(absf(c.v)/5.0,0,1); f = Vector2(-sin(c.yaw),-cos(c.yaw)); var q: Vector2 = p2+f*c.v*dt; var pu := Vector2.ZERO; for s in [1.2,-1.2]: pu += W.resolve(q.x+f.x*s,q.y+f.y*s,0.9)
+	c.yaw -= clampf(an*3.2,-1.7,1.7)*dt*clampf(absf(c.v)/5.0,0,1); f = Vector2(-sin(c.yaw),-cos(c.yaw)); var q: Vector2 = p2+f*c.v*dt; var pu := Vector2.ZERO; for s in [1.2,-1.2]: pu += W.resolve(q.x+f.x*s,q.y+f.y*s,0.9,c.p.y)
 	if pu.length() > 0.001: q += pu; c.v *= 0.9
 	for t in P.traffic: if t.on: var g: Vector2 = q-Vector2(t.p.x,t.p.z); var l := g.length(); if l < 2.2 and l > 0.01: q += g/l*(2.2-l)
 	for o in cars: if o != c and o.on: var g: Vector2 = q-Vector2(o.p.x,o.p.z); var l := g.length(); if l < 2.6 and l > 0.01: q += g/l*(2.6-l)
 	if hunt and (q-p2).length() < 0.6*dt*absf(c.v) or hunt and absf(c.v) < 0.6 and d > 12:
 		c.stk += dt; if c.stk > 1.4: c.stk = 0; c.rev = 1.1; c.rt = 0
 	else: c.stk = maxf(0,c.stk-dt)
-	c.p = Vector3(q.x,W.ground(q.x,q.y),q.y); c.d = Vector3(f.x,0,f.y); var n: CarVis = c.n; n.position = c.p; n.rotation = Vector3(atan2(W.ground(q.x+f.x*2,q.y+f.y*2)-c.p.y,2.0),c.yaw,0); n.animate(dt,c.v,clampf(-an,-0.5,0.5),want < c.v-1)
+	c.p = Vector3(q.x,W.ground(q.x,q.y,c.p.y),q.y); c.d = Vector3(f.x,0,f.y); var n: CarVis = c.n; n.position = c.p; n.rotation = Vector3(atan2(W.ground(q.x+f.x*2,q.y+f.y*2,c.p.y)-c.p.y,2.0),c.yaw,0); n.animate(dt,c.v,clampf(-an,-0.5,0.5),want < c.v-1)
 	if n.bike: n.body.rotation.z = lerpf(n.body.rotation.z,clampf(-an*0.5,-0.5,0.5)*clampf(c.v/8,0,1),0.1)

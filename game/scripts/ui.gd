@@ -56,6 +56,8 @@ static func ico(o: CanvasItem, n: String, p: Vector2, s: float, c: Color) -> voi
 		"mic": o.draw_line(p+Vector2(0,-0.55)*s,p+Vector2(0,0.05)*s,c,0.52*s); o.draw_circle(p+Vector2(0,-0.55)*s,0.26*s,c); o.draw_circle(p+Vector2(0,0.05)*s,0.26*s,c); o.draw_arc(p+Vector2(0,0.05)*s,0.50*s,0,PI,16,c,0.13*s,true); o.draw_line(p+Vector2(0,0.55)*s,p+Vector2(0,0.9)*s,c,0.14*s)
 		"key": o.draw_arc(p,0.62*s,-PI*0.32,PI*1.32,28,c,0.18*s,true); o.draw_line(p+Vector2(0,-0.88)*s,p+Vector2(0,-0.1)*s,c,0.18*s,true)
 		"jump": _pg(o,[0,-0.9,0.6,-0.25,0.24,-0.25,0.24,0.35,-0.24,0.35,-0.24,-0.25,-0.6,-0.25],p,s,c); o.draw_line(p+Vector2(-0.6,0.72)*s,p+Vector2(0.6,0.72)*s,c,0.2*s,true)
+		"hood": _pg(o,[-0.9,0.65,-0.9,0.2,-0.35,0.08,0.9,0.08,0.9,0.65],p,s,c); o.draw_line(p+Vector2(0.35,-0.02)*s,p+Vector2(-0.6,-0.72)*s,c,0.2*s,true)
+		"boot": _pg(o,[-0.9,0.65,-0.9,0.08,0.35,0.08,0.9,0.2,0.9,0.65],p,s,c); o.draw_line(p+Vector2(-0.35,-0.02)*s,p+Vector2(0.6,-0.72)*s,c,0.2*s,true)
 		"light": _pg(o,[-0.05,-0.6,-0.45,-0.52,-0.75,-0.2,-0.75,0.2,-0.45,0.52,-0.05,0.6],p,s,c); for k in 4: o.draw_line(p+Vector2(0.15,-0.5+k*0.33)*s,p+Vector2(0.82,-0.62+k*0.41)*s,c,0.13*s,true)
 		"drift": o.draw_arc(p+Vector2(-0.75,0.7)*s,1.05*s,-PI*0.5,-0.08,18,c,0.13*s,true); o.draw_arc(p+Vector2(-0.75,0.7)*s,1.42*s,-PI*0.5,-0.06,18,c,0.13*s,true); _pg(o,[0.05,-0.9,0.85,-0.55,0.62,-0.02,-0.18,-0.37],p,s,c)
 		"wheelie": o.draw_arc(p+Vector2(-0.45,0.5)*s,0.34*s,0,TAU,20,c,0.14*s,true); o.draw_arc(p+Vector2(0.42,-0.5)*s,0.34*s,0,TAU,20,c,0.14*s,true); pl.call([-0.45,0.5,-0.3,-0.12,0.1,-0.05,0.42,-0.5],0.2); o.draw_circle(p+Vector2(-0.42,-0.55)*s,0.17*s,c); o.draw_line(p+Vector2(-0.9,0.92)*s,p+Vector2(0.9,0.92)*s,c,0.1*s)

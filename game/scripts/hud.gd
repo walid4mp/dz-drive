@@ -26,6 +26,7 @@ func layout() -> void:
 	else:
 		B.stick = [Vector2(ins+130,s.y-140),104.0,""]; B.run = [Vector2(s.x-92,s.y-100),52.0,"run"]; B.wave = [Vector2(s.x-206,s.y-60),32.0,"wave"]; B.sit = [Vector2(s.x-284,s.y-50),29.0,"sit"]; B.bag = [Vector2(s.x-206,s.y-140),30.0,"box"]
 		if play.can_enter(): B.door = [Vector2(s.x-92,s.y-222),46.0,"door"]
+		if play.lid() > 0: B.lid = [Vector2(s.x-92,s.y-312),34.0,"hood" if play.lid() == 5 else "boot"]
 		if play.hp.distance_to(play.pos) < 30: B.lock = [Vector2(s.x-206,s.y-214),29.0,"lock"]
 		if play.item == "paint": B.fire = [Vector2(s.x-296,s.y-130),42.0,"aim"]
 		if bag: for k in 3: B[["kit","torch","paint"][k]] = [Vector2(s.x-420+k*66,s.y-290),28.0,["cross","light","aim"][k]]
@@ -80,6 +81,7 @@ func _tap(k: String) -> void:
 		"horn": if play.driving: play.horn()
 		"jump": play.jump()
 		"eng": if play.driving: play.engine()
+		"lid": play.use_lid()
 		"lite": play.lit = (play.lit+1)%3; G.snd("click"); toasts.append([G.t("torch")+": "+G.t(["off","on","t_auto"][play.lit]),Time.get_ticks_msec()])
 		"lock": play.key()
 		"wave": play.do_emote(2)
@@ -138,10 +140,10 @@ func _paint() -> void:
 		if k.length() == 2 and k[0] == "q": o.draw_style_box(UI.box(Color(0.10,0.12,0.24,0.92),10,0.1,UI.PUR,2),Rect2(b[0]-Vector2(150,22),Vector2(300,44))); _txt(G.t("q%d"%(k[1].to_int()+1)),b[0]+Vector2(0,8),21,Color.WHITE,1,280); continue
 		var on: bool = k in h or (k == "run" and runlock) or k == "eng" and play.eon or k == "lite" and play.lights() or k == "bag" and bag or k == play.item or k == "lock" and play.locked
 		if b[2] == "pedal": UI.ico(o,"pedal",b[0],b[1],Color(1,1,1,0.92) if on else Color(0.82,0.85,0.9,0.62)); continue
-		var bg := Color(0.03,0.06,0.12,0.55); if k in ["door","talk","inv","ride","help","gate"]: bg = Color(0.05,0.55,0.25,0.85)
+		var bg := Color(0.03,0.06,0.12,0.55); if k in ["door","talk","inv","ride","help","gate","lid"]: bg = Color(0.05,0.55,0.25,0.85)
 		if on: bg = Color(1,0.76,0.1,0.8) if k in h else Color(0.70,0.50,0.05,0.75)
 		o.draw_circle(b[0],b[1],bg); o.draw_arc(b[0],b[1],0,TAU,40,Color(1,1,1,0.5),2,true); UI.ico(o,b[2],b[0],b[1]*0.56,Color.WHITE)
-		var cap: String = {"inv":G.t("dg_ride"),"talk":G.t("talk"),"ride":G.t("askride"),"help":G.t("help"),"gate":G.tr3(gate[2]) if k == "gate" else "","kit":str(int(G.s.items.kit)),"paint":str(int(G.s.items.paint))}.get(k,""); if cap != "": _txt(cap,b[0]+Vector2(0,b[1]+20),17,Color.WHITE,1,360)
+		var cap: String = {"inv":G.t("dg_ride"),"talk":G.t("talk"),"ride":G.t("askride"),"help":G.t("help"),"lid":G.t("hood" if play.lid() == 5 else "boot"),"gate":G.tr3(gate[2]) if k == "gate" else "","kit":str(int(G.s.items.kit)),"paint":str(int(G.s.items.paint))}.get(k,""); if cap != "": _txt(cap,b[0]+Vector2(0,b[1]+20),17,Color.WHITE,1,360)
 	# minimap overlay
 	var c: Vector2 = B.map[0]; var R: float = B.map[1]; var p := play.me_pos(); var a := _ang(); var sc := 2*R/_zm(); var X := func(q: Vector2) -> Vector2: return c+((q-Vector2(p.x,p.z)).rotated(a))*sc
 	if play.route.size() > 1:
