@@ -38,6 +38,16 @@
 | Crash Collision | qubodup | CC0 | https://opengameart.org/content/crash-collision |
 | Rain (loopable) | انظر الصفحة | CC0 | https://opengameart.org/content/rain-loopable |
 
+### Poly Haven (خامات من صور حقيقية)
+كلها CC0. ضُبط متوسط لونها على ألوان اللعبة وخُففت البقع الكبيرة حتى لا يظهر التكرار.
+| الملف | الأصل | المؤلف | الرابط |
+|---|---|---|---|
+| `tex/ph_asphalt.jpg` | Asphalt 04 | Jenelle van Heerden، Sergej Majboroda | https://polyhaven.com/a/asphalt_04 |
+| `tex/ph_paver.jpg` | Square Concrete Pavers | Amal Kumar | https://polyhaven.com/a/square_concrete_pavers |
+| `tex/ph_sand.jpg` | Gravelly Sand | Dario Barresi | https://polyhaven.com/a/gravelly_sand |
+| `tex/ph_grass.jpg` | Leafy Grass | Charlotte Baglioni | https://polyhaven.com/a/leafy_grass |
+| `tex/ph_rock.jpg` | Grass Path 2 | Rob Tuytel | https://polyhaven.com/a/grass_path_2 |
+
 ### مصادر أخرى
 | الأصل | المؤلف | الترخيص | الرابط |
 |---|---|---|---|
@@ -51,7 +61,7 @@
 - كل السيارات والدراجات والمقصورات والجنوط (`veh/`، يولّدها `tools/cars*.py` و`tools/bikes*.py`).
 - الأدوات (درع، قاذف ألوان، دخان، مكبّر صوت، منظار، كرة، قمع، علم) ومتاجر WHSTO واللوحات.
 - الشاشية والشاش والقبعة الصوفية والخوذة المفتوحة والساعة والسلسلة والوشاح والحقائب والقفازات والكمامة.
-- أصوات المحركات وباقي المؤثرات، وكل النسيج في `tex/`. شعارات WHSTO تخص صاحب المشروع.
+- أصوات المحركات وباقي المؤثرات، وباقي النسيج في `tex/`. شعارات WHSTO تخص صاحب المشروع.
 
 ## أصول نُزّلت وقورنت ولم تُستعمل
 | الأصل | الترخيص | السبب |
@@ -59,6 +69,7 @@
 | Ultimate 3D Car Assets Pack، Free Low Poly Vehicles Pack (rgsdev)، Car VW Corradon (nander)، 3D Vehicles Pack، LOW POLY CAR UPDATE Pack، UAZ-452، Fancy Motorcycle (Snabisch) | CC0 | أقل تفصيلًا من مركبات اللعبة، وأبوابها لا تُفتح |
 | Rigged Car | CC-BY 3.0 | أقل جودة |
 | Glasses 1 و5، Sneakers | CC0 | بدائل أفضل موجودة |
+| 23 خامة أخرى من Poly Haven | CC0 | قورنت واختيرت أنسب خمس منها |
 | Military backpacks | CC-BY 4.0 | صُنعت حقيبة خاصة بدلًا منها |
 
 ## أصول استُبعدت
@@ -69,6 +80,12 @@
 | Chevrolet Camaro، Muscle car، Army backpack | CC-BY 3.0، لم تكن أفضل من الموجود |
 
 ## مواقع لم يؤخذ منها شيء
-- **Sketchfab وPoly Pizza وPoly Haven وBlenderKit وMixamo:** شبكة بيئة العمل لا تسمح بالوصول إليها. Sketchfab وBlenderKit وMixamo تطلب حسابًا أيضًا.
+- **Sketchfab:** البحث يعمل، والتنزيل يحتاج رمز حساب. كثير من نماذج السيارات فيه منسوخ من ألعاب تجارية أو يزيد على 200 ألف مضلع، فيجب فحص كل نموذج قبل استعماله.
+- **Poly Pizza:** الموقع يمنع الوصول الآلي.
+- **BlenderKit:** البحث يعمل، ولم يُجرَّب التنزيل لأنه يبدو محتاجًا إلى حساب.
+- **Mixamo:** يحتاج تسجيل دخول Adobe.
 - **Freesound:** تنزيل الملف الأصلي يحتاج حسابًا.
 - **Quaternius:** متاح وCC0، لكن أسلوبه المبسّط لا يناسب نماذج اللعبة.
+
+## العلامات التجارية
+أسماء المركبات (Renault وFerrari وLamborghini وKawasaki وDucati وغيرها) ملك لأصحابها، وترخيص المجسم لا يمنح حق الاسم أو التصميم. لا توجد شعارات في اللعبة. قبل النشر التجاري خذ إذن الشركات، أو اجعل `REAL = false` في `scripts/game.gd` لتظهر أسماء مخترعة.

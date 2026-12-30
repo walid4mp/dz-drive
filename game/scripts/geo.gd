@@ -68,15 +68,15 @@ var keep := []; var gt := []; var fuel := []
 func pumps() -> Array: return fuel
 func _mats() -> void:
 	mdeck = StandardMaterial3D.new(); mdeck.vertex_color_use_as_albedo = true; mdeck.vertex_color_is_srgb = true; mdeck.roughness = 0.9; mdeck.disable_receive_shadows = true; mdeck.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mroad = ShaderMaterial.new(); mroad.shader = load("res://shaders/road2.gdshader"); mroad.set_shader_parameter("tex",load("res://tex/asphalt.png")); mroad.set_shader_parameter("pav",load("res://tex/paver.png"))
+	mroad = ShaderMaterial.new(); mroad.shader = load("res://shaders/road2.gdshader"); mroad.set_shader_parameter("tex",load("res://tex/ph_asphalt.jpg")); mroad.set_shader_parameter("pav",load("res://tex/ph_paver.jpg"))
 	var im: Array[Image] = []
 	for k in 12:
 		var i: Image = load("res://tex/fac_%d.png"%k).get_image(); if i.is_compressed(): i.decompress()
 		i.convert(Image.FORMAT_RGBA8); if int(G.s.q) == 0: i.resize(256,256)
 		i.generate_mipmaps(); im.append(i)
 	var ta := Texture2DArray.new(); ta.create_from_images(im); mbld = ShaderMaterial.new(); mbld.shader = load("res://shaders/bld.gdshader"); mbld.set_shader_parameter("fac",ta); mbld.set_shader_parameter("white",0.55 if id == "algiers" else 0.0)
-	mland = ShaderMaterial.new(); mland.shader = load("res://shaders/land.gdshader"); for k in ["grass","sand","rock"]: mland.set_shader_parameter(k,load("res://tex/%s.png"%k))
-	mland.set_shader_parameter("pav",load("res://tex/paver.png")); pal = palm_mesh(); tre = tree_mesh(); cyp = tree_mesh(true); lam = lamp_mesh(); var b := ML.MB.new(); b.loft(Transform3D(),[[0,0.7,0.7],[1.3,0.7,0.7],[1.45,0.1,0.1]],8,Color.WHITE); tnk = b.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9))
+	mland = ShaderMaterial.new(); mland.shader = load("res://shaders/land.gdshader"); for k in ["grass","sand","rock"]: mland.set_shader_parameter(k,load("res://tex/ph_%s.jpg"%k))
+	mland.set_shader_parameter("pav",load("res://tex/ph_paver.jpg")); pal = palm_mesh(); tre = tree_mesh(); cyp = tree_mesh(true); lam = lamp_mesh(); var b := ML.MB.new(); b.loft(Transform3D(),[[0,0.7,0.7],[1.3,0.7,0.7],[1.45,0.1,0.1]],8,Color.WHITE); tnk = b.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9))
 # ---------------------------------------------------------------- streaming
 func tick(p: Vector3, maxn := 1) -> void:
 	sea.position.x = snappedf(p.x,500); sea.position.z = snappedf(p.z,500); var c := ck(p.x,p.z)

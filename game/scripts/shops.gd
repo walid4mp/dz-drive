@@ -128,8 +128,8 @@ func _fill(s: Dictionary) -> void:
 		for q in 3: # clothes rails and shelves
 			b.bx(Vector3(-6.2,1.55,-1.6+q*2.2),Vector3(0.05,0.05,1.7),Color(0.5,0.5,0.52)); for e in 9: var c: Color = Wear.COL[r.randi()%16]; b.bx(Vector3(-6.2,1.14,-2.3+q*2.2+e*0.175),Vector3(0.46,0.72,0.07),c); b.bx(Vector3(-6.2,1.50,-2.3+q*2.2+e*0.175),Vector3(0.20,0.05,0.03),Color(0.5,0.5,0.52))
 		for y in 4: b.bx(Vector3(-2.6,0.45+y*0.5,4.55),Vector3(4.4,0.04,0.42),wd); for e in 7: var c: Color = Wear.COL[r.randi()%16]; if y < 2: b.bx(Vector3(-4.4+e*0.6,0.45+y*0.5+0.09,4.5),Vector3(0.36,0.14,0.28),c)
-	elif s.k == "moto": for q in 4: _veh(N,["sport","gs","vespa","maxi"][q],Vector3(-5.0+q*2.7,0.03,-1.6),0.5,[1,0,9,2][q])
-	elif s.k == "show": _veh(N,"p911",Vector3(-3.4,0.03,-0.6),0.55,1); _veh(N,"clio",Vector3(3.2,0.03,-1.7),-0.5,5)
+	elif s.k == "moto": for q in 4: _veh(N,["pani","strom","liberty","duke"][q],Vector3(-5.0+q*2.7,0.03,-1.6),0.5,[1,0,9,2][q])
+	elif s.k == "show": _veh(N,"f8",Vector3(-3.4,0.03,-0.6),0.55,4); _veh(N,"qashqai",Vector3(3.2,0.03,-1.7),-0.5,1)
 	else:
 		_veh(N,"golfr",Vector3(-2.6,0.62,-0.4),0.0,4); for z in [-1.2,1.2]: b.bx(Vector3(-2.6,0.55,-0.4+z*0.85),Vector3(1.4,0.10,0.5),GOLD); b.bx(Vector3(-2.6,0.27,-0.4+z*0.85),Vector3(0.24,0.5,0.24),Color(0.2,0.2,0.22))
 		for q in 3: for y in 4: b.loft(Transform3D(Basis(),Vector3(1.6+q*0.75,0.03+y*0.22,3.9)),[[0,0.20,0.20],[0,0.33,0.33],[0.03,0.345,0.345],[0.18,0.345,0.345],[0.21,0.33,0.33],[0.21,0.20,0.20]],18,Color(0.03,0.03,0.033))

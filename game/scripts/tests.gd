@@ -161,7 +161,7 @@ func t_travel() -> void: # Oran -> highway world -> Oran through the gates, then
 	var gs: Array = P.W.gates(); print("dz gates ",gs.map(func(q): return [q[2][0],q[1]])); for q in gs: if q[1] == 1: g = q
 	P.place_car(g[0],0); await P.W.warm(P.pos); await wait(0.3); M._ingame = true; await M._travel(g[1]); await wait(0.5); P = M.P; H = M.hud; await wait(0.5); ok(P.W.id == "oran","back in the city"); print("at ",P.W.street(P.pos))
 func t_save() -> void: # a save written by 0.2/0.3 keeps its progress
-	print("coins %d xp %d cars %d region %d corniche %s cm %s items %s"%[G.s.coins,G.s.xp,G.s.own.size(),G.s.region,str(G.s.own.get("corniche")),str(G.s.get("cm")),str(G.s.get("items"))]); ok(G.s.coins == 4321 and G.s.own.size() > 8,"old save loads, everything unlocked"); await M.play(); M.garage(); M.custom(); M.settings(false); ok(true,"screens open")
+	print("coins %d xp %d cars %d region %d corniche %s cm %s items %s"%[G.s.coins,G.s.xp,G.s.own.size(),G.s.region,str(G.s.own.get("corniche")),str(G.s.get("cm")),str(G.s.get("items"))]); ok(G.s.coins == 4321 and G.s.own.size() == G.CARS.size(),"old save loads, everything unlocked"); await M.play(); M.garage(); M.custom(); M.settings(false); ok(true,"screens open")
 func t_lang() -> void:
 	for l in [1,2]: G.s.lang = l; M.home(); await shot("home%d"%l); M.garage(); await shot("gar%d"%l); await M.play(); M.missions(true); await shot("mis%d"%l); M.stab = 0; M.settings(true); await shot("set%d"%l); M.resume()
 	G.s.lang = 0
@@ -200,7 +200,7 @@ func t_props() -> void: # street furniture stands on pavements, off the roads
 		var e: Dictionary = W.near_edge(b[1],20.0); var d := Vector3(e.p.x-b[1].x,0,e.p.y-b[1].z).normalized(); var sd := Vector3(-d.z,0,d.x); P.cam.look_at_from_position(b[1]+d*4.5+sd*3+Vector3(0,2.2,0),b[1]+Vector3(0,0.8,0)); await shot("p_"+k)
 func t_doors() -> void: # doors, bonnet and boot of several bodies
 	await M.play(); await wait(0.5); G.s.hour = 11
-	for id in ["golf","corniche","bahdja","djurdjura","sahra"]:
+	for id in (Array(OS.get_environment("IDS").split(",")) if OS.has_environment("IDS") else ["golf","corniche","bahdja","djurdjura","sahra"]):
 		hot(id); await wait(0.3); if P.driving: P.toggle_car()
 		await wait(1.2); ok(P.car.op != null and not P.car.op.on,id+" all shut after getting out")
 		var want := 0
@@ -365,7 +365,7 @@ func t_riv() -> void: # the water lies above the bed all along the gorge
 # ------------------------------------------------------------ 0.7.0
 func t_gar() -> void: # every vehicle is registered, shown, sat in; buying with and without coins
 	var bad := []; for d in G.CARS: if not CarVis.SPEC.has(d.id) or not EngineSnd.T.has(d.eng) or not d.has("kg") or not d.has("k"): bad.append(d.id)
-	ok(bad.is_empty() and G.CARS.size() == 35,"35 vehicles with meshes, engine and weight %s"%[bad]); M.gfil = -1; M.garage(); M.sel = 21; M._garage(); await shot("g0")
+	ok(bad.is_empty() and G.CARS.size() == 49,"49 vehicles with meshes, engine and weight %s"%[bad]); M.gfil = -1; M.garage(); M.sel = 21; M._garage(); await shot("g0")
 	for k in [["clio",0],["m3",0],["hilux",0],["rrsport",0]]: M.sel = G.CARS.find(G.car(k[0])); M.inside = true; M.ob = Vector3(0,0,1); M._garage(); M._orbit(0.0); await shot("in_"+k[0])
 	M.ob = Vector3(-0.9,0,1); M._orbit(0.0); await shot("in_side"); M.inside = false; M.dopen = true; M.sel = G.CARS.find(G.car("p208")); M.ob = Vector3(0,0.19,1); M.spin = 2.4; M._garage(); await wait(1.0); await shot("open"); M.dopen = false; M.inside = true; M.sel = G.CARS.find(G.car("gs")); M._garage(); await shot("bike"); M.inside = false
 	M._filter(3); ok(G.CARS[M.sel].k == 3,"filter by kind"); G.s.fav = ["vespa"]; M._filter(6); ok(G.CARS[M.sel].id == "vespa","favourites filter"); await shot("fav"); G.s.car = "symbol"; M.garage(); M.sel = G.CARS.find(G.car("symbol")); M.custom(); await shot("tune")
@@ -397,8 +397,10 @@ func t_moto() -> void: # stoppie, bike drift, manual box, pillion, helmets
 	print("bike slip %.0f deg score %d"%[rad_to_deg(mx),int(P.dscore)]); ok(mx > 0.25 and mx < 1.4 and P.dscore > 20 and P.driving,"bike drift scores"); H.inp.hand = 0; H.inp.steer = 0; H.inp.gas = 0; G.s.man = true; hot("golfr"); await runway(); H.inp.gas = 1.0; await hold(4.0); var a: float = P.vel.length(); ok(P.eng.gear == 1,"stays in first until you shift"); H._tap("gup"); await hold(2.5); print("first %.0f second %.0f km/h"%[a*3.6,P.vel.length()*3.6]); ok(P.eng.gear == 2 and P.vel.length() > a*1.15,"second gear goes faster"); await shot("man"); ok(not P.eng.set_gear(-1,P.vel.length()),"no over-revving downshift"); G.s.man = false; H.inp.gas = 0
 func t_veh() -> void: # each vehicle drives: speed, weight in a turn, fuel
 	await M.play(); clear_road(); var r := []
-	for d in G.CARS:
-		hot(d.id); clear_road(); await straight(); if not P.eon: P._ignite()
+	var part := OS.get_environment("PART").to_int() if OS.has_environment("PART") else -1
+	for ci in G.CARS.size():
+		var d: Dictionary = G.CARS[ci]; if part >= 0 and ci%3 != part: continue
+		hot(d.id); await runway(); police_off(); if not P.eon: P._ignite()
 		H.inp.gas = 1.0; await wait(3.0); r.append("%s %.0f"%[d.id,P.vel.length()*3.6]); if P.vel.length() < 6 or not P.driving: ok(false,"drives: "+d.id)
 		H.inp.gas = 0
 	print("km/h after 3 s: "," ".join(r)); hot("clio"); P.tank = 0.0; await straight(); H.inp.gas = 1.0; await wait(6.0); print("empty tank %.0f km/h"%(P.vel.length()*3.6)); ok(P.vel.length() < 11.5 and P.vel.length() > 3,"empty tank: limps to the station"); H.inp.gas = 0
@@ -444,7 +446,12 @@ func t_pil() -> void: # a passenger on each kind of motorcycle: sits behind, sta
 		for z in P.crowd.peds: if z.st in ["walk","stand","phone","hitch"]: q = z
 		if not q.is_empty(): break
 	ok(not q.is_empty(),"someone in the street"); if q.is_empty(): return
-	for id in ["naked","gs","maxi","vespa"]:
+	for id in ["pani","duke","strom","liberty"] if OS.has_environment("NEW") else ["naked","gs","maxi","vespa"]:
 		hot(id); clear_road(); await runway(); await wait(0.3); if not P.eon: P._ignite()
 		P.board(q); await wait(0.4); var s = P.seats[1]; ok(s != null and s.h != null and s.h.is_visible_in_tree(),id+": passenger visible"); H.inp.gas = 0.6; await hold(1.5); P.look = Vector2(P.yaw+1.6,0.1); P.look_t = 2.0; await hold(0.5); await shot(id); H.inp.gas = 0; ok(P.seats[1] != null and P.driving,id+": still riding"); if P.seats[1] != null: P.unboard(1)
 		ok(P.seats[1] == null,id+": gets off"); q.st = "walk"; q.t = 20.0
+func t_new() -> void: # the newest vehicles in the garage: doors open, then from the seat
+	for id in OS.get_environment("IDS").split(","):
+		M.sel = G.CARS.find(G.car(id)); M.dopen = true; M.inside = false; M.ob = Vector3(0,0.19,1); M.spin = 2.4; M._garage(); await wait(1.0); await shot(id+"_o")
+		if G.car(id).k != 5: M.dopen = false; M.inside = true; M.ob = Vector3(0,0,1); M._garage(); M._orbit(0.0); await shot(id+"_i"); M.inside = false
+	ok(true,"garage views taken")

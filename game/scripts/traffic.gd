@@ -1,7 +1,7 @@
 class_name Traffic extends Node3D
 # BOT drivers on the shared road network: lanes, traffic lights, honking, waiting, overtaking a parked player
 var P: Play; var W: World; var rng := RandomNumberGenerator.new(); var near := PackedInt32Array(); var nt := 0.0; var np := Vector3(1e9,0,0)
-const IDS := ["symbol","atlas","taxi","scooter","hilux","clio","golfgti","naked","logan","taxi","p301","golf","vespa","nour","picanto","sahra","taxi","golf","clio","symbol","p208","logan","hilux","accent"]
+const IDS := ["symbol","atlas","taxi","scooter","hilux","clio","golfgti","naked","logan","taxi","p301","golf7","vespa","fiesta","picanto","qashqai","taxi","golf","clio4","symbol","p208","liberty","ranger","accent"]
 func setup(p: Play) -> void:
 	P = p; W = p.W; rng.randomize()
 	for k in [9,13,18,24][int(G.s.q)]:

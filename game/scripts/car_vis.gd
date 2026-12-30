@@ -55,6 +55,10 @@ func cabin() -> void: # see-through glass and a simple interior, only for the ve
 	b.bx(Vector3(0,0.36,(z0+z1)*0.5),Vector3(w,0.14,z1-z0),c)
 	# dashboard: one curved profile from the windscreen to the knees, raised in front of the driver
 	var D := []; var prof := [[-0.10,-0.06],[0.01,0.06],[0.05,0.20],[0.02,0.285],[-0.05,0.31],[-0.13,0.29],[-0.17,0.24],[-0.36,0.20]]
+	var fz: float = minf(spec.hood+0.03,z0-0.12); var shelf := []; for q in [[z0+0.12,by+0.035],[z0-0.02,by+0.07],[(z0+fz)*0.5,by+0.10],[fz,by+0.095],[fz,by-0.10]]:
+		var row := PackedVector3Array(); for x in 13: var u := (x-6)/6.0; row.append(Vector3(u*(w*0.5+0.02),q[1]-0.03*u*u,q[0]+0.16*u*u))
+		shelf.append(row)
+	b.grid(shelf,1.0,c)
 	for q in prof:
 		var row := PackedVector3Array(); for x in 25: var u := (x-12)/12.0; var hump := 0.045*exp(-pow((u*w*0.5+0.36)/0.17,4.0)) if q[0] > -0.1 else 0.0; row.append(Vector3(u*w*0.5,by+q[0]+hump-0.05*pow(absf(u),4.0),z0+q[1]+0.05*pow(absf(u),6.0)-(0.02 if hump > 0.02 and q[1] > 0.25 else 0.0)))
 		D.append(row)

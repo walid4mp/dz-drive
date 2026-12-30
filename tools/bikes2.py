@@ -53,5 +53,6 @@ def classic():
     for s in(-1,1): P.loft([ring(.16,.44,.03,.04,1,s*.16),ring(.26,.45,.085,.125,.95,s*.17),ring(.46,.47,.095,.145,.95,s*.17),ring(.68,.50,.065,.10,.95,s*.155),ring(.80,.53,.02,.03,1,s*.13)],'paint',22); P.tube([(s*.262,.46,.24),(s*.270,.49,.46),(s*.225,.53,.70)],.006,'chrome',6,10); P.lathe([(0,.024),(.010,.020),(.012,.001)],'amber',(s*.20,.64,.72),'z',12,way=(0,0,1))
     P.loft([ring(.04,.73,.08,.03),ring(.12,.755,.135,.045,.75),ring(.34,.765,.145,.045,.75),ring(.60,.765,.12,.040,.75),ring(.70,.755,.05,.02)],'seat',22); P.lathe([(0,.045),(.014,.040),(.018,.001)],'tailb',(0,.66,.80),'z',18,way=(0,0,1)); P.lathe([(-.004,.046),(.004,.056),(.010,.046)],'chrome',(0,.66,.80),'z',18,way=(0,0,1)); P.tube([(.12,.78,.64),(.13,.84,.80),(-.13,.84,.80),(-.12,.78,.64)],.011,'chrome',8,18); plate_(P,.50,.84); P.box((-.10,.26,.42),(.05,.08,.22),'dark'); muffler(P,[(.05,.28,.22),(.11,.22,.32)],(.12,.22,.36),(.14,.28,.72),.045,'chrome')
     fin('vespa',P,F,dict(L=1.77,W=.70,H=1.14,R=R,R2=R,zf=zf,zr=zr,fy=.70,fz=-.47,seat=[.79,.28],grip=[.28,1.01,-.36],peg=[.12,.345,-.18],lean=.0)); bwheel('whf_vespa',R,.105,'steel','five',.10); bwheel('whr_vespa',R,.12,'steel','five',0)
-adventure();tourer();maxi();classic()
-for f in(OUT+'spec.json','/home/user/dz-drive-game/veh/spec.json'): d=json.load(open(f)); d.update(SP); json.dump(d,open(f,'w'))
+if __name__=="__main__":
+  adventure();tourer();maxi();classic()
+  for f in(OUT+'spec.json','/home/user/dz-drive-game/veh/spec.json'): d=json.load(open(f)); d.update(SP); json.dump(d,open(f,'w'))

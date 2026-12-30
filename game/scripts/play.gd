@@ -33,7 +33,7 @@ func setup(w: World) -> void:
 		_park(p,r2,null); W.add_circ(p[0].x,p[0].z-1.1,0.95); W.add_circ(p[0].x,p[0].z+1.1,0.95)
 	var r3 := RandomNumberGenerator.new(); r3.seed = hash(W.id)+5
 	for k in 20: var p := W.road_point(r3,W.spawn,60,2600 if W.geo else 700); gems.append([Vector3(p.x+r3.randf_range(-2,2),W.ground(p.x,p.z)+1.1,p.z),null])
-func _park(p: Array, r: RandomNumberGenerator, key) -> void: var q: String = ["nour","atlas","golf","djurdjura","symbol","wahrani","logan","scooter","clio","p208","p301","ibiza","accent","hilux","picanto","doblo","cclass","f500","vespa","symbol","logan"][r.randi()%21]; parks.append([p,q,G.PAINT[r.randi()%8],null,key])
+func _park(p: Array, r: RandomNumberGenerator, key) -> void: var q: String = ["nour","atlas","golf","djurdjura","symbol","wahrani","logan","scooter","clio","p208","p301","ibiza","accent","hilux","picanto","doblo","cclass","f500","vespa","symbol","logan","clio4","golf7","fiesta","qashqai","ranger","liberty","cb"][r.randi()%28]; parks.append([p,q,G.PAINT[r.randi()%8],null,key])
 func _streamed(k: Vector2i, park: Array) -> void:
 	for i in range(parks.size()-1,-1,-1):
 		var q = parks[i][4]; if q == null or q == k or not W.chunks.has(q): if parks[i][3] != null: parks[i][3].queue_free()

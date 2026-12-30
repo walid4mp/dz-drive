@@ -1,6 +1,6 @@
 extends Node
 # LAN rooms: ENet for state, UDP broadcast for discovery.
-const PORT := 27015; const DPORT := 27016; const VER := 4
+const PORT := 27015; const DPORT := 27016; const VER := 5
 var peers := {}   # id -> {info:Array, st:Array, t:msec}
 var active := false; var hosting := false; var rooms := {}; var udp: PacketPeerUDP; var tick := 0.0
 signal joined(region: int); signal failed; signal ended; signal said(name: String, idx: int); signal event(id: int, k: String, v)
