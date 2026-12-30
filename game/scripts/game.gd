@@ -54,7 +54,7 @@ const HAIRC := [Color(0.05,0.035,0.03),Color(0.20,0.11,0.06),Color(0.50,0.32,0.1
 const REG := [
  {"id":"algiers","n":["الجزائر العاصمة","Alger","Algiers"],"ll":[3.06,36.75],"d":["خريطة العاصمة الحقيقية بحجمها الكامل","Le vrai plan d'Alger, taille réelle","The real map of Algiers at full size"]},
  {"id":"oran","n":["وهران","Oran","Oran"],"ll":[-0.64,35.70],"d":["خريطة وهران الحقيقية بحجمها الكامل","Le vrai plan d'Oran, taille réelle","The real map of Oran at full size"]},
- {"id":"constantine","n":["قسنطينة","Constantine","Constantine"],"ll":[6.61,36.36],"d":["مدينة الجسور المعلقة","La ville des ponts","City of bridges"]},
+ {"id":"constantine","n":["قسنطينة","Constantine","Constantine"],"ll":[6.61,36.36],"d":["خريطة قسنطينة الحقيقية وجسورها فوق وادي الرمال","Le vrai plan et les ponts sur le Rhumel","The real map and the bridges over the Rhumel"]},
  {"id":"annaba","n":["عنابة","Annaba","Annaba"],"ll":[7.77,36.90],"d":["الساحل والبازيليك","Plages et basilique","Beaches and the basilica"]},
  {"id":"tlemcen","n":["تلمسان","Tlemcen","Tlemcen"],"ll":[-1.32,34.88],"d":["المنصورة والجبال الخضراء","Mansourah et montagnes","Mansourah and green hills"]},
  {"id":"ghardaia","n":["غرداية","Ghardaïa","Ghardaia"],"ll":[3.67,32.49],"d":["وادي مزاب والواحة","Vallée du M'Zab","The M'Zab valley"]},
@@ -77,7 +77,10 @@ func _ready() -> void:
 	apply_q()
 func unlock() -> void: # test period: everything is free, the former price stays visible
 	for k in CARS.size(): var c: Dictionary = CARS[k]; if not s.own.has(c.id): s.own[c.id] = {"c":c.col,"w":int(c.get("w",k%4)),"s":0,"p":0}
-	for k in s.own: if not s.own[k].has("t"): s.own[k].t = [0,0,0,0]
+	for k in s.own:
+		if not s.own[k] is Dictionary: s.own[k] = {}
+		for f in ["c","w","s","p"]: if not s.own[k].has(f): s.own[k][f] = 0
+		if not s.own[k].has("t"): s.own[k].t = [0,0,0,0]
 	for k in ["kit","paint"]: if not s.items.has(k): s.items[k] = 3
 func day_check() -> void:
 	var d := Time.get_date_string_from_system()

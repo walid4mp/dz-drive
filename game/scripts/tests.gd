@@ -204,23 +204,31 @@ func t_deck() -> void: # every road near a bridge is walked metre by metre: righ
 		for k in range(1,p.size()):
 			var l := p[k].distance_to(p[k-1]); var m := maxi(1,ceili(l/2.0))
 			for t in range(1,m+1):
-				var q := p[k-1].lerp(p[k],float(t)/m); var y1: float = W.ground(q.x,q.y,y); n += 1; if absf(y1-y) > 1.0: jump[e] = q
-				y = y1; if absf(y-W.eground(e,q.x,q.y)) > 0.6: lev[e] = q
+				var q := p[k-1].lerp(p[k],float(t)/m); var y1: float = W.ground(q.x,q.y,y); n += 1; if absf(y1-y) > 1.0 and not jump.has(e): jump[e] = q
+				y = y1; if absf(y-W.eground(e,q.x,q.y)) > 0.6 and not lev.has(e): lev[e] = q
 				if W.ground(q.x,q.y)-y > 3.5: under += 1
-				if D.push(q,0.95,y,W.terr(q.x,q.y)).length() > 0.02: blk[e] = q
-	print("points ",n," under a deck ",under," roads ",near.size()); print("wrong level ",lev.size()," blocked ",blk.size()," jumps ",jump.size()," ",lev.values().slice(0,4),blk.values().slice(0,6)); ok(maxi(lev.size(),maxi(blk.size(),jump.size())) <= near.size()*0.007,"roads over and under the bridges are passable")
+				if D.push(q,0.95,y,W.terr(q.x,q.y)).length() > 0.02 and not blk.has(e): blk[e] = q
+	print("points ",n," under a deck ",under," roads ",near.size()); print("wrong level ",lev.size()," blocked ",blk.size()," jumps ",jump.size()," ",lev.values().slice(0,4),blk.values().slice(0,6))
+	for z in [["level",lev],["blocked",blk],["jump",jump]]:
+		for e in (z[1].keys().slice(0,8)):
+			var q: Vector2 = z[1][e]; var c := []
+			for g in D.cells.get(Vector2i(floori(q.x/32),floori(q.y/32)),[]):
+				var o: Vector2 = D.on(g,q)
+				if o.x < 14 and c.size() < 7: c.append([g.e,"%.1f/%.1f"%[o.x,o.y]])
+			print("  ",z[0]," e",e," cls ",W.ecls(e)," ",q.round()," want %.1f terr %.1f "%[W.eground(e,q.x,q.y),W.terr(q.x,q.y)],c)
+	ok(maxi(lev.size(),maxi(blk.size(),jump.size())) <= near.size()*0.007,"roads over and under the bridges are passable")
 	await deckview(Vector2(2878,5092),"a"); await deckview(Vector2(6780,11293),"b"); await deckview(Vector2(-4300,-1093),"c")
 func deckview(c: Vector2, n: String) -> void:
 	var W = P.W; var e: Dictionary = {}; var h := 0.0; P.set_physics_process(false); H.visible = false; await W.warm(Vector3(c.x,0,c.y))
-	for q in W.dks.cells.get(Vector2i(floori(c.x/32),floori(c.y/32)),[]): var o: Vector2 = Decks.on(q,c); if o.x < 6 and o.y > h and q.e >= 0: h = o.y; e = {"d":(q.b-q.a).normalized()}
+	for q in W.dks.cells.get(Vector2i(floori(c.x/32),floori(c.y/32)),[]): var o: Vector2 = W.dks.on(q,c); if o.x < 6 and o.y > h and q.e >= 0: h = o.y; e = {"d":(q.b-q.a).normalized()}
 	print(n," deck ",h); if e.is_empty(): return
 	var d := Vector3(e.d.x,0,e.d.y); var r := Vector3(-d.z,0,d.x); var g: Vector3 = Vector3(c.x,W.terr(c.x,c.y),c.y); P.sky.tick(0.1)
 	P.cam.look_at_from_position(g+r*34+d*14+Vector3(0,7,0),g+Vector3(0,3,0)); await shot(n+"_side"); P.cam.look_at_from_position(g+r*62+d*60+Vector3(0,34,0),g); await shot(n+"_top"); P.cam.look_at_from_position(g-d*45+Vector3(0,h+1.0,0),g+d*30+Vector3(0,h-1,0)); await shot(n+"_on")
 func t_over() -> void: # drives a real car over a bridge and then under it
 	await M.play(); clear_road(); var W = P.W; var Sh = load("res://scripts/shots.gd").new(); var D = W.dks
 	for up in [true,false]:
-		var c := Vector2(2878,5092); var d := Vector2.ZERO; var be := -1
-		if up: for z in D.cells[Vector2i(floori(c.x/32),floori(c.y/32))]: if z.e >= 0 and Decks.on(z,c).x < 3 and Decks.on(z,c).y > 5: be = z.e
+		var c: Vector2 = {"algiers":Vector2(-9167,12609),"constantine":Vector2(-1675,7507)}.get(W.id,Vector2(2878,5092)); var d := Vector2.ZERO; var be := -1
+		if up: for z in D.cells[Vector2i(floori(c.x/32),floori(c.y/32))]: if z.e >= 0 and D.on(z,c).x < 3 and D.on(z,c).y > 5: be = z.e
 		if not up: for i in range(W.pofs[W.ck(c.x,c.y).y*W.NCX+W.ck(c.x,c.y).x],W.pofs[W.ck(c.x,c.y).y*W.NCX+W.ck(c.x,c.y).x+1]): var e: int = W.pcs[3*i]; if D.on_edge(e,c) < 0.5: for q in range(W.eof[e]+1,W.eof[e+1]): if c.distance_to(Geometry2D.get_closest_point_to_segment(c,D.pt(q-1),D.pt(q))) < 4: be = e
 		ok(be >= 0,"road found"); var pts: PackedVector2Array = W.edge_pts(be); if pts.size() < 2: return
 		var node: int = W.eab[2*be+1]; for k in 6: # extend forward
@@ -286,3 +294,51 @@ func t_rushcp() -> void: # the seven checkpoints one after another; the car is m
 	await M.play(); clear_road(); P.begin("rush"); await wait(0.3); var c0: int = G.s.coins; var n: int = P.cps.size()
 	for k in n: ok(P.stage == k and P.tleft > 0,"checkpoint %d waits"%(k+1)); var t: Vector3 = P.target; await P.W.warm(t); P.place_car(Vector3(t.x,P.W.ground(t.x,t.z),t.z),0.0); await wait(0.4)
 	ok(M.scr == "result" and G.s.coins >= c0+1200,"rush pays after the last checkpoint")
+func t_cst() -> void: # bridges and landmarks of the real Constantine
+	await M.play(); P.set_physics_process(false); H.visible = false; P.cam.far = 20000
+	var L := [["mcid",[-24,-835],[-150,-10,-150]],["mcid2",[-60,-800],[-30,14,60]],["rached",[-100,190],[-130,10,170]],["bay",[0,843],[-300,50,-60]],["mellah",[25,-138],[-70,8,60]],["kantara",[308,-441],[60,20,120]],["water",[95,-154],[-70,-45,40]],["morts",[-91,-1131],[60,14,40]],["emir",[-1022,2008],[-190,70,-170]]]
+	for q in L: var o := Vector3(q[1][0],0,q[1][1]); await P.W.warm(o); o.y = P.W.ground(o.x,o.z); var c := o+Vector3(q[2][0],q[2][1],q[2][2]); c.y = maxf(c.y,P.W.ground(c.x,c.z)+3); P.cam.look_at_from_position(c,o-Vector3(0,8 if q[0] != "emir" else -30,0)); P.sky.tick(0.1); await shot(q[0]); print(q[0]," top %.0f relief %.0f"%[o.y,P.W.terr(o.x,o.z)])
+	var bad := []; for q in Landmarks.piers: if not Landmarks._free(q[0],q[1]-1.0): bad.append(q[0].round())
+	print("piers ",Landmarks.piers.size()," on roads ",bad); ok(bad.is_empty(),"no bridge pier stands on a road")
+	print("fuel ",P.W.fuel.size()," gates ",P.W.gates().map(func(g): return g[0])," dests ",P.W.dests().size()); ok(P.W.dests().size() == Array(GeoWorld.CD).size(),"all destinations are on roads")
+func t_tri2() -> void: # which kinds of mesh carry the triangles in the view from the start, streets of the quarter included
+	await M.play(); await wait(4.0); var c := {}
+	var st: Array = [P]
+	while st.size():
+		var n: Node = st.pop_back(); st.append_array(n.get_children())
+		if not (n is GeometryInstance3D) or not n.is_visible_in_tree(): continue
+		var d: float = n.global_position.distance_to(P.cam.global_position); if n.visibility_range_end > 0 and d > n.visibility_range_end: continue
+		if n.visibility_range_begin > 0 and d < n.visibility_range_begin: continue
+		var t := 0; var m = n.mesh if n is MeshInstance3D else (n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null); if m == null: continue
+		for k in m.get_surface_count(): var a = m.surface_get_array_index_len(k) if m is ArrayMesh else 0; t += (a if a > 0 else (m.surface_get_array_len(k) if m is ArrayMesh else 300))/3
+		if n is MultiMeshInstance3D: t *= n.multimesh.visible_instance_count if n.multimesh.visible_instance_count >= 0 else n.multimesh.instance_count
+		var key := String(n.get_parent().name).rstrip("0123456789@")+"/"+String(n.name).rstrip("0123456789@")+(" mm" if n is MultiMeshInstance3D else "")+(" <300" if d < 300 else (" <900" if d < 900 else " far")); if not c.has(key): c[key] = [0,0]
+		c[key][0] += t; c[key][1] += 1
+	var K := c.keys(); K.sort_custom(func(a,b): return c[a][0] > c[b][0]); for k in K.slice(0,16): print("  %6dk %4d  %s"%[c[k][0]/1000,c[k][1],k])
+func t_cst2() -> void: # what a driver sees: the camera stands on the nearest road and looks along it or at a place
+	await M.play(); P.set_physics_process(false); H.visible = false; P.cam.far = 20000
+	var L := [["on_mcid",[-70,-790],[33,-890]],["on_rached",[0,270],null],["on_bay",[60,760],null],["place",[-402,-55],null],["station",[365,-251],null],["airport",[645,9075],[645,9075]],["stadium",[1010,1500],[1010,1735]],["emir",[-900,1850],[-1025,2010]],["oldcity",[-250,-300],null],["dusk",[70,-1000],[-24,-835]]]
+	for q in L:
+		if q[0] == "dusk": P.sky.t = 18.6
+		var n: Dictionary = P.W.near_edge(Vector3(q[1][0],0,q[1][1]),400.0); if n.is_empty(): print("no road ",q[0]); continue
+		var p: PackedVector2Array = P.W.edge_pts(n.e); var k := 1; for i in range(1,p.size()): if p[i].distance_to(Vector2(q[1][0],q[1][1])) < p[k].distance_to(Vector2(q[1][0],q[1][1])): k = i
+		var a := p[k]; var d := (p[k]-p[k-1]).normalized(); await P.W.warm(Vector3(a.x,0,a.y)); var y: float = P.W.eground(n.e,a.x,a.y); var c := Vector3(a.x,y+3.4,a.y); var t := c+Vector3(d.x,-0.05,d.y)*30.0
+		if q[2] != null: t = Vector3(q[2][0],0,q[2][1]); t.y = P.W.ground(t.x,t.z)+12.0; c.y += 1.5
+		P.cam.look_at_from_position(c,t); P.sky.tick(0.1); await shot(q[0])
+func t_cst3() -> void: # what stops a car here
+	await M.play(); P.set_physics_process(false); var W = P.W; var D = W.dks
+	for c: Vector2 in [Vector2(336.5,608.8),Vector2(-648.2,188.2),Vector2(-464.7,669.9)]:
+		await W.warm(Vector3(c.x,0,c.y)); print("AT ",c," terr %.1f ground %.1f"%[W.terr(c.x,c.y),W.ground(c.x,c.y)])
+		for dx in range(-9,10,3): var r := ""; for dz in range(-9,10,3): var q := c+Vector2(dx,dz); var y: float = W.ground(q.x,q.y); r += " %.1f%s"%[y,"P" if D.push(q,0.95,y,W.terr(q.x,q.y)).length() > 0.02 else ""]; if dz == 9: print("  ",r)
+		var ci: int = W.ck(c.x,c.y).y*W.NCX+W.ck(c.x,c.y).x; var seen := {}
+		for k in range(W.pofs[ci],W.pofs[ci+1]):
+			var e: int = W.pcs[3*k]; if seen.has(e): continue
+			seen[e] = 1; var p: PackedVector2Array = W.edge_pts(e); var b := 1e9; for i in range(1,p.size()): b = minf(b,c.distance_to(Geometry2D.get_closest_point_to_segment(c,p[i-1],p[i])))
+			if b < 14: print("   e",e," cls ",W.ecls(e)," w ",W.ew(e)," d %.1f h %.1f"%[b,W.eground(e,c.x,c.y)])
+func t_riv() -> void: # the water lies above the bed all along the gorge
+	await M.play(); P.set_physics_process(false); H.visible = false; var J: Array = JSON.parse_string(FileAccess.get_file_as_string("res://constantine/places.json")).river; var n := 0; var low := 0; var hidden := []
+	var ms := []; for c in P.W.get_children(): if c is MeshInstance3D and c.visibility_range_end == 3500.0: ms.append(c)
+	var pts := []; for m in ms: for v in m.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: pts.append(v+m.position)
+	for i in range(0,pts.size()-1,6): var q: Vector3 = (pts[i]+pts[i+2])*0.5; n += 1; if q.y < P.W.terr(q.x,q.z): low += 1; if absf(q.x) < 700 and absf(q.z) < 1200: hidden.append([Vector2(q.x,q.z).round(),"%.1f/%.1f"%[q.y,P.W.terr(q.x,q.z)]])
+	print("ribbon meshes ",ms.size()," points ",n," under the ground ",low," in the gorge ",hidden.size()," ",hidden.slice(0,6))
+	for q in [["r1",Vector3(25,0,-138)],["r2",Vector3(-7,0,-743)]]: var o: Vector3 = q[1]; await P.W.warm(o); o.y = 262; P.cam.look_at_from_position(o+Vector3(3,70,3),o); P.sky.tick(0.1); await shot(q[0])
