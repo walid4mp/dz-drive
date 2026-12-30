@@ -9,6 +9,7 @@
 | characters / clothing / animations | `human/`, `scripts/human.gd` |
 | maps / roads / buildings / cities | `oran/`, `alger/`, `constantine/`, `dz/`, `scripts/geo.gd`, `scripts/decks.gd` (الجسور), `scripts/world.gd`, `scripts/landmarks.gd` |
 | ui | `scripts/main.gd`, `scripts/hud.gd`, `scripts/ui.gd`, `scripts/map_view.gd` |
+| النقل المهني | `scripts/heavy.gd`, `rig.gd`, `trailer.gd`, `jobs.gd`, `bus_line.gd`, `depots.gd`, `yard.gd`, `work.gd`, `company.gd`, `road_life.gd`, `claims.gd`, `rig_net.gd` |
 | missions | `scripts/play.gd` |
 | audio / shaders / resources | `snd/`, `shaders/`, `data/`, `fonts/`, `tex/` |
 | tests / docs | `tests.tscn`, `scripts/tests.gd`, `docs/` |

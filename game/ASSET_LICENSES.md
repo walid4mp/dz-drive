@@ -48,6 +48,24 @@
 | `tex/ph_grass.jpg` | Leafy Grass | Charlotte Baglioni | https://polyhaven.com/a/leafy_grass |
 | `tex/ph_rock.jpg` | Grass Path 2 | Rob Tuytel | https://polyhaven.com/a/grass_path_2 |
 
+### Poly Haven (بضائع الشحن وخامات المستودعات، 0.9.0)
+كلها CC0. قُلّل عدد مضلعاتها وصُغّرت خاماتها لتناسب الهاتف.
+| الملف | الأصل | المؤلف | الرابط |
+|---|---|---|---|
+| `goods/cardboard_box_01` | Cardboard Box 01 | Rahul Chaudhary | https://polyhaven.com/a/cardboard_box_01 |
+| `goods/wooden_crate_02` | Wooden Crate 02 | James Ray Cock، Jurita Burger | https://polyhaven.com/a/wooden_crate_02 |
+| `goods/cement_bag` | Cement Bag | PierreB3D | https://polyhaven.com/a/cement_bag |
+| `goods/barrel_03` | Barrel 03 | Serhii Khromov | https://polyhaven.com/a/barrel_03 |
+| `goods/plastic_crate_02` | Plastic Crate 02 | Fabi_G | https://polyhaven.com/a/plastic_crate_02 |
+| `goods/old_tyre` | Old Tyre | MP | https://polyhaven.com/a/old_tyre |
+| `goods/sofa_02` | Sofa 02 | Kirill Sannikov | https://polyhaven.com/a/sofa_02 |
+| `goods/hand_truck` | Hand Truck | Mutanzom3D | https://polyhaven.com/a/hand_truck |
+| `goods/worn_metal_rack` | Worn Metal Rack | Luca B | https://polyhaven.com/a/worn_metal_rack |
+| `goods/modern_wooden_cabinet` | Modern Wooden Cabinet | Patrik Pangerl | https://polyhaven.com/a/modern_wooden_cabinet |
+| `tex/ph_factory.jpg` | Factory Wall | Poly Haven | https://polyhaven.com/a/factory_wall |
+| `tex/ph_yard.jpg` | Concrete Floor Worn 001 | Poly Haven | https://polyhaven.com/a/concrete_floor_worn_001 |
+| `tex/ph_cont.jpg` | Container Side | Poly Haven | https://polyhaven.com/a/container_side |
+
 ### مصادر أخرى
 | الأصل | المؤلف | الترخيص | الرابط |
 |---|---|---|---|
@@ -58,6 +76,8 @@
 | محرك Godot 4.5 | Godot contributors | MIT | https://godotengine.org/license |
 
 ## من صنع هذا المشروع
+
+- الشاحنات والحافلات والمقطورات الـ17 مركبة ثقيلة و8 مقطورات، مقصوراتها، المستودعات والمحطات، واللافتات (`tex/signs.png`) ومواقعها.
 - كل السيارات والدراجات والمقصورات والجنوط (`veh/`، يولّدها `tools/cars*.py` و`tools/bikes*.py`).
 - الأدوات (درع، قاذف ألوان، دخان، مكبّر صوت، منظار، كرة، قمع، علم) ومتاجر WHSTO واللوحات.
 - الشاشية والشاش والقبعة الصوفية والخوذة المفتوحة والساعة والسلسلة والوشاح والحقائب والقفازات والكمامة.

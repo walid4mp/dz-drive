@@ -113,7 +113,7 @@ func tune(t: Array) -> void: # engine, brakes, ride height, wing
 	wing = MeshInstance3D.new(); wing.mesh = b.commit(ArrayMesh.new(),ML.std("wing",Color.WHITE,0.3,0.2)); body.add_child(wing)
 func paint(col: Color, stripe := 0) -> void:
 	mat.set_shader_parameter("paint",col); mat.set_shader_parameter("stripe_on",1.0 if stripe > 0 else 0.0)
-	mat.set_shader_parameter("stripe",[Color.BLACK,Color(0.02,0.02,0.02),Color(0.95,0.95,0.95),Color(0.0,0.45,0.2)][stripe])
+	mat.set_shader_parameter("band",1.0 if heavy else 0.0); mat.set_shader_parameter("stripe",[Color.BLACK,Color(0.02,0.02,0.02),Color(0.95,0.95,0.95),Color(0.0,0.45,0.2)][stripe])
 func animate(dt: float, speed: float, steer: float, brake: bool) -> void:
 	spin = fmod(spin-speed*dt/spec.R,TAU)
 	if bike:

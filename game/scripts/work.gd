@@ -35,9 +35,19 @@ func site() -> void:
 	M.freeze(); M._ingame = true; ing = true; pick = 0; _list(s,G.s.tasks.filter(func(q): return q.from.w == M.W.id and q.from.id == s.id)+J().offers(s) if s.k != "bus" else J().bus.offers(s))
 func _list(s: Dictionary, L: Array) -> void:
 	M.scr = "contracts"; var bus: bool = s.k == "bus"; var c: Control = M.frame((A("خطوط الحافلات","Lignes de bus","Bus lines") if bus else A("عقود الشحن","Contrats de fret","Freight contracts"))+" · "+G.tr3(s.n),"bus" if bus else "truck",back,0.72); var v := scroll(c,[0,0,0.55,1],[36,88,-8,-20])
+	var sv := UI.hb(8); v.add_child(sv); var dm: float = P().rig.dmg; var n := int(dm*(18 if P().rig.heavy() else 8)) # yard services: workshop, wash, fuel
+	sv.add_child(UI.btn(A("إصلاح","Réparer","Repair")+(" %d"%n if n > 0 else ""),UI.BLU if dm >= 1.0 else UI.SLT,func(): _serve("fix",s,L),"gear",Vector2(204,46),17))
+	sv.add_child(UI.btn(A("غسيل","Laver","Wash")+" 150",UI.BLU if float(G.s.own[G.s.car].get("dt",0.0)) > 0.05 else UI.SLT,func(): _serve("wash",s,L),"drop",Vector2(204,46),17))
+	sv.add_child(UI.btn(A("وقود","Carburant","Fuel")+" %d%%"%int(P().tank),UI.BLU if P().tank < 95 else UI.SLT,func(): _serve("fuel",s,L),"fuel",Vector2(204,46),17))
 	for i in L.size(): var q: Dictionary = L[i]; row(v,"box" if q.t == "cargo" else "bus",title(q)+("  ·  "+A("عاجل","Urgent","Urgent") if q.get("lim",0.0) > 0 else "")+("  ·  "+A("من ","de ","from ")+str(q.bn) if q.has("tid") else ""),"> "+dest(q)+"  ·  "+("%.1f"%q.km if q.km < 20 else str(int(q.km)))+" km",G.money(q.pay),i == pick,func(): pick = i; _list(s,L))
 	if L.is_empty(): txt(v,A("لا توجد عقود الآن","Aucun contrat","No contracts now"),22)
 	else: _detail(c,s,L[pick],L)
+func _serve(k: String, s: Dictionary, L: Array) -> void:
+	match k:
+		"fix": if P().rig.repair(): M.toast(G.t("repaired"))
+		"wash": if float(G.s.own[G.s.car].get("dt",0.0)) > 0.05 and G.pay(150): P().wash()
+		"fuel": if P().tank < 99: P().refuel(true)
+	_list(s,L)
 func _detail(c: Control, s: Dictionary, q: Dictionary, _L: Array) -> void:
 	var p := UI.panel(); UI.put(c,p,[0.55,0,1,1],[8,88,-36,-20]); var v := UI.vb(7); p.add_child(v); v.add_child(UI.label(title(q),26,true,UI.YEL)); txt(v,J().full(q.from)+"  >  "+dest(q),19,true,Color.WHITE)
 	var a := city(q.from); var b := city(q.to); if a != b: var m := TripMap.new(a,b); m.custom_minimum_size = Vector2(0,170); v.add_child(m)

@@ -1,13 +1,21 @@
 class_name Traffic extends Node3D
 # BOT drivers on the shared road network: lanes, traffic lights, honking, waiting, overtaking a parked player
 var P: Play; var W: World; var rng := RandomNumberGenerator.new(); var near := PackedInt32Array(); var nt := 0.0; var np := Vector3(1e9,0,0)
-const IDS := ["symbol","atlas","taxi","scooter","hilux","clio","golfgti","naked","logan","taxi","p301","golf7","vespa","fiesta","picanto","qashqai","taxi","golf","clio4","symbol","p208","liberty","ranger","accent"]
+const IDS := ["symbol","atlas","taxi","scooter","hilux","hino","clio","urbain","logan","actros","p301","golf7","boxer","vespa","picanto","isuzu","taxi","inter","clio4","symbol","p208","liberty","ranger","accent"]
 func setup(p: Play) -> void:
 	P = p; W = p.W; rng.randomize()
 	for k in [9,13,18,24][int(G.s.q)]:
 		var c := CarVis.new().setup(IDS[k],Color(1,0.68,0.02) if IDS[k] == "taxi" else G.PAINT[rng.randi()%10],[0,5,3,1,2][k%5],0,rng.randi()%8); add_child(c); c.light(); if c.bike: c.set_rider(G.look(G.rand_look(rng)),true)
+		var h: bool = c.heavy; if h: cheap(c.body,Vector3(c.spec.W*0.94,c.spec.H*0.78,c.spec.L*0.97),Vector3(0,c.spec.H*0.58,0))
+		if h: c.paint([Color(0.92,0.92,0.94),Color(0.10,0.25,0.55),Color(0.75,0.12,0.10),Color(0.95,0.62,0.08)][k%4])
 		P.traffic.append({"n":c,"v":0.0,"p":Vector3(0,-500,0),"d":Vector3.FORWARD,"on":false,"bike":c.bike,"cool":0.0,"kind":"car"})
+	if P.traffic.size() > 9:
+		var a: Dictionary = P.traffic[9]; var t := Trailer.new().setup("tbox",Color(0.93,0.93,0.95),1); t.livery("WHSTO LOGISTICS"); cheap(t,Vector3(t.spec.W*0.94,2.7,float(t.spec.z1)-float(t.spec.z0)),Vector3(0,2.3,(float(t.spec.z1)+float(t.spec.z0))*0.5))
+		add_child(t); t.visible = false; a.tl = t # one articulated lorry on the roads
 	scan(true); for t in P.traffic: spawn(t,true)
+static func cheap(n: Node3D, size: Vector3, at: Vector3) -> void: # long vehicles in traffic: coarser far meshes, and the shadow is thrown by a box
+	for m in n.find_children("*","MeshInstance3D",true,false): m.lod_bias = 0.25; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var b := MeshInstance3D.new(); var q := BoxMesh.new(); q.size = size; b.mesh = q; b.position = at; b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; n.add_child(b)
 func scan(force := false) -> void:
 	var c := P.me_pos(); if not force and c.distance_to(np) < 40: return
 	np = c; near = PackedInt32Array(); for e in W.edges_near(c,240.0 if W.scale_km == 1 else 700.0): var k := W.ecls(e); if (k <= 5 or k == 9) and W.elen[e] > 14: near.append(e)
@@ -16,7 +24,15 @@ static func offs(w: World, e: int, l: int) -> float:
 	if w.edual(e): var s := (hw-1.4)/3.0; return 1.4+s*(0.5+l%3)
 	if w.eone(e): return 0.0 if hw < 2.9 else hw*(0.42 if l%2 else -0.30)
 	return maxf(hw*0.5,1.3) if hw < 5.5 else hw*0.42
-func hide_car(t: Dictionary) -> void: t.on = false; t.p = Vector3(0,-500,0); t.n.visible = false
+func hide_car(t: Dictionary) -> void: t.on = false; t.p = Vector3(0,-500,0); t.n.visible = false; if t.has("tl"): t.tl.visible = false
+func body(t: Dictionary) -> Array: # centres of the circles that make up a long vehicle
+	var o := []; var hl: float = t.n.spec.L*0.5-1.3; for q in ([1.0,0.33,-0.33,-1.0] if hl > 3.0 else [1.0,-1.0]): o.append(t.p+t.d*hl*q)
+	if t.has("tl") and t.tl.visible: for q in 5: o.append(t.tl.global_position+t.tl.global_basis.z*(0.8+q*2.6))
+	return o
+func _tow(t: Dictionary, dt: float) -> void: # the trailer follows the kingpin
+	var tl: Trailer = t.tl; var h: Vector3 = t.n.global_transform*Vector3(0,0,t.n.spec.hitch); var D: float = tl.spec.D
+	if not tl.visible or t.get("T",Vector3.ZERO).distance_to(h) > D*2.0: t.T = h-t.d*D; tl.visible = true
+	var u: Vector3 = h-t.T; u.y = 0; u = u.normalized(); t.T = h-u*D; t.T.y = W.ground(t.T.x,t.T.z,t.p.y); var z: Vector3 = (t.T-h).normalized(); var x := Vector3.UP.cross(z).normalized(); tl.global_transform = Transform3D(Basis(x,z.cross(x),z),h); tl.yaw = atan2(-u.x,-u.z); tl.roll(dt,t.v)
 func spawn(t: Dictionary, any := false) -> void:
 	hide_car(t); if near.is_empty(): return
 	var c := P.me_pos(); var far := 230.0 if W.scale_km == 1 else 420.0
@@ -26,7 +42,7 @@ func spawn(t: Dictionary, any := false) -> void:
 		var i := rng.randi()%(pts.size()-1); var q := pts[i].lerp(pts[i+1],rng.randf()); var p := Vector3(q.x,W.eground(e,q.x,q.y),q.y); var d := p.distance_to(c)
 		if d > far or d < (22.0 if any else 85.0): continue
 		if not any and P.vel.length() > 14 and (p-c).dot(P.vel) < 0 and rng.randf() < 0.8: continue
-		var free := true; for o in P.traffic: if o.on and o.p.distance_to(p) < 13: free = false
+		var free := true; for o in P.traffic: if o.on and o.p.distance_to(p) < (13 if not o.n.heavy and not t.n.heavy else 24): free = false
 		if not free: continue
 		t.merge({"e":e,"dir":dir,"ln":ln,"pts":pts,"i":i+1,"p":p,"on":true,"v":7.0,"sh":0.0,"shw":0.0,"wait":0.0,"stuck":0.0,"stop":-1,"block":0.0,"honk":0.0,"rush":0.0,"halt":0.0},true); var dd := (pts[i+1]-pts[i]).normalized(); t.d = Vector3(dd.x,0,dd.y); t.n.visible = true; return
 func grow(t: Dictionary) -> void: # append a curve and the next road
@@ -49,7 +65,9 @@ func tick(dt: float) -> void:
 	obs.append_array(P.rig.points()); if P.jobs: obs.append_array(P.jobs.points())
 	for t in P.traffic:
 		if not t.on: continue
-		var hl: float = t.n.spec.L*0.5-1.6; if hl < 1.6: obs.append([t.p,t.d,1.9,false,t])
+		var hl: float = t.n.spec.L*0.5-1.6
+		if t.has("tl") and t.tl.visible: for q in body(t): obs.append([q,t.d,1.9,false,t])
+		elif hl < 1.6: obs.append([t.p,t.d,1.9,false,t])
 		else: for q in [1.0,0.33,-0.33,-1.0]: obs.append([t.p+t.d*hl*q,t.d,1.9,false,t])
 	for k in P.remotes: if P.remotes[k].car.visible: obs.append([P.remotes[k].car.position,-P.remotes[k].car.basis.z,1.9,false])
 	for q in P.crowd.peds: if q.p.distance_squared_to(me) < 6400: obs.append([q.p,q.f,0.5,false])
@@ -100,6 +118,7 @@ func _drive(t: Dictionary, dt: float, obs: Array, me: Vector3) -> void:
 	var hd: Vector2 = pts[t.i]-p2; if hd.length() > 0.6: t.d = t.d.lerp(Vector3(hd.x,0,hd.y).normalized(),minf(1.0,dt*(3.0+t.v*0.7))).normalized()
 	p2 += Vector2(t.d.z,-t.d.x)*t.sh; t.p = Vector3(p2.x,W.ground(p2.x,p2.y,t.p.y),p2.y); var n: CarVis = t.n; n.position = t.p; var pit := 0.0; if W.geo: var f := p2+Vector2(t.d.x,t.d.z)*2.0; pit = atan2(W.ground(f.x,f.y,t.p.y)-t.p.y,2.0)
 	n.rotation = Vector3(pit,atan2(-t.d.x,-t.d.z),0); if pp.distance_squared_to(me) < 10000: n.animate(dt,t.v,0,want < t.v-0.5)
+	if t.has("tl"): _tow(t,dt)
 	if t.i > 40: t.pts = pts.slice(t.i-2); t.stop -= t.i-2; t.i = 2
 func horn(p: Vector3, f: Vector3) -> void: # the player honked: drivers in front speed up and move over
 	for t in P.traffic:

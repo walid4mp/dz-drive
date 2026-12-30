@@ -178,7 +178,8 @@ func custom() -> void:
 	scr = "custom"; inside = false; dopen = false; var id: String = G.CARS[sel].id; var o: Dictionary = G.s.own[id]; var c := frame(G.t("custom"),"gear",func(): G.save(); P.refresh(); garage() if G.s.car == id else _garage()); _pad(c); show_car(id,o); var set1 := func(k: String, i: int, n: int): _do(G.pay(n if i != int(o[k]) else 0),func(): o[k] = i; custom())
 	var tn := func(k: int, i: int, n: int): _do(G.pay(n if i != int(o.t[k]) and i > 0 else 0),func(): o.t[k] = i; custom())
 	P.cam.h_offset = 1.5; var p := UI.panel(); var v := UI.vb(7); p.add_child(v); head(v,"paint",800); swatches(v,G.PAINT,int(o.c),func(i): set1.call("c",i,800)); var S := G.t("stock"); var bike: bool = CarVis.SPEC[id].has("bike")
-	if not bike:
+	if CarVis.SPEC[id].has("heavy"): head(v,"wheels",2500); opts(v,["1","2","3","4"],int(o.w)%4,func(i): set1.call("w",i,2500),4,72); head(v,"stripes",600); opts(v,["0","1","2","3"],int(o.s),func(i): set1.call("s",i,600)) # no wings or lowered springs on trucks and buses
+	elif not bike:
 		head(v,"wheels",2500); opts(v,["1","2","3","4","5","6","7","8"],int(o.w),func(i): set1.call("w",i,2500),4,72); head(v,"wing",1800); opts(v,[S,"1","2","3"],int(o.t[3]),func(i): tn.call(3,i,1800)); head(v,"susp",2200); opts(v,[S,"-2","-4","-6"],int(o.t[2]),func(i): tn.call(2,i,2200)); head(v,"stripes",600); opts(v,["0","1","2","3"],int(o.s),func(i): set1.call("s",i,600))
 	head(v,"tyres",1600); opts(v,["ty0","ty1","ty2","ty3"].map(func(q): return G.t(q)),int(o.t[4]),func(i): tn.call(4,i,1600),4,76); head(v,"engine",6000); opts(v,[S,"+1","+2","+3"],int(o.t[0]),func(i): tn.call(0,i,6000)); head(v,"brake",3000); opts(v,[S,"+1","+2","+3"],int(o.t[1]),func(i): tn.call(1,i,3000))
 	if not bike: head(v,"plate",300); opts(v,["001","213","016","031","025","047","023","777"],int(o.p),func(i): set1.call("p",i,300))

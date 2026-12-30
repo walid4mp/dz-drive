@@ -46,7 +46,7 @@ func refresh() -> void:
 	var o: Dictionary = G.s.own[G.s.car]; tune = o.get("t",[0,0,0,0,0]); spec = G.car(G.s.car).duplicate(); spec.v = spec.v*(1.0+0.04*tune[0]); spec.a = spec.a*(1.0+0.10*tune[0]); spec.b = spec.b*(1.0+0.12*tune[1]); spec.g = spec.g*(1.0+0.05*tune[2])*[1.0,1.05,1.11,0.99][int(tune[4]) if tune.size() > 4 else 0]; man = bool(G.s.man) and spec.eng != "sc"; eng.man = man; tank = float(G.s.fuel.get(G.s.car,100.0)); car.setup(G.s.car,G.PAINT[int(o.c)],int(o.w),int(o.s),int(o.p)); car.tune(tune); car.cabin(); plk = G.look(G.s.look); me.setup(plk); if gear: gear.held = "?"; gear.show_held()
 	eng.setup(spec.eng,spec.v,float(spec.get("ep",1.0))); drv = null; seats.resize(nseats())
 	for s in seats: if s != null and s.k == "npc": s.h = null
-	rig.refresh(); Net.push_info()
+	car.mat.set_shader_parameter("dirt",float(G.s.own[G.s.car].get("dt",0.0))); rig.refresh(); Net.push_info()
 func place_car(p: Vector3, y: float) -> void:
 	pos = p; pos.y = W.ground(p.x,p.z); yaw = y; vel = Vector3.ZERO; vy = 0; st = 0; cy = pos.y; wh = 0; slip = 0; dscore = 0; cpos = pos+Vector3(sin(y),0.35,cos(y))*7; _apply_car(0.0); rig.moved(); me.visible = not driving
 func fwd(y: float) -> Vector3: return Vector3(-sin(y),0,-cos(y))
@@ -188,7 +188,7 @@ func _drive(dt: float, frozen: bool) -> void:
 	else: if vy < -7: shake = 0.25; G.snd("crash",0.3,0.7); if vy < -13: hurt((-vy-13)*3.0)
 	if pos.y <= h or pr <= h+0.03: vy = clampf((h-o.y)/dt,-10,9) if absf(h-o.y) > 0.1601 or not W.in_city(pos.x,pos.z) else 0.0; pos.y = h
 	if W.P.sea and pos.y < (-0.9 if W.geo else -1.9) or pos.y < -30: unstuck(); return
-	if car.position.distance_to(pos) < 20: G.s.km += pos.distance_to(o)/1000.0*W.scale_km; G.s.dk += pos.distance_to(o)/1000.0
+	if car.position.distance_to(pos) < 20: G.s.km += pos.distance_to(o)/1000.0*W.scale_km; G.s.dk += pos.distance_to(o)/1000.0; _dirt(pos.distance_to(o))
 	G.s.vmax = maxf(G.s.vmax,absf(vf)*3.6); _apply_car(dt); car.animate(dt,vf if not burn else 22.0 if dr != "fwd" else 0.0,-st*(0.5 if not big else 0.72),brk > 0.1 or rig.park)
 	if eon: eng.update(dt,vf if not burn else 14.0,hud.inp.gas if frozen else thr,not air)
 	else: eng.mute()
@@ -211,8 +211,8 @@ func at_pump() -> bool:
 	if vel.length() > 3.0 or tank > 96.0 or not driving: return false
 	for q in W.pumps(): if Vector2(q.x-pos.x,q.z-pos.z).length() < (17.0 if not car.heavy else 24.0): return true
 	return false
-func refuel() -> void:
-	if not at_pump() or not G.pay(int((100.0-tank)*0.9)): return
+func refuel(depot := false) -> void:
+	if not at_pump() and not depot or not G.pay(int((100.0-tank)*0.9)): return
 	tank = 100.0; G.s.fuel[G.s.car] = 100.0; G.snd("gas",0.9); toast(G.t("filled")); G.save()
 func _wheelie(dt: float, hold: bool, thr: float, brk: float, vf: float, air: bool) -> void:
 	if wh < 0.0 or hold and brk > 0.3 and vf > 5.0 and wh < 0.15: _stoppie(dt,hold and brk > 0.3,vf,air); return
@@ -242,8 +242,13 @@ func _apply_car(dt: float) -> void:
 	else: var tl: float = car.spec.H/1.45; tl *= tl; car.body.rotation.z = lerpf(car.body.rotation.z,clampf(-st*absf(vel.length())*0.0016*tl-vl*0.004*tl,-0.10,0.10),0.15)
 	if car.bike: var pv := Vector3(0,car.spec.R2,car.spec.zr) if wh >= 0 else Vector3(0,car.spec.R,car.spec.zf); car.body.rotation.x = wh; car.body.position = pv-Basis(Vector3.RIGHT,wh)*pv
 	else: car.body.position.y = car.lower; var ac := clampf((vel.dot(f)-get_meta("lv",0.0))/maxf(dt,0.001)/60.0,-0.35,0.25) if dt > 0 else 0.0; set_meta("lv",vel.dot(f)); car.body.rotation.x = lerpf(car.body.rotation.x,ac*(0.12 if not car.heavy else 0.06),0.12)
+func _dirt(m: float) -> void: # dust off the road, mud in the rain; washed at the depots
+	var d: float = float(G.s.own[G.s.car].get("dt",0.0)); d = minf(1.0,d+m/9000.0*(1.0+2.0*sky.rain if sky else 1.0)*(1.0 if W.on_road(pos.x,pos.z) else 5.0)); G.s.own[G.s.car].dt = d; car.mat.set_shader_parameter("dirt",d)
+func wash() -> void: G.s.own[G.s.car].dt = 0.0; car.mat.set_shader_parameter("dirt",0.0); G.snd("gas",0.8,1.6); toast(tr3x("المركبة نظيفة","Véhicule propre","Clean vehicle"))
 func _others() -> Array:
-	var o := []; var rr := 100.0 if not car.heavy else 625.0; for t in traffic: if t.on and t.p.distance_squared_to(pos) < rr: o.append([t.p,t.d,t])
+	var o := []; var rr := 100.0 if not car.heavy else 625.0; for t in traffic: if t.on and t.p.distance_squared_to(pos) < maxf(rr,400.0):
+		if t.n.heavy or t.has("tl"): for q in tr.body(t): o.append([q,t.d,t])
+		else: o.append([t.p,t.d,t])
 	for c in police.cars: if c.on and c.p.distance_squared_to(pos) < rr: o.append([c.p,c.d,c])
 	for v in rivals: if v.p.distance_squared_to(pos) < rr: o.append([v.p,v.d])
 	for k in remotes: var q: Dictionary = remotes[k]; if q.car.visible: for e in RigNet.solid(q): if e.distance_squared_to(pos) < rr: o.append([e,-q.car.basis.z])

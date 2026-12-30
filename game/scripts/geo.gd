@@ -38,6 +38,7 @@ func build(rid: String) -> void:
 		if p[2] == "tree": var k := ck(p[3],p[4]); if not trees_at.has(k): trees_at[k] = []
 		if p[2] == "tree": trees_at[ck(p[3],p[4])].append(Vector2(p[3],p[4]))
 		else: places.append(p)
+		if p[2] == "bus_stop": for e in 25: clr[_c4(p[3]+(e%5-2)*3.0,p[4]+(e/5-2)*3.0)] = 1
 	for q in J.get("sign",[]): var k := ck(q[0],q[1]); if not signs.has(k): signs[k] = []
 	for q in J.get("sign",[]): signs[ck(q[0],q[1])].append(q)
 	if FileAccess.file_exists(D+"signs.json"): # nothing grows between a driver and a road sign

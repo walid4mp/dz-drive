@@ -21,7 +21,7 @@ static func dress(P: Play, R: Dictionary, a: Array) -> void: # builds or changes
 	elif a[4] != "" and Cargo.GOODS[a[4]].veh.has(R.car.id): var n := Node3D.new(); n.name = "cargo"; R.car.body.add_child(n); _fill(n,a[4],R.car.id,a[5])
 	if R.car.spec.has("seats"): for q in range(0,mini(a[6].size(),2*[12,20,32,60][int(G.s.q)]),2):
 		var s: int = a[6][q]; if s < 1 or s >= R.car.spec.seats.size(): continue
-		var r := RandomNumberGenerator.new(); r.seed = a[6][q+1]; var h := Human.new().setup(G.look(G.rand_look(r)),true); R.car.body.add_child(h); h.position = R.car.seat_at(s); h.animate(0.0,0.0,1); R.px.append(h)
+		var r := RandomNumberGenerator.new(); r.seed = a[6][q+1]; var h := Human.new().setup(G.look(G.rand_look(r)),true); R.car.body.add_child(h); BusLine.settle_in(h,R.car,s); R.px.append(h)
 static func _fill(n: Node3D, g: String, v: String, c: int) -> void: var S := Cargo.slots(g,v); for i in S.size(): var u := Cargo.unit(Cargo.GOODS[g].u,c+i,Cargo.fit(v)); n.add_child(u); u.position = S[i][0]; u.rotation.x = S[i][1]
 static func flags(P: Play) -> int: # indicators, doors, parking brake, brake lights
 	var f: int = P.rig.blink&3; var o = P.car.op; if o and P.car.heavy: f |= (4 if o.any_open() and not o.want[6] > 0.5 else 0)|(8 if o.want[6] > 0.5 else 0)

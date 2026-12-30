@@ -99,7 +99,8 @@ func _seat() -> int: # window and front seats first, in no fixed order
 	var f := []; for k in range(1,P.car.spec.seats.size()): if P.seats[k] == null: f.append(k)
 	if f.is_empty(): return -1
 	var k2: int = f[P.rng.randi()%mini(f.size(),9)]; P.seats[k2] = {"k":"pax"}; return k2
-func _place(p: Dictionary) -> void: var q: Vector3 = P.car.seat_at(p.seat); p.h.position = q; p.h.rotation = Vector3.ZERO; p.h.animate(0.0,0.0,1)
+func _place(p: Dictionary) -> void: settle_in(p.h,P.car,p.seat)
+static func settle_in(h: Human, c: CarVis, k: int) -> void: var q := c.seat_at(k); q.x -= signf(q.x)*0.07; h.position = q; h.rotation = Vector3.ZERO; h.scale = Vector3(0.86,1.0,1.0); h.animate(0.0,0.0,12) # wide clothes stay inside the bus
 func _floor(l: Vector3) -> float: # height of the bus floor under a person, with the entrance step
 	var s: Dictionary = P.car.spec; return s.floor if absf(l.x) < s.W*0.5-0.45 else lerpf(s.floor,s.floor*0.45,clampf((absf(l.x)-(s.W*0.5-0.45))/0.45,0,1))
 func doorp(g := 0) -> Array: var z: Array = P.car.spec.dz[clampi(g,0,P.car.spec.dz.size()-1)]; var m := (float(z[0])+float(z[1]))*0.5; return [Vector3(P.car.spec.W*0.5+0.9,0,m),Vector3(P.car.spec.W*0.5-0.35,0,m),Vector3(0.02,0,m)] # outside, step, aisle; local to the bus
@@ -162,7 +163,7 @@ func _arrive(h: Dictionary) -> void: # people are waiting before the bus comes
 func _off() -> void: # those who reached their stop get up
 	var j := J(); if int(j.st) < 2: j.st = 1; return
 	var g: int = P.car.spec.dz.size()-1; var n := 0; for p in px:
-		if int(p.dest) == int(j.i) or last(): p.st = "off"; p.t = -0.75*n; n += 1; var d := doorp(g if n%2 else 0); p.h.rotation = Vector3.ZERO; var s: Vector3 = P.car.seat_at(p.seat); p.path = [Vector3(d[2].x,0,s.z),d[2],d[1],d[0]+Vector3(0.3,0,0)]; p.h.position = Vector3(s.x,_floor(s),s.z)
+		if int(p.dest) == int(j.i) or last(): p.st = "off"; p.t = -0.75*n; n += 1; var d := doorp(g if n%2 else 0); p.h.rotation = Vector3.ZERO; p.h.scale = Vector3.ONE; var s: Vector3 = P.car.seat_at(p.seat); p.path = [Vector3(d[2].x,0,s.z),d[2],d[1],d[0]+Vector3(0.3,0,0)]; p.h.position = Vector3(s.x,_floor(s),s.z)
 func _next_on() -> void:
 	var j := J(); if last() and int(j.st) >= 2: return
 	for p in wait: if p.st == "wait":
@@ -172,7 +173,7 @@ func _next_on() -> void:
 func _nstop() -> int: return J().stops.size()-(1 if J().k == "shift" else 0)
 func _walk(p: Dictionary, dt: float) -> void:
 	if p.st == "sit":
-		if p.h.visible and P.cammode in [2,3] or Engine.get_physics_frames()%4 == p.sd%4: p.h.animate(dt*(1.0 if P.cammode in [2,3] else 4.0),0.0,1)
+		if p.h.visible and P.cammode in [2,3] or Engine.get_physics_frames()%4 == p.sd%4: p.h.animate(dt*(1.0 if P.cammode in [2,3] else 4.0),0.0,12)
 		return
 	if p.st == "off" and p.t < 0: p.t += dt; return
 	var h: Human = p.h; if p.path.is_empty(): return
