@@ -1,6 +1,6 @@
 extends Node
 # LAN rooms: ENet for state, UDP broadcast for discovery.
-const PORT := 27015; const DPORT := 27016; const VER := 6
+const PORT := 27015; const DPORT := 27016; const VER := 7
 var peers := {}   # id -> {info:Array, st:Array, t:msec}
 var active := false; var hosting := false; var rooms := {}; var udp: PacketPeerUDP; var tick := 0.0
 signal joined(region: int); signal failed; signal ended; signal said(name: String, idx: int); signal event(id: int, k: String, v); signal paid(a: Array); signal contract(id: int, c: Dictionary); signal comm(a: Array)
@@ -60,11 +60,28 @@ func set_region(_r: int) -> void: pass # everyone may be in another city now; ne
 @rpc("authority","reliable") func _room(r: int, v: int) -> void: if v == VER: joined.emit(clampi(r,0,7))
 
 # seat requests, help, shared destinations: checked by the receiver, never about money
-const EV := ["ask","inv","want","seat","no","left","off","help","dest","call","hang","smoke","ball","splat","conv","cyes","hire","hyes","go","back"]
+const EV := ["ask","inv","want","seat","no","left","off","help","dest","call","hang","smoke","ball","splat","conv","cyes","hire","hyes","go","back","meet"]
 func send(id: int, k: String, v = 0) -> void: if ok() and peers.has(id): _ev.rpc_id(id,k,v)
 @rpc("any_peer","reliable") func _ev(k: String, v) -> void:
 	var id := multiplayer.get_remote_sender_id(); if not k in EV or not peers.has(id) or not (v is int or v is Vector3 or v is Array and v.size() <= 7 and v.all(func(x): return x is float and is_finite(x))): return
 	event.emit(id,k,v)
+# instant travel: the host of the room decides whether a guest may jump, from its own records
+signal tpr(why: int); var tpt := {}
+const TPW := [["","",""],["رفض الخادم: لديك عقد نقل جارٍ","Refusé : contrat en cours","Refused: a contract is running"],["رفض الخادم: الشرطة تلاحقك","Refusé : la police vous poursuit","Refused: police are after you"],["رفض الخادم: المكان خارج الخريطة","Refusé : lieu hors de la carte","Refused: place outside the map"],["رفض الخادم: انتظر قليلاً","Refusé : patientez","Refused: wait a moment"],["الخادم لا يرد","Le serveur ne répond pas","The host does not answer"]]
+func tp_judge(id: int, r: int, p: Vector3) -> int:
+	if rec.has(id): return 1
+	if peers.has(id) and peers[id].st.size() == 15 and int(peers[id].st[9])&4: return 2
+	if not Claims.inside(r,p): return 3
+	if gm and gm.P and r == G.region and gm.W is GeoWorld: var e: Dictionary = gm.W.near_edge(p,1100.0); if e.is_empty() or e.d > 1150.0: return 3
+	if Time.get_ticks_msec()-int(tpt.get(id,-99999)) < 3000: return 4
+	tpt[id] = Time.get_ticks_msec(); return 0
+func tp_ask(r: int, p: Vector3) -> String: # "" when the host agrees
+	if not ok(): return ""
+	var box := [-1]; var f := func(w): box[0] = w
+	tpr.connect(f); _tp.rpc_id(1,r,p); var t := Time.get_ticks_msec(); while box[0] < 0 and ok() and Time.get_ticks_msec()-t < 5000: await get_tree().process_frame
+	tpr.disconnect(f); return G.tr3(TPW[clampi(box[0] if box[0] >= 0 else 5,0,5)])
+@rpc("any_peer","reliable") func _tp(r: int, p: Vector3) -> void: if hosting: var id := multiplayer.get_remote_sender_id(); _tpr.rpc_id(id,tp_judge(id,r,p))
+@rpc("authority","reliable") func _tpr(why: int) -> void: tpr.emit(why)
 # ------------------------------------------------------------ vehicles, contracts and convoys
 var gm: Node; var last := []; var pas := [] # friends sitting in my vehicle while the world changes
 static func uid() -> String:

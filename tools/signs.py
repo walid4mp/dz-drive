@@ -3,13 +3,13 @@
 import json,math,heapq,sys,collections,multiprocessing as mp
 G='/home/user/dz-drive-game/'
 KM=json.load(open(G+'dz/km.json')); KI={n:i for i,n in enumerate(KM['n'])}
-D0={'oran':[('السانية','ES SENIA',2280,5903),('بئر الجير','BIR EL DJIR',7402,-1839),('المرسى الكبير','MERS EL KÉBIR',-5347,-2710),('عين الترك','AIN TURCK',-9451,-4076),('مسرغين','MISSERGHIN',-7680,9465),('الكرمة','EL KERMA',6288,9389),('وسط المدينة','ORAN CENTRE',10,2),('المطار','AÉROPORT',3436,8441),('سيدي الشحمي','SIDI CHAHMI',11515,5027)],
+D0={'oran':[('السانية','ES SENIA',2280,5903),('بئر الجير','BIR EL DJIR',7402,-1839),('المرسى الكبير','MERS EL KÉBIR',-5347,-2710),('عين الترك','AIN TURCK',-9451,-4076),('مسرغين','MISSERGHIN',-7680,9465),('الكرمة','EL KERMA',6288,9389),('وسط المدينة','ORAN CENTRE',10,2),('المطار','AÉROPORT',3436,8441),('سيدي الشحمي','SIDI CHAHMI',11515,5027),('شطيبو',"CHTEIBO",6084,6812),('حي النجمة',"HAÏ NEDJMA",7114,6224),('العقيد لطفي',"AKID LOTFI",5388,-2274),('الياسمين',"EL YASMINE",7774,488),('حي الصباح',"ESSABAH",7150,854),('بلقايد',"BELGAÏD",10052,-5847),('كناستيل',"CANASTEL",8100,-4438),('مارافال',"MARAVAL",-307,3351),('الحمري',"EL HAMRI",1076,1731),('سيدي الهواري',"SIDI EL HOUARI",-371,-55)],
 'algiers':[('وسط المدينة','ALGER CENTRE',0,0),('باب الوادي','BAB EL OUED',-473,-2120),('الشراقة','CHÉRAGA',-8787,641),('بوزريعة','BOUZARÉAH',-3703,-1954),('دالي إبراهيم','DÉLY BRAHIM',-6797,2340),('الدويرة','DOUERA',-10406,11460),('بابا حسن','BABA HASSEN',-7602,8654),('المطار','AÉROPORT',13276,8159)],
 'constantine':[('وسط المدينة','CONSTANTINE CENTRE',-562,93),('علي منجلي','ALI MENDJELI',-3481,12326),('الخروب','EL KHROUB',7378,11609),('المطار','AÉROPORT',624,9038),('سيدي مبروك','SIDI MABROUK',1423,805),('بوصوف','BOUSSOUF',-3478,3482),('بكيرة','BEKIRA',-597,-3320)],'dz':[]}
 HOME={'oran':'Oran','algiers':'Alger','constantine':'Constantine'}
 # which wilayas lie behind each exit of a city map
 OUT={'oran':[['Sidi Bel Abbès','Alger','Chlef'],['Aïn Témouchent','Tlemcen'],['Mostaganem']],'algiers':[['Constantine','Annaba','Sétif','Bouira','Boumerdès'],['Blida','Oran','Chlef'],['Tipaza']],'constantine':[['Sétif','Alger','Mila'],['Skikda','Annaba'],['Guelma','Batna']]}
-CENTRE={'oran':[('وهران','ORAN',0,0,5200),('السانية','ES SENIA',2280,5903,900),('بئر الجير','BIR EL DJIR',7402,-1839,900),('المرسى الكبير','MERS EL KÉBIR',-5347,-2710,700),('عين الترك','AIN TURCK',-9451,-4076,1200)],'algiers':[('الجزائر','ALGER',0,0,5200),('الشراقة','CHÉRAGA',-8787,641,1100),('بوزريعة','BOUZARÉAH',-3703,-1954,900),('الدويرة','DOUERA',-10406,11460,1000)],'constantine':[('قسنطينة','CONSTANTINE',0,0,4200),('علي منجلي','ALI MENDJELI',-3481,12326,1900),('الخروب','EL KHROUB',7378,11609,1300)]}
+CENTRE={'oran':[('وهران','ORAN',0,0,5200),('السانية','ES SENIA',2280,5903,900),('بئر الجير','BIR EL DJIR',7402,-1839,900),('المرسى الكبير','MERS EL KÉBIR',-5347,-2710,700),('عين الترك','AIN TURCK',-9451,-4076,1200),('شطيبو',"CHTEIBO",6084,6812,650),('حي النجمة',"HAÏ NEDJMA",7114,6224,800),('العقيد لطفي',"AKID LOTFI",5388,-2274,700),('الياسمين',"EL YASMINE",7774,488,600),('حي الصباح',"ESSABAH",7150,854,450),('بلقايد',"BELGAÏD",10052,-5847,900),('كناستيل',"CANASTEL",8100,-4438,900),('مارافال',"MARAVAL",-307,3351,600),('الحمري',"EL HAMRI",1076,1731,450),('سيدي الهواري',"SIDI EL HOUARI",-371,-55,450),('سيدي الشحمي',"SIDI CHAHMI",11517,5026,700)],'algiers':[('الجزائر','ALGER',0,0,5200),('الشراقة','CHÉRAGA',-8787,641,1100),('بوزريعة','BOUZARÉAH',-3703,-1954,900),('الدويرة','DOUERA',-10406,11460,1000)],'constantine':[('قسنطينة','CONSTANTINE',0,0,4200),('علي منجلي','ALI MENDJELI',-3481,12326,1900),('الخروب','EL KHROUB',7378,11609,1300)]}
 UP=lambda s:s.upper()
 def plan(w):
     d=json.load(open(f'/tmp/dump_{w}.json')); dz=w=='dz'; N=d['n']; E=d['e']; n=len(N)//2; names=d['names']; S=[]
@@ -191,7 +191,7 @@ def plan(w):
         cnt=0
         for i in order:
             e=E[i]
-            if rank(e[2])>(5 if dz else 3): continue
+            if rank(e[2])>(5 if dz else 3 if R>1000 else 4): continue
             p=P[i]; s=0.0
             for k in range(len(p)-1):
                 L=math.dist(p[k],p[k+1]); a=math.hypot(p[k][0]-x,p[k][1]-z)-R; b=math.hypot(p[k+1][0]-x,p[k+1][1]-z)-R

@@ -61,7 +61,7 @@ ins|عين صالح|In Salah|2.47|27.20
 tim|تيميمون|Timimoun|.23|29.26
 adr|أدرار|Adrar|-.29|27.87
 illi|إليزي|Illizi|8.47|26.50'''
-L='''tlemcen sba|sba oran|oran reliz|reliz chlef|chlef aind|aind blida|blida alger|alger boum|boum bouira|bouira bba|bba setif|setif constantine|constantine annaba|annaba tarf|aint oran|aint tlemcen|oran most|most reliz|sba masc|masc reliz|masc saida|alger tip|tip chlef|boum tizi|tizi bej|bouira bej|bej jij|bej setif|jij skik|jij setif|constantine skik|skik annaba|constantine mila|mila setif|annaba guel|guel constantine|guel souk|souk teb|souk tarf|teb khen|khen batna|khen oeb|oeb constantine|oeb teb|batna constantine|batna setif|batna bisk|bisk mgh|mgh tou|mgh elo|elo tou|elo teb|tou ouar|ouar ghardaia|ghardaia lagh|lagh djel|djel medea|medea blida|djel msila|msila bba|msila batna|djel odj|odj bisk|djel tiar|tiar reliz|tiar tiss|tiss aind|tiar saida|saida bay|bay lagh|saida naama|naama bech|naama tlemcen|bay naama|ghardaia men|men ins|ins tam|men tim|tim adr|adr bech|ouar illi'''
+L='''tlemcen sba|sba oran|oran reliz|reliz chlef|chlef aind|aind blida|blida alger|alger boum|boum bouira|bouira bba|bba setif|setif constantine|constantine annaba|annaba tarf|aint oran|aint tlemcen|oran most|most reliz|sba masc|masc reliz|masc saida|alger tip|tip chlef|boum tizi|tizi bej|bouira bej|bej jij|bej setif|jij skik|jij setif|constantine skik|skik annaba|constantine mila|mila setif|annaba guel|guel constantine|guel souk|souk teb|souk tarf|teb khen|khen batna|khen oeb|oeb constantine|oeb teb|batna constantine|batna setif|batna bisk|bisk mgh|mgh tou|mgh elo|elo tou|elo teb|tou ouar|ouar ghardaia|ghardaia lagh|lagh djel|djel medea|medea blida|djel msila|msila bba|msila batna|djel odj|odj bisk|djel tiar|tiar reliz|tiar tiss|tiss aind|tiar saida|saida bay|bay lagh|saida naama|naama bech|naama tlemcen|bay naama|ghardaia men|men ins|ins tam|men tim|tim adr|adr bech|ouar illi|tip blida|sba aint|tip medea|tizi bouira|masc most|aind medea|skik guel|annaba souk|sba saida|jij mila|guel oeb|mgh odj|chlef tiss|souk oeb|oeb batna|masc tiar|bouira msila|blida bouira|souk khen|bisk msila|guel batna|bej msila|batna odj|bba bisk|tiar bay|setif khen|bisk elo|mila tarf|elo odj|bba odj|setif odj|bouira tiss|khen mgh|lagh tiar|msila tiss|djel bay|teb bisk|khen elo|ouar men|ins adr|ghardaia odj|lagh saida|medea odj|ghardaia mgh|medea bisk|tou djel|tou lagh|odj tiss|bay bech|bisk tiar|naama tim|bay tim|tam illi'''
 def write_roads(NPs,E,nl,sig):
     off=np.cumsum([0]+[len(e[6]) for e in E]); ch=C.defaultdict(list)
     for i,e in enumerate(E):
@@ -112,7 +112,7 @@ if __name__=='__main__':
                 elif rf: q=''.join(ch for ch in rf[0] if ch.isdigit()); nm='الطريق الوطني رقم %s|RN %s'%(q,q)
             tag+=[(s['class']=='motorway' if s else False,nm)]*(len(G)-1)
             for k in((u,v),(v,u)):
-                if k in pos: Wt[pos[k]]*=.7
+                if k in pos: Wt[pos[k]]*=.95
         pts=np.concatenate(pts+[XY[[B_['n']]]]); tag.append(tag[-1]); REAL[pr]=real/1000
         s=np.concatenate([[0],np.cumsum(np.hypot(*np.diff(pts,axis=0).T))]); t=np.arange(0,s[-1],15.); q=np.stack([np.interp(t,s,pts[:,0]),np.interp(t,s,pts[:,1])],-1); q=gaussian_filter1d(q,3.2,axis=0,mode='nearest'); ti=np.searchsorted(s,t,side='right')-1; NET.append((q,[tag[k] for k in ti],a,b))
     print({k:round(v) for k,v in list(REAL.items())[:14]})
@@ -256,7 +256,7 @@ if __name__=='__main__':
         off.append(ps)
     raw=np.array(off,'<i4').tobytes()+b''.join(parts); open(O+'bld.bin','wb').write(struct.pack('<i',len(raw))+zlib.compress(raw,9)); write_roads(NP,E,names,[0]*len(NP))
     json.dump({'p':PL,'line':[],'sign':SG,'cn':[[cities[k]['ar'],cities[k]['fr']] for k in ks]},open(O+'places.json','w'),ensure_ascii=False,separators=(',',':'))
-    json.dump(dict(x0=X0,z0=Z0,cell=CELL,nx=NX,nz=NZ,ncx=NCX,ncz=NCZ,hs=25,scale=SC),open(O+'meta.json','w')); json.dump(dict(x0=-24576.,z0=-14848.,cell=16,nx=2369,nz=1761,ncx=148,ncz=110,hs=100,scale=1),open('/home/user/dz-drive-game/oran/meta.json','w'))
+    json.dump(dict(x0=X0,z0=Z0,cell=CELL,nx=NX,nz=NZ,ncx=NCX,ncz=NCZ,hs=25,scale=SC),open(O+'meta.json','w'))
     # map tiles: 16 m/px, 512 px = 8192 m
     LUT=np.array([[232,220,192],[214,206,196],[160,190,132],[206,212,160],[240,220,166],[180,206,140],[200,184,164],[208,206,200],[206,222,226],[150,200,130],[208,208,170],[122,178,214],[196,182,164],[255,255,255],[255,226,140],[250,140,60],[120,90,70]]+[[0,0,0]]*239,'u1')
     s=8.; W,Hh=int((NX-1)*CELL/s),int((NZ-1)*CELL/s); im=Image.fromarray(g).resize((W,Hh),Image.NEAREST); d=ImageDraw.Draw(im); f2=lambda q:[tuple(p) for p in (np.asarray(q)-[X0,Z0])/s]

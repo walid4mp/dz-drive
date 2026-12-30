@@ -18,6 +18,7 @@ func _polys(k: Vector2i) -> Array: # footprints of one map square, straight from
 		var n: int = W.BB[at+1]; at += 4; var q := PackedVector2Array(); var bb := Rect2()
 		for i in n: var p := Vector2(W.BB.decode_s16(at)*0.1+ox,W.BB.decode_s16(at+2)*0.1+oz); at += 4; q.append(p); bb = Rect2(p,Vector2.ZERO) if i == 0 else bb.expand(p)
 		r.append([bb,q])
+	if W is GeoWorld: for w in W.walls.get(k,[]): var q := GeoWorld.wall_poly(w); var bb := Rect2(q[0],Vector2.ZERO).expand(q[1]).expand(q[2]).expand(q[3]); r.append([bb,q])
 	return r
 func vacant(c: Vector2, ax: Vector2, hx: float, hz: float, slope: float) -> bool: # is this rectangle empty and flat?
 	var nz := Vector2(-ax.y,ax.x); var R := PackedVector2Array([c-ax*hx-nz*hz,c+ax*hx-nz*hz,c+ax*hx+nz*hz,c-ax*hx+nz*hz]); var lo := 1e9; var hi := -1e9; var S := []

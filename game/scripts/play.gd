@@ -4,7 +4,7 @@ var car: CarVis; var me: Human; var spec: Dictionary; var driving := true; var a
 var pos := Vector3.ZERO; var vel := Vector3.ZERO; var yaw := 0.0; var st := 0.0; var up := Vector3.UP; var vy := 0.0; var cy := 0.0; var bump := 0.0
 var hp := Vector3.ZERO; var hyaw := 0.0; var hspd := 0.0; var emote := 0; var emo_t := 0.0
 var look := Vector2.ZERO; var look_t := 0.0; var camd := 6.6; var cammode := 0; var cpos := Vector3.ZERO; var caim := Vector3.ZERO; var shake := 0.0
-var traffic := []; var netR := 0; var remotes := {}; var parks := []; var tr: Traffic; var crowd: Crowd; var police: Police; var fx: Fx; var sky: Weather
+var traffic := []; var netR := 0; var remotes := {}; var parks := []; var tr: Traffic; var plc: Places; var meet := {}; var crowd: Crowd; var police: Police; var fx: Fx; var sky: Weather
 var eng: EngineSnd; var plk := {}; var yr := 0.0; var near := []; var nearT := 0.0; var skid: AudioStreamPlayer; var netT := 0.0; var saveT := 0.0
 # mission
 var ms := ""; var stage := 0; var target := Vector3.ZERO; var tleft := 0.0; var telap := 0.0; var cps := []; var beacon: MeshInstance3D; var route := PackedVector2Array(); var rtT := 0.0; var fare: Human; var dname := []
@@ -22,7 +22,7 @@ func scr_off() -> bool: return not active
 func me_pos() -> Vector3: return pos if driving else hp
 func toast(t: String) -> void: note.emit(t)
 func setup(w: World) -> void:
-	W = w; rng.randomize(); cam = Camera3D.new(); cam.near = 0.3 if W.geo else 0.25; cam.far = 30000 if W.geo else 3200; cam.fov = 64; add_child(cam); cam.current = true
+	W = w; plc = Places.new().build(w); rng.randomize(); cam = Camera3D.new(); cam.near = 0.3 if W.geo else 0.25; cam.far = 30000 if W.geo else 3200; cam.fov = 64; add_child(cam); cam.current = true
 	car = CarVis.new(); add_child(car); me = Human.new(); add_child(me); eng = EngineSnd.new(); add_child(eng); rig = Rig.new(); add_child(rig); rig.setup(self); refresh(); skid = _loop("skid")
 	head = SpotLight3D.new(); head.spot_range = 42; head.spot_angle = 34; head.light_energy = 0.0; head.light_color = Color(1,0.95,0.84); add_child(head); torch = SpotLight3D.new(); torch.spot_range = 22; torch.spot_angle = 24; torch.light_energy = 0.0; add_child(torch)
 	beacon = MeshInstance3D.new(); var b := ML.MB.new(); b.loft(Transform3D(),[[0,3,3],[14,3,3]],28,Color.WHITE,[Color(1,0.78,0.1,0.75),Color(1,0.78,0.1,0.0)]); b.loft(Transform3D(),[[0.15,3.2,3.2],[0.15,2.6,2.6]],28,Color(1,0.8,0.1,0.95)); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true; beacon.mesh = b.commit(ArrayMesh.new(),m); beacon.visible = false; add_child(beacon)
@@ -92,8 +92,8 @@ func _physics_process(dt: float) -> void:
 	gear.tick(dt); if shops: shops.tick(self)
 	if W.depots: W.depots.tick(self,dt)
 	tr.tick(dt); crowd.tick(dt); police.tick(dt); fx.tick(dt); sky.tick(dt); _seatvis(); if out <= 0: _mission(dt); jobs.tick(dt); _camera(dt)
-	_remote(dt); _parkvis(); _world(dt); _bubbles()
-	netT += dt; if netT > 0.066: netT = 0; Net.send_state([pos if driving else hp,yaw if driving else hyaw,driving,vel.dot(fwd(yaw)) if driving else hspd,6 if out > 0 or fall > 0 else emote,pos,yaw,ride_id if seat >= 0 else 0,maxi(seat,0),(1 if lights() else 0)|(2 if burn or absf(slip) > 0.25 else 0),wh,0 if item == "" or driving or seat >= 0 else Gear.ids().find(item)+1,G.region,rig.tl.yaw if rig.tl else yaw,RigNet.flags(self) if driving else 16]); netR -= 1; if netR <= 0 and Net.active: netR = 8; Net.push_rig(RigNet.mine(self))
+	_remote(dt); _parkvis(); _world(dt); _bubbles(); plc.tick(dt,self)
+	netT += dt; if netT > 0.066: netT = 0; Net.send_state([pos if driving else hp,yaw if driving else hyaw,driving,vel.dot(fwd(yaw)) if driving else hspd,6 if out > 0 or fall > 0 else emote,pos,yaw,ride_id if seat >= 0 else 0,maxi(seat,0),(1 if lights() else 0)|(2 if burn or absf(slip) > 0.25 else 0)|(4 if police.heat > 0.0 else 0),wh,0 if item == "" or driving or seat >= 0 else Gear.ids().find(item)+1,G.region,rig.tl.yaw if rig.tl else yaw,RigNet.flags(self) if driving else 16]); netR -= 1; if netR <= 0 and Net.active: netR = 8; Net.push_rig(RigNet.mine(self))
 	saveT += dt; if saveT > 15: saveT = 0; G.save()
 func lights() -> bool: return lit == 1 or lit == 2 and sky.night > 0.35
 func _status(dt: float) -> void:
@@ -361,6 +361,11 @@ func on_net(id: int, k: String, v) -> void: # events between friends; the owner 
 			if ride_id == id: gone.emit(id,v)
 			elif Net.cv != 0 and int(Net.peers[id].get("cv",0)) == Net.cv: go_reg = v; ask.emit("go",id,nm+"  "+tr3x("انتقل مع القافلة إلى ","part avec le convoi vers ","leaves with the convoy for ")+G.tr3(G.REG[v].n))
 		"back": if driving and Net.pas.has(id) and not seats.any(func(q): return q != null and q.k == "peer" and q.id == id): accept(id)
+		"meet":
+			if not v is Array or v.size() != 3 or v[0] < 0 or v[0] > 7: return
+			var r := int(v[0]); var q := Vector3(v[1],0,v[2]); if not Claims.inside(r,q): return
+			var e: Dictionary = plc.at_point(q) if r == G.region else Places.make(r,G.REG[r].n,"point",q); if r == G.region: for x in plc.L: if x.p.distance_to(q) < 30.0: e = x; break
+			meet[id] = e; ask.emit("meet",id,nm+"  "+tr3x("يدعوك إلى ","vous invite à ","invites you to ")+G.tr3(e.n))
 		"dest": if v is Vector3 and v.is_finite(): go_to(v,nm)
 static func tr3x(a: String, f: String, e: String) -> String: return [a,f,e][int(G.s.lang)]
 func accept(id: int) -> void: var k := free_seat(); if k > 0 and driving: seats[k] = {"k":"peer","id":id}; Net.send(id,"seat",k)

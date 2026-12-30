@@ -1,2 +1,0 @@
-segment 128 files ['id', 'names', 'subtype', 'class', 'subclass', 'subclass_rules', 'connectors', 'road_surface', 'road_flags', 'rail_flags', 'width_rules', 'level_rules', 'access_restrictions', 'speed_limits', 'prohibited_transitions', 'routes', 'destinations', 'sources', 'geometry', 'version', 'bbox'] 1
-segment 191379 12

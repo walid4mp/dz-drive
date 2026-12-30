@@ -2,6 +2,10 @@ class_name Claims extends RefCounted
 # The host of a room keeps its own record of every signed contract and of what each player really drove.
 # A guest never says how much money a trip is worth: the host works it out again and answers with the amount.
 const VMAX := 48.0 # m/s, faster than any truck or bus in the game
+static func inside(r: int, p: Vector3) -> bool: # a point of world r, not outside its map
+	if r < 0 or r > 7 or not p.is_finite(): return false
+	if not G.REG[r].id in GeoWorld.DIR: return absf(p.x) < 890 and absf(p.z) < 890
+	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(str(GeoWorld.DIR[G.REG[r].id])+"meta.json")); return p.x > m.x0+60 and p.z > m.z0+60 and p.x < m.x0+(m.nx-1)*m.cell-60 and p.z < m.z0+(m.nz-1)*m.cell-60
 static func site_pos(w: String, id: String) -> Array: # [position, tolerance] in the world w, [] when the place does not exist
 	for q in Depots.AT.get(w,[]):
 		if q[0] == id: var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(str(GeoWorld.DIR[w])+"meta.json")); return [Landmarks.at2(m,q[5],q[6]),float(q[7])+250.0]

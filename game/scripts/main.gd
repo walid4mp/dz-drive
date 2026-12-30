@@ -287,7 +287,11 @@ func _alg(c: Control, bk: Callable, s: int) -> void:
 		var l := UI.label(G.tr3(G.REG[k].n).split(" و")[0].split(",")[0],18,true); l.add_theme_constant_override("outline_size",8); l.add_theme_color_override("font_outline_color",Color(0.02,0.05,0.1)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.size = Vector2(180,28); l.position = p+off[k]-Vector2(90,18); inner.add_child(l)
 	if s == 6: sl.set_deferred("scroll_vertical",260)
 	var pn := UI.panel(); pn.layout_direction = dirn(); var v := UI.vb(7); pn.add_child(v); for k in [7,1,0,2,3,4,5,6]: v.add_child(UI.btn(G.tr3(G.REG[k].n),UI.GRN if k == s else (Color(0.45,0.26,0.02) if k == 7 else Color(0.08,0.15,0.28)),func(): _alg(c,bk,k),"road" if k == 7 else ("check" if G.s.cities.has(G.REG[k].id) else "pin"),Vector2(320,42),17,0.08))
-	var d := UI.label(G.tr3(G.REG[s].d),18,false,Color(0.82,0.9,1)); d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(d); v.add_child(UI.btn(G.t("here") if s == G.region else G.t("travel"),UI.SLT if s == G.region else UI.YEL,func(): if s != G.region: _travel(s),"car",Vector2(320,60),25)); UI.put(h,pn,[1,0,1,0],[-390,84,-30,560])
+	var d := UI.label(G.tr3(G.REG[s].d),18,false,Color(0.82,0.9,1)); d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(d); v.add_child(UI.btn(G.t("here") if s == G.region else G.t("travel"),UI.SLT if s == G.region else UI.YEL,func(): _bytap(s),"car",Vector2(320,60),25)); UI.put(h,pn,[1,0,1,0],[-390,84,-30,560])
+func _bytap(s: int) -> void: # the map of Algeria cannot be used to run from the police or to skip a contract
+	if s == G.region: return
+	var why := Teleport.block(P) if P and P.hud.visible and _ingame else []; if why.size() > 0: toast(G.tr3(why)); return
+	_travel(s)
 func _travel(r: int) -> void:
 	if busy: return
 	var ing: bool = P.hud.visible and scr != "home"; var was := _ingame; if Net.active: # friends in the vehicle travel along, the convoy is asked
@@ -306,12 +310,42 @@ func _join_region(r: int) -> void:
 	if P and P.active: return # already playing: the host has changed its own world
 	if r != G.region: unstage(); await _load(r)
 	play(); toast(G.t("multi"))
+var maps: MapScreen
 func citymap() -> void:
-	freeze(); _ingame = true; scr = "citymap"; var c := frame(G.t("map")+" · "+G.tr3(G.REG[G.region].n),"pin",func(): _ingame = false; resume(),0.72); var h := Control.new(); h.layout_direction = Control.LAYOUT_DIRECTION_LTR; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.put(c,h,[0,0,1,1],[0,0,0,0]); var o := MapView.new(P,func(p,n): P.go_to(p,n); _ingame = false; resume()); UI.put(h,o,[0,0,1,1],[24,88,-352,-20])
-	var v := UI.vb(9); v.layout_direction = dirn(); v.add_child(UI.btn(G.t("algmap"),UI.GRN,func(): algeria(citymap),"pin",Vector2(300,50),20)); v.add_child(UI.btn(G.t("missions"),UI.RED,func(): missions(true),"flag",Vector2(300,50),20)); v.add_child(UI.btn(G.t("resetcar"),UI.SLT,func(): P.unstuck(); _ingame = false; resume(),"reset",Vector2(300,50),17)); v.add_child(UI.label(G.t("places"),20,true,UI.YEL))
-	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; var w := UI.vb(6); sc.add_child(w); v.add_child(sc); var me := P.me_pos(); var L: Array = W.dests().duplicate(); L.sort_custom(func(a,b): return a[1].distance_squared_to(me) < b[1].distance_squared_to(me))
-	for d in L: w.add_child(UI.btn("%s  ·  %.1f"%[G.tr3(d[0]),d[1].distance_to(me)*W.scale_km/1000],Color(0.08,0.15,0.28),func(): P.go_to(d[1],G.tr3(d[0])); _ingame = false; resume(),"",Vector2(288,42),16,0.0))
-	UI.put(h,v,[1,0,1,1],[-332,88,-20,-20])
+	if maps == null: maps = MapScreen.new(self)
+	maps.open()
+func _veil(d: Dictionary) -> Array: # loading picture between two far places
+	var c := ColorRect.new(); c.color = Color(0.02,0.05,0.13); ui.add_child(c); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_STOP; var f := MapScreen.pic(d)
+	if f != "": var t := TextureRect.new(); t.texture = load(f); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.modulate = Color(0.75,0.75,0.8); UI.put(c,t,[0,0,1,1],[0,0,0,0])
+	var p := UI.panel(Color(0.02,0.05,0.13,0.85),16,UI.YEL); var v := UI.vb(8); p.add_child(v); var l := UI.label(G.tr3(d.n),34,true,UI.YEL); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l); var b := UI.bar(0,UI.YEL,560,16); v.add_child(b); var n := UI.label(G.t("loading"),18,false,Color(0.8,0.88,1)); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(n); UI.put(c,p,[0.5,1,0.5,1],[-300,-190,300,-40])
+	return [c,func(x): b.value = x; n.text = "%s  %d%%"%[G.t("loading"),int(x*100)]]
+func teleport(d: Dictionary, foot := false) -> bool: # from the map card, an invitation or "last place"
+	if busy or P == null: return false
+	var why := Teleport.block(P); if why.size() > 0: G.snd("click"); toast(G.tr3(why)); return false
+	if d.r == G.region: d = d.duplicate(); d.p = W.inside(d.p)
+	if Net.active and not Net.hosting:
+		busy = true; var no := await Net.tp_ask(int(d.r),d.p if d.p != Vector3.INF else Vector3.ZERO); busy = false; if P == null or not is_instance_valid(P): return false
+		if no != "": toast(no); return false
+	var was := Teleport.here(P); var keep := [P.driving,P.pos,P.yaw,P.hp]; var far := Teleport.far(P,d); clear(); freeze(); _ingame = true
+	if int(d.r) != G.region:
+		unstage(); await _load(int(d.r)); clear(); unstage(); scr = "game"; hud.blocked = false; P.start(); keep = [true,W.spawn,W.spawn_yaw,W.spawn]; P.active = false; if d.p == Vector3.INF: d = d.duplicate(); d.p = W.spawn
+	busy = true; var ve: Array = _veil(d) if far else []; if far: W.progress.connect(ve[1])
+	if foot: P.driving = false; P.hp = d.p
+	else: P.driving = true; P.pos = d.p
+	if W is GeoWorld: await W.warm(d.p)
+	var good := Teleport.land(P,d.p,foot)
+	if not good: P.driving = keep[0]; P.pos = keep[1]; P.yaw = keep[2]; P.hp = keep[3]; if W is GeoWorld: await W.warm(P.me_pos())
+	elif W is GeoWorld: await W.warm(P.me_pos())
+	if good and foot and far and was.r != d.r: P.place_car(Teleport.spot(W,d.p,P.car.heavy).get("car",P.pos),P.yaw); P.driving = false; P.me.visible = true
+	if far: W.progress.disconnect(ve[1]); ve[0].queue_free()
+	busy = false; _ingame = false; resume(); if good: G.s.back = Places.pack(Places.make(int(was.r),was.n,"point",was.p)); G.save(); G.snd("coin"); toast(G.tr3(d.n))
+	else: toast(MapScreen.A("لا توجد نقطة آمنة قرب هذا المكان","Aucun point sûr près de ce lieu","No safe spot near this place"))
+	return good
+func to_vehicle() -> void:
+	var why := Teleport.block(P); if why.size() > 0: toast(G.tr3(why)); return
+	if P.driving: return
+	busy = true; clear(); freeze(); P.hp = P.pos; if W is GeoWorld: await W.warm(P.pos)
+	Teleport.to_car(P); busy = false; _ingame = false; resume()
 # ------------------------------------------------------------ missions, daily, results
 func missions(ing: bool) -> void:
 	if ing: freeze(); _ingame = true
@@ -384,7 +418,7 @@ func phone() -> void:
 			g.add_child(B2.call(G.t("unmute") if Voice.muted.has(id) else G.t("mute"),UI.RED,_mute.bind(id)))
 		if Net.active: var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation",8); g.add_theme_constant_override("v_separation",8); w.add_child(g); for k in 4: g.add_child(UI.btn(G.t("q%d"%(k+1)),Color(0.16,0.12,0.34),func(): Net.say(k); toast(G.t("sent")),"chat",Vector2(298,44),16,0.0))
 	elif ptab == 1:
-		var me := P.me_pos(); var L: Array = W.dests().duplicate(); if W is GeoWorld: for q in W.places: if q[2] in ["fuel","pharm","hosp","mall","stadium","viewpoint","beach"] and (q[0] != "" or q[1] != ""): L.append([[q[0] if q[0] != "" else q[1],q[1] if q[1] != "" else q[0],q[1] if q[1] != "" else q[0]],Vector3(q[3],0,q[4])])
+		w.add_child(UI.btn(MapScreen.A("افتح الخريطة: بحث وانتقال فوري","Ouvrir la carte : recherche et voyage","Open the map: search and travel"),UI.GRN,citymap,"pin",Vector2(590,52),18,0.0)); var me := P.me_pos(); var L: Array = W.dests().duplicate(); if W is GeoWorld: for q in W.places: if q[2] in ["fuel","pharm","hosp","mall","stadium","viewpoint","beach"] and (q[0] != "" or q[1] != ""): L.append([[q[0] if q[0] != "" else q[1],q[1] if q[1] != "" else q[0],q[1] if q[1] != "" else q[0]],Vector3(q[3],0,q[4])])
 		L.sort_custom(func(a,b): return a[1].distance_squared_to(me) < b[1].distance_squared_to(me)); for d in L.slice(0,40): w.add_child(UI.btn("%s  ·  %.1f km"%[G.tr3(d[0]).left(38),d[1].distance_to(me)*W.scale_km/1000],Color(0.08,0.15,0.28),func(): P.go_to(d[1],G.tr3(d[0])); _ingame = false; resume(),"pin",Vector2(590,46),17,0.0))
 	else:
 		opts(w,["v_off","v_ptt","v_open"].map(func(q): return G.t(q)),Voice.mode,func(i): Voice.set_mode(i); phone(),3,192); opts(w,["c_near","c_all","c_car"].map(func(q): return G.t(q)),Voice.chan,func(i): Voice.chan = i; phone(),3,192); var l := UI.label(G.t("online_note"),17,false,Color(0.8,0.88,1)); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 560; w.add_child(l)
@@ -416,6 +450,7 @@ func _yes(p: Control, kind: String, id: int) -> void:
 	elif kind == "conv": Net.set_convoy(int(Net.peers[id].get("cv",id)) if Net.peers.has(id) and int(Net.peers[id].get("cv",0)) != 0 else id); Net.send(id,"cyes",0)
 	elif kind == "hire": var q: Array = Net.peers[id].info[9]; G.s.emp = {"uid":q[0],"name":q[1],"logo":q[2],"col":q[3]}; G.save(); Net.send(id,"hyes",0); toast(work.A("أنت الآن سائق في ","Vous conduisez pour ","You now drive for ")+str(q[1]))
 	elif kind == "go": _ingame = true; _travel(P.go_reg)
+	elif kind == "meet": teleport(P.meet[id]) if P.meet.has(id) else null
 	elif kind == "ctr": work.accept_task(id)
 	else: Net.send(id,"want")
 func _way(q: Dictionary) -> void: # directions computed from the real road network

@@ -688,3 +688,83 @@ func _cam(from: Vector3, to: Vector3, nm: String, t := {}) -> void: # an extra c
 		for q in 3: await RenderingServer.frame_post_draw
 		n.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	print(nm," tris with/without ",n); get_viewport().get_texture().get_image().save_jpg(D+pre+nm+".jpg",0.9); c.queue_free(); P.cam.make_current(); P.set_physics_process(true)
+func t_view() -> void: # V="name:lon,lat,yaw,height;..." pictures of real places from above and from the street
+	G.s.q = 3; await M.play(); clear_road(); H.visible = false
+	for v in OS.get_environment("V").split(";"):
+		var n := v.get_slice(":",0); var a := v.get_slice(":",1).split(","); var p := Landmarks.at2(P.W.M,float(a[0]),float(a[1])); var e: Dictionary = P.W.near_edge(p,500.0); P.driving = true; P.place_car(Vector3(e.p.x,0,e.p.y),atan2(-e.dir.x,-e.dir.y)); await P.W.warm(P.pos)
+		var yw := deg_to_rad(float(a[2])); var hh := float(a[3]); var f := Vector3(sin(yw),0,-cos(yw)) if a[2] != "r" else Vector3(e.dir.x,0,e.dir.y)
+		P.car.visible = false; await _cam(P.pos-f*(hh*1.6 if hh > 5 else 0.0)+Vector3.UP*hh,P.pos+f*(0.0 if hh > 5 else 20.0)+Vector3.UP*(0.0 if hh > 5 else 3.2),n); P.set_physics_process(true)
+
+func t_prev() -> void: # N=part/parts: the pictures of the place cards, taken in the game itself (res://prev)
+	G.s.q = 2; await M.play(); get_viewport().scaling_3d_scale = 1.0; clear_road(); H.visible = false; var a := OS.get_environment("N").split("/"); var L: Array = P.plc.L.filter(func(e): return e.has("top") and e.s != "whsto"); var only := OS.get_environment("ONLY")
+	for i in L.size():
+		if i < int(OS.get_environment("FROM")) or i >= int(OS.get_environment("FROM"))+16 or i%int(a[1]) != int(a[0]) or only != "" and not only in str(L[i].n[1]): continue
+		var e: Dictionary = L[i]; P.driving = true; P.pos = e.p; await P.W.warm(e.p); var s := Teleport.spot(P.W,e.p,false); var c: Vector3 = s.get("car",e.p); P.place_car(c,s.get("yaw",0.0)); P.car.visible = false; P.set_physics_process(false)
+		var f: Vector3 = P.fwd(s.get("yaw",0.0)); var best: Vector3 = f; var bd := -1.0; var eye: Vector3 = P.pos+Vector3.UP*(7.0 if e.k == "hood" else 14.0)
+		for q in 16: # look where the view is open but not empty
+			var d := Vector3(sin(TAU*q/16.0),0,-cos(TAU*q/16.0)); var free := 0.0
+			for m in range(4,64,4):
+				var w: Vector3 = eye+d*m; if P.W.resolve(w.x,w.z,1.0,P.W.ground(w.x,w.z)).length() > 0.01: break
+				free = m
+			var sc := free-absf(free-44.0)*0.6+(8.0 if absf(d.dot(f)) > 0.9 else 0.0)+(30.0*d.dot((e.p-P.pos).normalized()) if e.k != "hood" and e.p.distance_to(P.pos) > 30 else 0.0); if sc > bd: bd = sc; best = d
+		if e.k == "hood": best = (best+f*signf(best.dot(f)+0.001)).normalized()
+		var tgt: Vector3 = eye+best*30.0-Vector3.UP*(4.0 if e.k == "hood" else 7.0); var from: Vector3 = eye-best*3.0; var fr: String = str(e.n[1])
+		if e.k != "hood" and not ("Corniche" in fr or "Front" in fr or "Place" in fr): # landmarks: from the air, with the sun behind
+			var sd: Vector3 = P.W.sun.global_transform.basis.z; sd.y = 0.0; sd = sd.normalized().rotated(Vector3.UP,0.6); var g: float = P.W.terr(e.p.x,e.p.z); var D := 170.0; for w in [["Aéro",260.0],["Port",420.0],["Stade d",330.0],["Gare",90.0],["Bahia",190.0],["Mosqu",210.0],["Fort",110.0]]: if str(w[0]) in fr: D = w[1]
+			if "Mont" in fr: sd = Vector3(-0.8,0,0.6).normalized(); D = 260.0
+			from = Vector3(e.p.x,g,e.p.z)+sd*D; from.y = maxf(P.W.terr(from.x,from.z),g)+D*0.33; tgt = Vector3(e.p.x,g+D*0.05,e.p.z)-(sd*2500.0+Vector3.UP*380.0 if "Mont" in fr else Vector3.ZERO)
+		var cam := Camera3D.new(); cam.fov = 62; add_child(cam); cam.far = 9000; cam.look_at_from_position(from,tgt); cam.make_current(); RenderingServer.render_loop_enabled = true; for q in 3: await RenderingServer.frame_post_draw
+		var im: Image = get_viewport().get_texture().get_image(); RenderingServer.render_loop_enabled = false; var iw := im.get_height()*23/16; im = im.get_region(Rect2i((im.get_width()-iw)/2,0,iw,im.get_height())); im.resize(460,320,Image.INTERPOLATE_LANCZOS); im.save_jpg(ProjectSettings.globalize_path(MapScreen.pname(G.region,str(e.n[1]))),0.82); cam.queue_free(); P.set_physics_process(true); print(e.k," ",e.n[1]," spot ",int(c.distance_to(e.p)))
+func t_map() -> void: # search, kinds, card, favourites, travel, way back, refusals, GPS
+	await M.play(); clear_road(); var X: Places = P.plc; print("places ",X.L.size()); var kc := {}; for e in X.L: kc[e.k] = int(kc.get(e.k,0))+1
+	print(kc); for t in ["شطيبو","حي النجمة","chetibo","nedjma","السانيه","canastel","وهران الجديد","المطار","boulevard colonel lotfi","قسنطينة","Didouche"]: var r: Array = X.find(t,P.me_pos()); ok(r.size() > 0,"search %s -> %d %s"%[t,r.size(),"" if r.is_empty() else str(r[0].n[1])])
+	M.citymap(); await wait(0.6); var S: MapScreen = M.maps; await shot("open"); ok(S.V.shown.size() > 8,"places on the map %d"%S.V.shown.size())
+	S.kind = "fuel"; S._tabs(); S.fill(); await wait(0.2); ok(S.entries().size() > 3 and S.entries().all(func(e): return e.k == "fuel"),"filter fuel %d"%S.entries().size()); S.kind = ""; S._tabs(); S.q = "شطيبو"; S.fill(); var ch: Dictionary = S.entries()[0]; S.pick(ch); await wait(0.9); await shot("card"); ok(S.V.prev.size() > 5,"suggested route drawn"); S.q = ""
+	var f0 := Places.fav(ch); Places.set_fav(ch); ok(Places.fav(ch) != f0,"favourite kept"); S.tab = 2; S.fill(); ok(S.entries().any(func(e): return e.id == ch.id),"favourites list"); S.V.zoom(6.0); await wait(0.6); await shot("zoom")
+	S.pick(ch); await wait(0.2); var p0: Vector3 = P.pos; var coins: int = G.s.coins; P.police.heat = 2.0; ok(not await M.teleport(ch),"no travel during a chase"); P.police.heat = 0.0; P.begin("rush"); ok(not await M.teleport(ch),"no travel during a mission"); P.clear_mission(); G.s.job = {"t":"cargo"}; ok(not await M.teleport(ch),"no travel with a contract"); G.s.job = {}
+	Teleport.last = -100000; ok(await M.teleport(ch),"travel to Chteibo"); ok(P.pos.distance_to(ch.p) < 300 and P.driving,"arrived %d m from the point, in the car"%int(P.pos.distance_to(ch.p))); await _safe("car"); await wait(1.5); await shot("arrived"); ok(G.s.back.size() == 7 and Vector2(G.s.back[5]-p0.x,G.s.back[6]-p0.z).length() < 3,"old position kept")
+	var tr: int = P.traffic.filter(func(t): return t.on and t.p.distance_to(P.pos) < 9.0).size(); ok(tr == 0,"no traffic on the spot"); ok(G.s.disc.values().any(func(a): return str(a[1]) == "Chteibo"),"Chteibo discovered")
+	var car: Vector3 = P.pos; Teleport.last = -100000; var ne: Dictionary = X.L.filter(func(e): return e.n[1] == "Haï Nedjma")[0]; ok(await M.teleport(ne,true),"on foot to Hai Nedjma"); ok(not P.driving and P.hp.distance_to(ne.p) < 300 and P.pos.distance_to(car) < 1.0,"walker there, car left behind"); await _safe("foot"); await wait(1.2); await shot("foot"); await M.to_vehicle(); ok(P.hp.distance_to(P.pos) < 5,"back at the car"); await _safe("foot")
+	Teleport.last = -100000; await M.teleport(Places.unpack(G.s.back)); print("back at ",P.me_pos()); P.go_to(P.W.spawn,"x"); await wait(1.2); ok(P.route.size() > 5,"GPS to the place instead"); P.clear_mission()
+	Teleport.last = -100000; var sea: Dictionary = X.at_point(Vector3(-3000,0,-9000)); print("sea: ",await M.teleport(sea)," at ",P.me_pos()); await _safe("car")
+func _safe(what: String) -> void: # stands on dry ground, in no wall, not under the road
+	var p: Vector3 = P.me_pos(); var y: float = P.W.ground(p.x,p.z,p.y+0.5); ok(P.W.resolve(p.x,p.z,0.4 if what == "foot" else 0.95,y).length() < 0.05 and P.W.terr(p.x,p.z) > 0.2 and absf(p.y-y) < 0.6,"%s safe at %s"%[what,p])
+func t_tpall() -> void: # N=part/parts: travel to every place offered at the top of the list and check the spot
+	await M.play(); var a := OS.get_environment("N").split("/"); var L: Array = P.plc.L.filter(func(e): return e.has("top") or e.k == "hood"); var mx := 0.0; var n := 0
+	for i in L.size():
+		if i%int(a[1]) != int(a[0]): continue
+		var e: Dictionary = L[i]; P.driving = true; P.pos = e.p; await P.W.warm(e.p); Teleport.last = -100000; var g := Teleport.land(P,e.p,i%2 == 1); n += 1; if not g: ok(false,"no spot at "+str(e.n[1])); continue
+		await P.W.warm(P.me_pos()); var p: Vector3 = P.me_pos(); var d: float = p.distance_to(e.p); mx = maxf(mx,d); var y: float = P.W.ground(p.x,p.z,p.y+0.5); if P.W.resolve(p.x,p.z,0.4 if i%2 == 1 else 0.95,y).length() > 0.05 or P.W.terr(p.x,p.z) < 0.2: ok(false,"bad spot "+str(e.n[1])+str(p))
+		if d > 420: print("far ",e.n[1]," ",int(d))
+	ok(n > 5,"%d places checked, farthest %d m"%[n,int(mx)])
+
+func t_tri4() -> void: # which kind of mesh costs how many triangles, at a place (IDS=lon,lat) and quality Q
+	G.s.q = int(OS.get_environment("Q")); G.apply_q(); await M.play(); var a := OS.get_environment("IDS").split(","); if a.size() == 2: var p := Vector3((a[0].to_float()+.6494)*90397.0,0,(a[1].to_float()-35.7033)*-110950.0); P.pos = p; await P.W.warm(p); var s: Dictionary = Teleport.spot(P.W,p,false); P.place_car(s.car,s.yaw)
+	await wait(4.0); var L := {}; var all: Array = P.W.find_children("*","GeometryInstance3D",true,false); await _cnt("all")
+	for n in all:
+		var m: Mesh = n.mesh if n is MeshInstance3D else n.multimesh.mesh if n is MultiMeshInstance3D else null; if m == null or m.get_surface_count() == 0: continue
+		var mt: Material = m.surface_get_material(0); var k := "mm %d"%m.get_faces().size() if n is MultiMeshInstance3D else "bld" if mt == P.W.mbld else "road" if mt == P.W.mroad else "land" if mt == P.W.mland else "deck" if mt == P.W.mdeck else "other"
+		if not L.has(k): L[k] = []
+		L[k].append(n)
+	for k in L: for n in L[k]: n.visible = false
+	await _cnt("without world"); for k in L:
+		for n in L[k]: n.visible = true
+		await _cnt("+"+k+" x%d"%L[k].size()); for n in L[k]: n.visible = false
+	print("END tri4")
+func t_far() -> void: # travel to another city and back, on foot and in the car, with the loading picture; nothing of the player changes
+	await M.play(); clear_road(); M.citymap(); var S: MapScreen = M.maps; S.tab = 3; S._tabs(); S.fill(); await wait(0.3); await shot("cities"); S._city(0); await wait(0.3); await shot("ccard"); var own := [G.s.coins,G.s.car,G.s.own.size(),str(G.s.look)]; var p0: Vector3 = P.me_pos(); var W0 := G.region
+	Teleport.last = -100000; ok(await M.teleport({"id":"c0","n":G.REG[0].n,"k":"hood","s":"city","r":0,"p":Vector3.INF}),"travel to Algiers"); P = M.P; H = M.hud; ok(G.region == 0 and P.driving and H.visible,"in Algiers, driving"); await _safe("car"); ok(str(own) == str([G.s.coins,G.s.car,G.s.own.size(),str(G.s.look)]),"money, car and clothes kept"); await wait(1.0); await shot("algiers")
+	var bk: Dictionary = Places.unpack(G.s.back); ok(bk.r == W0 and Vector2(bk.p.x-p0.x,bk.p.z-p0.z).length() < 3,"way back remembered"); var r: Array = P.plc.find("شطيبو",P.me_pos()); print("search from Algiers: ",r.size()); Teleport.last = -100000
+	ok(await M.teleport(bk,true),"back to Oran on foot"); P = M.P; H = M.hud; ok(G.region == W0 and not P.driving,"on foot in Oran"); ok(P.me_pos().distance_to(p0) < 120,"%d m from where it started"%int(P.me_pos().distance_to(p0))); await _safe("foot"); ok(P.pos.distance_to(P.hp) < 60,"car parked near, %d m"%int(P.pos.distance_to(P.hp))); await wait(1.0); await shot("back")
+	print("END far")
+func t_tpa() -> void: # host: judges the guest's travel, sees it arrive, then invites it; the host itself is never moved
+	await M.play(); ok(Net.host(),"room opened"); Net.set_region(int(G.s.region)); ok(await _until(func(): return Net.peers.size() > 0 and Net.peers.values()[0].has("info"),40),"guest is here"); if Net.peers.is_empty(): return
+	var id: int = Net.peers.keys()[0]; var p0: Vector3 = P.pos; var ch: Dictionary = P.plc.L.filter(func(e): return e.n[1] == "Chteibo")[0]
+	ok(await _until(func(): return Net.peers.has(id) and Net.peers[id].st.size() == 15 and Net.peers[id].st[0].distance_to(ch.p) < 300.0 if Net.peers[id].st.size() > 0 and Net.peers[id].st[0] is Vector3 else Vector2(Net.peers[id].st[0]-ch.p.x,Net.peers[id].st[2]-ch.p.z).length() < 300.0 if Net.peers[id].st.size() == 15 else false,45),"guest seen in Chteibo"); ok(P.pos.distance_to(p0) < 3,"host did not move")
+	print("judge: chased ",Net.tp_judge(id,1,Vector3(1e9,0,0))," outside ",Net.tp_judge(id,1,Vector3(9e6,0,0))," nan ",Net.tp_judge(id,1,Vector3(NAN,0,0))," sea ",Net.tp_judge(id,1,Vector3(-3000,0,-9000))," region ",Net.tp_judge(id,55,p0)); Net.rec[id] = {"x":1}; ok(Net.tp_judge(id,1,p0) == 1,"refused with a contract"); Net.rec.erase(id)
+	await wait(4.0); M.maps = MapScreen.new(M); var hn: Dictionary = P.plc.L.filter(func(e): return e.n[1] == "Haï Nedjma")[0]; Net.send(id,"meet",[1.0,hn.p.x,hn.p.z]); ok(await _until(func(): return Net.peers.has(id) and Net.peers[id].st.size() == 15 and int(Net.peers[id].st[9])&4,30),"police flag of the guest arrives"); ok(Net.tp_judge(id,1,p0) == 2,"refused while police are after the guest"); await wait(9.0); print("END tpa")
+func t_tpb() -> void: # guest: asks the host, travels, is refused twice, accepts the invitation
+	await wait(6.0); await M.play(); Net.join("127.0.0.1"); ok(await _until(func(): return Net.ok() and Net.peers.size() > 0,30),"joined"); await wait(3.0); var ch: Dictionary = P.plc.L.filter(func(e): return e.n[1] == "Chteibo")[0]
+	Teleport.last = -100000; ok(await M.teleport(ch),"host agrees, travelled"); await _safe("car"); await wait(3.5); var no: String = await Net.tp_ask(1,Vector3(9e6,0,0)); ok(no != "","outside the map: "+no); no = await Net.tp_ask(1,Vector3(-3000,0,-9000)); ok(no != "","in the sea: "+no)
+	ok(await _until(func(): return P.meet.size() > 0,40),"invitation arrived"); var e: Dictionary = P.meet.values()[0] if P.meet.size() > 0 else {}; print(e.get("n")); await shot("invite"); Teleport.last = -100000; await wait(3.0); ok(await M.teleport(e),"went to the friend's place"); await _safe("car"); for q in 40: P.police.heat = 3.0; await wait(0.25)
+	print("heat ",P.police.heat," END tpb")
