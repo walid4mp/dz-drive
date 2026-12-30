@@ -10,3 +10,6 @@ __pycache__/
 *.npy
 *.pkl
 .env*
+
+# downloaded source models (see ASSET_LICENSES.md); the baked versions are in game/goods
+tools/ph3d/

@@ -81,3 +81,6 @@ func shot(from: Vector3, dir: Vector3) -> Dictionary: # paint marker
 	var b := {}; var bd := 45.0
 	for q in peds: if q.st != "off" and q.st != "ride": var d: Vector3 = q.p+Vector3(0,1.1,0)-from; var al := d.dot(dir); if al > 0 and al < bd and (d-dir*al).length() < 0.55: bd = al; b = q
 	return b
+
+func adopt(h: Human, _sd: int) -> void: # a passenger who got off walks away and disappears round the corner
+	var t := h.create_tween(); var d := Vector3(sin(h.rotation.y),0,cos(h.rotation.y))*-1.0; var p := h.position; t.tween_method(func(k: float): var q := p+d*k*9.0; q.y = W.ground(q.x,q.z)+0.02; h.position = q; h.animate(get_physics_process_delta_time(),1.5,0),0.0,1.0,6.0); t.tween_callback(h.queue_free)

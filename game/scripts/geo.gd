@@ -4,7 +4,7 @@ const DIR := {"oran":"res://oran/","algiers":"res://alger/","constantine":"res:/
 var M: Dictionary; var HB: PackedByteArray; var CV: PackedByteArray; var X0 := 0.0; var Z0 := 0.0; var CE := 16.0; var NX := 0; var NZ := 0; var NCX := 0; var NCZ := 0; var CH := 256.0; var HI := 0.01
 var BB: PackedByteArray; var bo := 0; var pofs: PackedInt32Array; var pcs: PackedInt32Array
 var chunks := {}; var jobs := {}; var ccells := {}; var segs := {}; var R := 3; var cc := Vector2i(9999,9999); var far: MeshInstance3D; var farb: MultiMeshInstance3D; var farc := Vector2(1e9,1e9); var farjob := -1; var fres := []; var sea: MeshInstance3D
-var trees_at := {}; var places := []; var signs := {}; var cn := []; var tiles: PackedByteArray; var tix: PackedInt32Array; var tnx := 0; var tnz := 0; var tmpx := 2048.0; var local: Image; var lo := Vector2i(-9,-9); var over: Texture2D; var skipb := []
+var clr := {}; var trees_at := {}; var places := []; var signs := {}; var cn := []; var tiles: PackedByteArray; var tix: PackedInt32Array; var tnx := 0; var tnz := 0; var tmpx := 2048.0; var local: Image; var lo := Vector2i(-9,-9); var over: Texture2D; var skipb := []
 var mdeck: StandardMaterial3D; var mroad: ShaderMaterial; var mbld: ShaderMaterial; var mland: ShaderMaterial; var pal: ArrayMesh; var tre: ArrayMesh; var cyp: ArrayMesh; var lam: ArrayMesh; var tnk: ArrayMesh; var ltm: Mesh; var mtx := Mutex.new(); var done := []
 static func rd(p: String) -> PackedByteArray: return FileAccess.get_file_as_bytes(p)
 static func unz(b: PackedByteArray, n: int) -> PackedByteArray: return b.decompress(n,FileAccess.COMPRESSION_DEFLATE)
@@ -38,14 +38,19 @@ func build(rid: String) -> void:
 		if p[2] == "tree": var k := ck(p[3],p[4]); if not trees_at.has(k): trees_at[k] = []
 		if p[2] == "tree": trees_at[ck(p[3],p[4])].append(Vector2(p[3],p[4]))
 		else: places.append(p)
+		if p[2] == "bus_stop": for e in 25: clr[_c4(p[3]+(e%5-2)*3.0,p[4]+(e/5-2)*3.0)] = 1
 	for q in J.get("sign",[]): var k := ck(q[0],q[1]); if not signs.has(k): signs[k] = []
 	for q in J.get("sign",[]): signs[ck(q[0],q[1])].append(q)
+	if FileAccess.file_exists(D+"signs.json"): # nothing grows between a driver and a road sign
+		for q in JSON.parse_string(FileAccess.get_file_as_string(D+"signs.json")):
+			if q[0] in ["toll","police"]: continue
+			for d in 7: for e in ([-2.0,0.0,2.0] if q[0] in ["dir","in","out"] else [0.0]): clr[_c4(q[1]+sin(q[3])*d*4.0+cos(q[3])*e,q[2]+cos(q[3])*d*4.0-sin(q[3])*e)] = 1
 	tiles = rd(D+"tiles.bin"); tnx = tiles.decode_s32(0); tnz = tiles.decode_s32(4); tix = tiles.slice(8,8+tnx*tnz*8).to_int32_array(); tmpx = 2048.0 if M.scale == 1 else 8192.0; over = load(D+"map.webp"); local = Image.create(1024,1024,false,Image.FORMAT_RGB8); map_tex = ImageTexture.create_from_image(local); progress.emit(0.42); await get_tree().process_frame
 	_mats(); _spawnpt(); progress.emit(0.48); await get_tree().process_frame
 	sea = _mi(PlaneMesh.new(),false); sea.mesh.size = Vector2(60000,60000); sea.mesh.subdivide_depth = 8; sea.mesh.subdivide_width = 8; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/sea2.gdshader"); sea.material_override = sm; sea.position = Vector3(0,0,0)
 	if M.get("dry",0): var lm := StandardMaterial3D.new(); lm.albedo_color = Color(0.52,0.53,0.38); lm.roughness = 1.0; sea.material_override = lm; sea.position.y = 40.0; P.sea = false # inland: hazy land at the horizon
 	far = MeshInstance3D.new(); far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far); farb = MultiMeshInstance3D.new(); farb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(farb)
-	Landmarks.build(self); shops = Shops.new(); add_child(shops); shops.build(self); await warm(spawn); progress.emit(1.0)
+	Landmarks.build(self); shops = Shops.new(); add_child(shops); shops.build(self); depots = Depots.new(); add_child(depots); depots.build(self); await warm(spawn); progress.emit(1.0)
 func warm(p: Vector3) -> void: # finish everything around a point before showing it
 	tick(p); var n := maxi(1,jobs.size())
 	while jobs.size() > 0 or done.size() > 0 or farjob >= 0: progress.emit(0.5+0.48*(1.0-float(jobs.size())/n)); tick(p,8); await get_tree().process_frame
@@ -233,6 +238,7 @@ func _rds(k: Vector2i, o: Vector3, out: Dictionary) -> void:
 				if du < 0.3 and cl >= 4 and cl <= 5 and hw > 2.9 and one == 0 and floori(s/9.0) != floori(m/9.0) and _h(p.y,p.x) < 0.10: var c0 := p+rr*(hw-1.0); out.park.append([Vector3(c0.x,terr(c0.x,c0.y)+0.03,c0.y),atan2(-d.x,-d.y)])
 			s = m
 	for q in row:
+		if q[0] != "lamp" and clr.has(_c4(q[2].x,q[2].y)): continue
 		if _onroad(q[2],q[4],out,0.4): continue
 		out[q[0]].append(q[1]); if q[3] > 0: _circ(out,q[2].x,q[2].y,q[3])
 	if dks.cells.is_empty(): return
@@ -277,12 +283,13 @@ func _blds(k: Vector2i, o: Vector3, out: Dictionary) -> void:
 		if st in [0,1,2,6] and sd > 0.35 and x1-x0 > 6 and z1-z0 > 6 and Geometry2D.is_point_in_polygon(c,q): out.tank.append(Transform3D(Basis(),Vector3(c.x-o.x,top,c.y-o.z)))
 		if st == 5 and Geometry2D.is_point_in_polygon(c,q): out.mosque.append([Vector3(c.x-o.x,top,c.y-o.z),minf(x1-x0,z1-z0),Vector3(q[0].x-o.x,ba,q[0].y-o.z)])
 	out.occ = [ov,ox]
+static func _c4(x: float, z: float) -> Vector2i: return Vector2i(roundi(x/3.0),roundi(z/3.0))
 func _green(k: Vector2i, o: Vector3, out: Dictionary) -> void:
 	for p in trees_at.get(k,[]): if _free(out,p): out["palm" if _h(p.x,p.y) < 0.4 or P.g == 0 else "tree"].append(Transform3D(Basis(Vector3.UP,p.x),Vector3(p.x-o.x,terr(p.x,p.y),p.y-o.z))); _circ(out,p.x,p.y,0.35)
 	var n := 11 if scale_km == 1 else 22
 	for i in n:
 		for j in n:
-			var p := Vector2(o.x-CH/2+(i+_h(i+k.x*3.1,j+k.y*1.7))*CH/n,o.z-CH/2+(j+_h(j+k.x*5.3,i+k.y*2.9))*CH/n); var cv := cover(p.x,p.y); var r := _h(p.x*0.37,p.y*0.73); var pr: float = [0.03,0.02,0.85,0.16,0.004,0.30,0.05,0,0,0,0.25,0][cv]; if r > pr or not _free(out,p): continue
+			var p := Vector2(o.x-CH/2+(i+_h(i+k.x*3.1,j+k.y*1.7))*CH/n,o.z-CH/2+(j+_h(j+k.x*5.3,i+k.y*2.9))*CH/n); var cv := cover(p.x,p.y); var r := _h(p.x*0.37,p.y*0.73); var pr: float = [0.03,0.02,0.85,0.16,0.004,0.30,0.05,0,0,0,0.25,0][cv]; if r > pr or clr.has(_c4(p.x,p.y)) or not _free(out,p): continue
 			var t := Transform3D(Basis(Vector3.UP,p.x).scaled(Vector3.ONE*(1.0+0.9*_h(p.y,p.x))),Vector3(p.x-o.x,terr(p.x,p.y)-0.1,p.y-o.z)); out["cyp" if cv in [2,10] and r < pr*0.45 else "palm" if cv == 4 or cv == 1 else "tree"].append(t); _circ(out,p.x,p.y,0.4)
 const PROPS := ["cafe","bench","bin","trash","planter","works"]
 var pcache := {}

@@ -1,8 +1,8 @@
 extends Node
-var W: World; var P: Play; var hud: Hud; var ui: Control; var cur: Control; var L: CanvasLayer; var scr := ""; var busy := false; var room: Node3D; var stage: Node3D; var showcar: CarVis; var showme: Human; var sel := 0; var tab := 0; var spin := 0.0; var toastl: PanelContainer
+var W: World; var P: Play; var hud: Hud; var ui: Control; var cur: Control; var L: CanvasLayer; var scr := ""; var busy := false; var room: Node3D; var stage: Node3D; var showcar: CarVis; var showme: Human; var work := Work.new(self); var sel := 0; var tab := 0; var spin := 0.0; var toastl: PanelContainer
 func _ready() -> void:
 	L = CanvasLayer.new(); L.layer = 5; add_child(L); ui = Control.new(); ui.set_anchors_preset(Control.PRESET_FULL_RECT); ui.theme = UI.theme(); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; L.add_child(ui); get_tree().quit_on_go_back = false
-	Net.event.connect(func(id,k,v): if P: P.on_net(id,k,v)); Net.joined.connect(func(r): _join_region(r)); Net.failed.connect(func(): toast(G.t("connfail"))); Net.ended.connect(func(): toast(G.t("lost"))); await _load(G.region); splash()
+	Net.event.connect(func(id,k,v): if P: P.on_net(id,k,v)); Net.gm = self; Net.joined.connect(func(r): _join_region(r); await get_tree().create_timer(2.5).timeout; if not G.s.job.is_empty(): Net.register(G.s.job)); Net.contract.connect(func(id,c): work.task(id,c)); Net.comm.connect(func(a): Company.commission(a); toast(str(a[1])+"  +"+G.money(int(a[0])))); Net.failed.connect(func(): toast(G.t("connfail"))); Net.ended.connect(func(): toast(G.t("lost"))); await _load(G.region); splash()
 func dirn() -> int: return Control.LAYOUT_DIRECTION_RTL if G.rtl() else Control.LAYOUT_DIRECTION_LTR
 func clear() -> Control:
 	if cur: cur.queue_free()
@@ -18,7 +18,7 @@ func _load(r: int) -> void:
 	if P: P.active = false; hud.queue_free(); P.queue_free(); W.queue_free(); P = null; await get_tree().process_frame
 	if G.region != r: G.from = G.region
 	G.region = r; G.s.region = r; W = GeoWorld.new() if G.REG[r].id in GeoWorld.DIR else World.new(); var pr := func(f): b.value = f; pl.text = "%s  %d%%"%[G.t("loading"),int(f*100)]
-	W.progress.connect(pr); add_child(W); await W.build(G.REG[r].id); W.progress.disconnect(pr); P = Play.new(); hud = Hud.new(P); P.hud = hud; add_child(P); P.setup(W); ui.add_child(hud); ui.move_child(hud,0); hud.pause.connect(pause); hud.mapreq.connect(func(): citymap()); hud.jobs.connect(func(): missions(true)); hud.phone.connect(phone); hud.invreq.connect(func(): inventory(true)); P.shop.connect(openshop); P.ask.connect(ask); P.talkto.connect(dialog); P.gate.connect(func(q): _ingame = true; _travel(q)); Voice.P = P; P.finished.connect(result); P.pose_menu(); await get_tree().process_frame; await get_tree().process_frame; busy = false
+	W.progress.connect(pr); add_child(W); await W.build(G.REG[r].id); W.progress.disconnect(pr); P = Play.new(); hud = Hud.new(P); P.hud = hud; add_child(P); P.setup(W); ui.add_child(hud); ui.move_child(hud,0); hud.pause.connect(pause); hud.mapreq.connect(func(): citymap()); hud.jobs.connect(func(): missions(true)); hud.phone.connect(phone); hud.site.connect(func(): work.site()); hud.invreq.connect(func(): inventory(true)); P.shop.connect(openshop); P.ask.connect(ask); P.gone.connect(_follow); P.talkto.connect(dialog); P.gate.connect(func(q): _ingame = true; _travel(q)); Voice.P = P; P.finished.connect(result); P.pose_menu(); await get_tree().process_frame; await get_tree().process_frame; busy = false
 func _logo() -> TextureRect: var t := TextureRect.new(); t.texture = load("res://tex/logo.png"); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; return t
 func _whsto(c: Control) -> void: var t := TextureRect.new(); t.texture = load("res://tex/whsto.png"); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.layout_direction = Control.LAYOUT_DIRECTION_LTR; UI.put(c,t,[0,0,0,0],[24,14,144,84])
 func splash() -> void:
@@ -73,10 +73,11 @@ func _orbit(dt: float) -> void:
 	var o := stage.position
 	if showcar and showcar.visible:
 		if inside and not showcar.bike: # driver's seat
-			var s: Dictionary = showcar.spec; showcar.rotation.y = spin; P.cam.global_transform = Transform3D(showcar.global_basis*Basis(Vector3.UP,ob.x)*Basis(Vector3.RIGHT,clampf(0.14-ob.y,-0.7,0.6)-0.16),showcar.global_transform*Vector3(-0.36+0.1*sin(ob.x),s.H-0.30,(s.d1+0.83)*0.5+0.12)); P.cam.fov = 72.0/clampf(ob.z,0.8,2.2); return
+			var s: Dictionary = showcar.spec; showcar.rotation.y = spin; P.cam.global_transform = Transform3D(showcar.global_basis*Basis(Vector3.UP,ob.x)*Basis(Vector3.RIGHT,clampf(0.14-ob.y,-0.7,0.6)-0.16),showcar.global_transform*(showcar.seat_at(0)+Vector3(0.1*sin(ob.x),1.20,0.10))); P.cam.fov = 72.0/clampf(ob.z,0.8,2.2); return
 		idle_t += dt; if idle_t > 3.0 and not inside: spin += dt*0.35
 		showcar.rotation.y = spin+ob.x; P.cam.fov = (21.0 if showcar.bike else (32.0 if showcar.id in ["sahra","djurdjura","bahdja","hilux","rrsport","rs6","cclass"] else 28.0))/ob.z; var h: float = 0.55 if scr == "garage" else 0.75; if showcar.bike: h += 0.1
-		P.cam.look_at_from_position(o+Vector3(0,h+10.2*sin(ob.y-0.04),10.2*cos(ob.y-0.04)),o+Vector3(0,h,0))
+		var far := 10.2; if showcar.heavy: far = 9.0+showcar.spec.L*1.35; h = 1.35 if scr == "garage" else 1.7
+		P.cam.look_at_from_position(o+Vector3(0,h+far*sin(ob.y-0.04),far*cos(ob.y-0.04)),o+Vector3(0,h,0))
 	elif showme and showme.visible: showme.rotation.y = PI+0.35+ob.x; P.cam.fov = 34.0/ob.z; P.cam.look_at_from_position(o+Vector3(0,focus.x+focus.y*sin(ob.y-0.13),focus.y*cos(ob.y-0.13)),o+Vector3(0,focus.x,0))
 	elif showit and showit.visible:
 		idle_t += dt; if idle_t > 3.0: spin += dt*0.5
@@ -128,19 +129,19 @@ func garage() -> void:
 	scr = "garage"; for k in G.CARS.size(): if G.CARS[k].id == G.s.car: sel = k
 	if gfil >= 0 and not _match(G.CARS[sel]): gfil = -1
 	spin = 2.6; ob = Vector3(0,0.19,1); inside = false; dopen = false; _garage()
-func _match(d: Dictionary) -> bool: return gfil < 0 or gfil == 6 and G.s.fav.has(d.id) or int(d.k) == gfil
+func _match(d: Dictionary) -> bool: return gfil < 0 or gfil == G.KINDS.size() and G.s.fav.has(d.id) or int(d.k) == gfil
 func _garage() -> void:
 	scr = "garage"; var c := frame(G.t("garage"),"car",_gout); _pad(c); var d: Dictionary = G.CARS[sel]; var own: bool = G.s.own.has(d.id); var bike: bool = CarVis.SPEC[d.id].has("bike"); show_car(d.id,G.s.own[d.id] if own else {"c":d.col,"w":int(d.get("w",0)),"s":0,"p":0})
 	if not inside:
 		var p := UI.panel(); var v := UI.vb(4); p.add_child(v); var nh := UI.hb(8); var nl := UI.label(G.cname(d),28 if G.cname(d).length() > 14 else 34,true); nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nh.add_child(nl); var isf: bool = G.s.fav.has(d.id); nh.add_child(UI.btn("",UI.YEL if isf else Color(0.10,0.16,0.29),func(): (G.s.fav.erase(d.id) if isf else G.s.fav.append(d.id)); G.save(); _garage(),"star",Vector2(56,46),20,0.0)); v.add_child(nh); v.add_child(UI.label(G.tr3(d.cls),19,false,UI.YEL))
 		var hp2: float = d.hp*(1.0+0.12*int(G.s.own[d.id].t[0])) if own else float(d.hp)
-		for s in [["speed",d.v/330.0,"%d %s"%[d.v,G.t("kmh")]],["accel",d.a/15.0,"0-100: %.1f s"%_to100(d)],["brake",d.b/28.0,""],["grip",d.g/10.5,""],["power",sqrt(hp2/620.0),"%d %s"%[hp2,G.t("hp")]],["weight",d.kg/2350.0,"%d %s"%[d.kg,G.t("kg")]]]:
+		for s in [["speed",d.v/330.0,"%d %s"%[d.v,G.t("kmh")]],["accel",d.a/15.0,"0-100: %.1f s"%_to100(d)],["brake",d.b/28.0,""],["grip",d.g/10.5,""],["power",sqrt(hp2/620.0),"%d %s"%[hp2,G.t("hp")]],["weight",d.kg/(2350.0 if d.kg < 2600 else 16000.0),"%d %s"%[d.kg,G.t("kg")]]]:
 			var h := UI.hb(8); var l := UI.label(G.t(s[0]),18); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); if s[2] != "": h.add_child(UI.label(s[2],16,false,Color(0.8,0.88,1)))
 			v.add_child(h); v.add_child(UI.bar(s[1],UI.YEL if s[0] != "weight" else UI.BLU.lightened(0.3),280,8))
 		UI.put(c,p,[1,0,1,0],[-356,88,-30,470])
 	var side := UI.vb(8); side.add_child(UI.btn(G.t("outside") if inside and not bike else (G.t("inside") if not bike else (A3("بدون السائق","Sans pilote","Without rider") if inside else A3("مع السائق","Avec pilote","With rider"))),UI.PUR,func(): inside = not inside; ob = Vector3(0,0.19 if not inside else 0.0,1); _garage(),"seat" if not bike else "person",Vector2(190,48),19)); if not bike and not inside: side.add_child(UI.btn(G.t("dopen"),UI.BLU if dopen else Color(0.10,0.16,0.29),func(): dopen = not dopen; _garage(),"door",Vector2(190,48),18))
 	UI.put(c,side,[0,0,0,0],[36,150,226,260]); var hint := UI.label(G.t("dragcar"),16,false,Color(0.75,0.84,1,0.8)); UI.put(c,hint,[0,0,0,0],[40,262,330,288])
-	var fl := UI.hb(6); var names: Array = [G.t("all")]+G.KINDS.map(func(q): return G.tr3(q))+[G.t("favs")]; for k in names.size(): fl.add_child(UI.btn(str(names[k]),UI.YEL if gfil == k-1 else Color(0.07,0.13,0.25,0.9),func(): _filter(k-1),"star" if k == 7 else "",Vector2(30+9*str(names[k]).length()+(26 if k == 7 else 0),40),15,0.0))
+	var fl := UI.hb(6); var names: Array = [G.t("all")]+G.KINDS.map(func(q): return G.tr3(q))+[G.t("favs")]; for k in names.size(): fl.add_child(UI.btn(str(names[k]),UI.YEL if gfil == k-1 else Color(0.07,0.13,0.25,0.9),func(): _filter(k-1),"star" if k == G.KINDS.size()+1 else "",Vector2(26+8*str(names[k]).length()+(26 if k == G.KINDS.size()+1 else 0),40),15,0.0))
 	var fc := Control.new(); fc.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.put(c,fc,[0,0,1,0],[36,84,-370,130]); fc.add_child(fl)
 	if inside and not bike: hint.text = G.cname(d)+" · "+G.t("dragcar"); return
 	var row := UI.hb(12); row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -148,7 +149,7 @@ func _garage() -> void:
 	if own: row.add_child(UI.btn(G.t("custom"),UI.BLU,custom,"gear",Vector2(230,58),24)); var sb := UI.btn(G.t("selected") if G.s.car == d.id else G.t("select"),UI.GRN if G.s.car == d.id else UI.YEL,func(): G.s.car = d.id; G.save(); P.refresh(); _garage(),"check",Vector2(290,58),24); row.add_child(sb)
 	else: row.add_child(UI.btn(G.t("buy"),UI.GRN,func(): _do(G.buy_car(d.id),_garage),"coin",Vector2(290,58),24))
 	UI.put(c,row,[0,1,1,1],[40,-190,-40,-130]); var st := UI.hb(10); st.alignment = BoxContainer.ALIGNMENT_CENTER; var list := range(G.CARS.size()).filter(func(k): return _match(G.CARS[k])); var at := maxi(0,list.find(sel))
-	for k in list: var q: Dictionary = G.CARS[k]; var o: bool = G.s.own.has(q.id); var bb := UI.btn(G.cname(q),UI.BLU if k == sel else Color(0.07,0.13,0.25),func(): sel = k; _garage(),("moto" if CarVis.SPEC[q.id].has("bike") else "car") if o else "lock",Vector2(176,62),16,0.08); st.add_child(bb)
+	for k in list: var q: Dictionary = G.CARS[k]; var o: bool = G.s.own.has(q.id); var bb := UI.btn(G.cname(q),UI.BLU if k == sel else Color(0.07,0.13,0.25),func(): sel = k; _garage(),("moto" if CarVis.SPEC[q.id].has("bike") else "truck" if int(q.k) == 6 else "bus" if int(q.k) == 7 else "car") if o else "lock",Vector2(176,62),16,0.08); st.add_child(bb)
 	var sc := ScrollContainer.new(); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; sc.layout_direction = Control.LAYOUT_DIRECTION_LTR; st.layout_direction = Control.LAYOUT_DIRECTION_LTR; sc.add_child(st); UI.put(c,sc,[0,1,1,1],[20,-100,-20,-30]); (func(): if is_instance_valid(sc) and st.get_child_count() > at: var b0: Control = st.get_child(at); sc.scroll_horizontal = int(b0.position.x+b0.size.x/2-sc.size.x/2)).call_deferred()
 	if list.size() > 1: for e in [[-1,"left"],[1,"right"]]: var b := UI.btn("",Color(0.07,0.13,0.25,0.8),func(): sel = list[posmod(at+e[0],list.size())]; _garage(),e[1],Vector2(64,84),24,0.0); b.layout_direction = Control.LAYOUT_DIRECTION_LTR; var hold := Control.new(); hold.layout_direction = Control.LAYOUT_DIRECTION_LTR; hold.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.put(c,hold,[0,0,1,1],[0,0,0,0]); UI.put(hold,b,[0.42+0.27*e[0],0.45,0.42+0.27*e[0],0.45],[-32,-42,32,42])
 func _filter(k: int) -> void:
@@ -177,7 +178,8 @@ func custom() -> void:
 	scr = "custom"; inside = false; dopen = false; var id: String = G.CARS[sel].id; var o: Dictionary = G.s.own[id]; var c := frame(G.t("custom"),"gear",func(): G.save(); P.refresh(); garage() if G.s.car == id else _garage()); _pad(c); show_car(id,o); var set1 := func(k: String, i: int, n: int): _do(G.pay(n if i != int(o[k]) else 0),func(): o[k] = i; custom())
 	var tn := func(k: int, i: int, n: int): _do(G.pay(n if i != int(o.t[k]) and i > 0 else 0),func(): o.t[k] = i; custom())
 	P.cam.h_offset = 1.5; var p := UI.panel(); var v := UI.vb(7); p.add_child(v); head(v,"paint",800); swatches(v,G.PAINT,int(o.c),func(i): set1.call("c",i,800)); var S := G.t("stock"); var bike: bool = CarVis.SPEC[id].has("bike")
-	if not bike:
+	if CarVis.SPEC[id].has("heavy"): head(v,"wheels",2500); opts(v,["1","2","3","4"],int(o.w)%4,func(i): set1.call("w",i,2500),4,72); head(v,"stripes",600); opts(v,["0","1","2","3"],int(o.s),func(i): set1.call("s",i,600)) # no wings or lowered springs on trucks and buses
+	elif not bike:
 		head(v,"wheels",2500); opts(v,["1","2","3","4","5","6","7","8"],int(o.w),func(i): set1.call("w",i,2500),4,72); head(v,"wing",1800); opts(v,[S,"1","2","3"],int(o.t[3]),func(i): tn.call(3,i,1800)); head(v,"susp",2200); opts(v,[S,"-2","-4","-6"],int(o.t[2]),func(i): tn.call(2,i,2200)); head(v,"stripes",600); opts(v,["0","1","2","3"],int(o.s),func(i): set1.call("s",i,600))
 	head(v,"tyres",1600); opts(v,["ty0","ty1","ty2","ty3"].map(func(q): return G.t(q)),int(o.t[4]),func(i): tn.call(4,i,1600),4,76); head(v,"engine",6000); opts(v,[S,"+1","+2","+3"],int(o.t[0]),func(i): tn.call(0,i,6000)); head(v,"brake",3000); opts(v,[S,"+1","+2","+3"],int(o.t[1]),func(i): tn.call(1,i,3000))
 	if not bike: head(v,"plate",300); opts(v,["001","213","016","031","025","047","023","777"],int(o.p),func(i): set1.call("p",i,300))
@@ -288,11 +290,20 @@ func _alg(c: Control, bk: Callable, s: int) -> void:
 	var d := UI.label(G.tr3(G.REG[s].d),18,false,Color(0.82,0.9,1)); d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(d); v.add_child(UI.btn(G.t("here") if s == G.region else G.t("travel"),UI.SLT if s == G.region else UI.YEL,func(): if s != G.region: _travel(s),"car",Vector2(320,60),25)); UI.put(h,pn,[1,0,1,0],[-390,84,-30,560])
 func _travel(r: int) -> void:
 	if busy: return
-	if Net.active and not Net.hosting: Net.leave()
-	var ing: bool = P.hud.visible and scr != "home"; var was := _ingame; unstage(); await _load(r); Net.set_region(r); if was: play()
+	var ing: bool = P.hud.visible and scr != "home"; var was := _ingame; if Net.active: # friends in the vehicle travel along, the convoy is asked
+		Net.pas = P.seats.filter(func(q): return q != null and q.k == "peer").map(func(q): return q.id); for id in Net.peers: Net.send(id,"go",r)
+	unstage(); await _load(r); if Net.hosting: Net.set_region(r)
+	if was: await play()
 	else: home()
 var _ingame := false
+func _follow(id: int, r: int) -> void: # passenger: the driver took a road gate
+	if busy: return
+	unstage(); await _load(r); await play(); for k in 60: # the driver's side answers when it has loaded too
+		if not Net.peers.has(id) or P.seat >= 0: return
+		P.asked[id] = Time.get_ticks_msec(); if P.driving: P.toggle_car()
+		Net.send(id,"back",0); await get_tree().create_timer(1.0).timeout
 func _join_region(r: int) -> void:
+	if P and P.active: return # already playing: the host has changed its own world
 	if r != G.region: unstage(); await _load(r)
 	play(); toast(G.t("multi"))
 func citymap() -> void:
@@ -304,10 +315,10 @@ func citymap() -> void:
 # ------------------------------------------------------------ missions, daily, results
 func missions(ing: bool) -> void:
 	if ing: freeze(); _ingame = true
-	scr = "missions"; var c := frame(G.t("missions"),"flag",(func(): _ingame = false; resume()) if ing else home,0.6); var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation",18); g.add_theme_constant_override("v_separation",12)
+	scr = "missions"; var c := frame(G.t("missions"),"flag",(func(): _ingame = false; resume()) if ing else home,0.6); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation",14); g.add_theme_constant_override("v_separation",12)
 	for m in [["delivery","box",UI.BLU,"+600"],["taxi","car",UI.YEL,"+600"],["rush","clock",UI.PUR,"+1,200"],["race","trophy",UI.RED,"+2,500"],["drift","drift",Color(0.85,0.40,0.05),"+1,500"],["inter","road",UI.GRN,"+9,000"]]:
-		var p := UI.panel(UI.PAN,14,m[2]); p.custom_minimum_size = Vector2(540,150); var h := UI.hb(18); p.add_child(h); var i := UI.Ico.new(m[1],64,m[2].lightened(0.15)); i.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(i); var v := UI.vb(4); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(v); v.add_child(UI.label(G.t(m[0]),24,true)); var d := UI.label(G.t("d_"+m[0]),18,false,Color(0.82,0.9,1)); d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(d); var r := UI.hb(12); r.add_child(UI.Ico.new("coin",26)); r.add_child(UI.label(m[3],22,true,UI.YEL)); r.add_child(UI.spacer()); r.add_child(UI.btn(G.t("start"),UI.GRN,func(): _begin(m[0],ing),"play",Vector2(200,44),19)); v.add_child(UI.spacer()); v.add_child(r); g.add_child(p)
-	UI.put(c,g,[0.5,0,0.5,0],[-549,92,549,570]); if ing and P.ms != "": var b := UI.btn(G.t("cancelm"),UI.SLT,func(): P.clear_mission(); _ingame = false; resume(),"x",Vector2(300,54),22); UI.put(c,b,[0.5,1,0.5,1],[-150,-90,150,-36])
+		var p := UI.panel(UI.PAN,14,m[2]); p.custom_minimum_size = Vector2(390,206); var h := UI.hb(12); p.add_child(h); var i := UI.Ico.new(m[1],50,m[2].lightened(0.15)); i.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(i); var v := UI.vb(4); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(v); v.add_child(UI.label(G.t(m[0]),24,true)); var d := UI.label(G.t("d_"+m[0]),18,false,Color(0.82,0.9,1)); d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(d); var r := UI.hb(12); r.add_child(UI.Ico.new("coin",26)); r.add_child(UI.label(m[3],22,true,UI.YEL)); r.add_child(UI.spacer()); r.add_child(UI.btn(G.t("start"),UI.GRN,func(): _begin(m[0],ing),"play",Vector2(150,44),18)); v.add_child(UI.spacer()); v.add_child(r); g.add_child(p)
+	UI.put(c,g,[0.5,0,0.5,0],[-599,92,599,518]); UI.put(c,UI.btn(A3("النقل المهني: شحن وحافلات وشركات","Transport : fret, bus, société","Transport: freight, buses, company"),UI.YEL,func(): work.desk(ing),"truck",Vector2(1198,66),25),[0.5,0,0.5,0],[-599,540,599,606]); if ing and P.ms != "": var b := UI.btn(G.t("cancelm"),UI.SLT,func(): P.clear_mission(); _ingame = false; resume(),"x",Vector2(300,54),22); UI.put(c,b,[0.5,1,0.5,1],[-150,-84,150,-34])
 func _begin(k: String, ing: bool) -> void:
 	if ing:
 		if P.seat >= 0: toast(G.t("wrongcar")); return
@@ -317,7 +328,8 @@ func _begin(k: String, ing: bool) -> void:
 	P.begin(k)
 func result(ok: bool, t: String, lines: Array, coins: int) -> void:
 	freeze(); scr = "result"; var c := clear(); dim(c,0.5); var p := UI.panel(UI.PAN,18,UI.YEL if ok else UI.RED); var v := UI.vb(12); v.alignment = BoxContainer.ALIGNMENT_CENTER; p.add_child(v); var i := UI.Ico.new("trophy" if ok else "clock",110,UI.YEL if ok else UI.RED); i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(i); var l := UI.label(t,38,true,UI.YEL if ok else Color.WHITE); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
-	for q in lines: var h := UI.hb(); h.add_child(UI.label(q[0],24)); h.add_child(UI.spacer()); h.add_child(UI.label(q[1],26,true)); v.add_child(h)
+	var many := lines.size() > 5; if many: i.custom_minimum_size = Vector2(64,64); v.add_theme_constant_override("separation",4)
+	for q in lines: var h := UI.hb(); h.add_child(UI.label(q[0],24 if not many else 20)); h.add_child(UI.spacer()); h.add_child(UI.label(q[1],26 if not many else 21,true)); v.add_child(h)
 	if coins > 0: var h := UI.hb(); h.add_child(UI.label(G.t("reward"),24)); h.add_child(UI.spacer()); h.add_child(UI.Ico.new("coin",30)); h.add_child(UI.label("+"+G.money(coins),28,true,UI.YEL)); v.add_child(h)
 	v.add_child(UI.btn(G.t("cont"),UI.YEL,resume,"play",Vector2(420,60),26)); UI.put(c,p,[0.5,0.5,0.5,0.5],[-260,-230,260,230]); p.grow_vertical = Control.GROW_DIRECTION_BOTH
 func daily() -> void:
@@ -344,7 +356,7 @@ func settings(ing := false) -> void:
 			if int(G.s.cm) >= 2: sl.call("tsens",0.4,2.2); op.call("tinv",["off","on"],"tinv"); R.call("calib").add_child(UI.btn(G.t("calib"),UI.BLU,func(): hud.calibrate(); toast(G.t("calib")+" ✓"),"check",Vector2(W2,46),19))
 			op.call("autogas",["off","on"],"auto"); op.call("assist",["off","on"],"assist"); op.call("autoeng",["off","on"],"autoeng"); op.call("mangear",["off","on"],"man"); v.add_child(UI.btn(G.t("hudedit"),UI.GRN,func(): hudedit(ing),"gear",Vector2(806,50),21))
 		1:
-			opts(R.call("language"),["العربية","Français","English"],int(G.s.lang),func(i): G.s.lang = i; settings(ing),3,168); sl.call("music",0.0,1.0); sl.call("sfx",0.0,1.0); op.call("quality",["low","med","high","ultra"],"q"); op.call("tod",["t_auto","t_day","t_night"],"tod"); op.call("wx",["t_auto","w_sun","w_rain"],"wx"); op.call("hurtfx",["off","on"],"splat"); op.call("gearset",["off","on"],"gear"); op.call("fuel",["off","on"],"fuelon")
+			opts(R.call("language"),["العربية","Français","English"],int(G.s.lang),func(i): G.s.lang = i; settings(ing),3,168); sl.call("music",0.0,1.0); sl.call("sfx",0.0,1.0); op.call("quality",["low","med","high","ultra"],"q"); op.call("tod",["t_auto","t_day","t_night"],"tod"); op.call("wx",["t_auto","w_sun","w_rain"],"wx"); op.call("hurtfx",["off","on"],"splat"); op.call("gearset",["off","on"],"gear"); op.call("fuel",["off","on"],"fuelon"); op.call("s_mirr",["off","on"],"mirr"); op.call("s_mdam",["off","on"],"mdam")
 		2:
 			opts(R.call("voice"),["v_off","v_ptt","v_open"].map(func(q): return G.t(q)),Voice.mode,func(i): Voice.set_mode(i); settings(ing),3,168); opts(R.call("chan"),["c_near","c_all","c_car"].map(func(q): return G.t(q)),Voice.chan,func(i): Voice.chan = i; settings(ing),3,168); var s := HSlider.new(); s.max_value = 2.0; s.step = 0.05; s.value = Voice.vol; s.custom_minimum_size = Vector2(W2,34); s.value_changed.connect(func(x): Voice.vol = x); R.call("vvol").add_child(s); var n := UI.label(G.t("online_note"),17,false,Color(0.75,0.82,0.95)); n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; n.custom_minimum_size.x = 800; v.add_child(n)
 	var ss := ScrollContainer.new(); ss.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; ss.add_child(p); p.size_flags_horizontal = Control.SIZE_EXPAND_FILL; UI.put(c,ss,[0.5,0,0.5,1],[-446,88,446,-14])
@@ -368,7 +380,8 @@ func phone() -> void:
 			var d := 0.0; if P.remotes.has(id): d = P.remotes[id].tag.position.distance_to(P.me_pos())
 			var h := UI.hb(10); h.add_child(UI.Ico.new("person",34,UI.GRN.lightened(0.3))); h.add_child(UI.label(str(Net.peers[id].info[0]),22,true)); h.add_child(UI.spacer()); h.add_child(UI.label("%d %s"%[int(d*W.scale_km),G.t("m")],18,false,Color(0.8,0.88,1))); w.add_child(h); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation",8); g.add_theme_constant_override("v_separation",8); w.add_child(g); var nm: String = Net.peers[id].info[0]; var snt := func(): toast(G.t("sent"))
 			g.add_child(B2.call(G.t("invite"),UI.GRN,func(): P.asked[id] = Time.get_ticks_msec(); Net.send(id,"inv"); snt.call())); g.add_child(B2.call(G.t("askride"),UI.BLU,func(): P.asked[id] = Time.get_ticks_msec(); Net.send(id,"ask"); snt.call())); g.add_child(B2.call(G.t("showmap"),UI.PUR,func(): if P.remotes.has(id): P.go_to(P.remotes[id].tag.position,nm); _ingame = false; resume()))
-			g.add_child(B2.call(G.t("shareloc"),UI.SLT,func(): Net.send(id,"dest",P.me_pos()); snt.call())); g.add_child(B2.call(G.t("sharedest"),UI.SLT,func(): if P.beacon.visible: Net.send(id,"dest",P.target); snt.call())); g.add_child(B2.call(G.t("unmute") if Voice.muted.has(id) else G.t("mute"),UI.RED,_mute.bind(id)))
+			g.add_child(B2.call(G.t("shareloc"),UI.SLT,func(): Net.send(id,"dest",P.me_pos()); snt.call())); g.add_child(B2.call(G.t("sharedest"),UI.SLT,func(): if P.beacon.visible: Net.send(id,"dest",P.target); snt.call())); g.add_child(B2.call(work.A("القافلة","Convoi","Convoy"),UI.PUR,func(): _convoy(id); snt.call())); if Company.has(): g.add_child(B2.call(work.A("توظيف سائقاً","Embaucher","Hire as driver"),UI.YEL,func(): Net.send(id,"hire",0); snt.call()))
+			g.add_child(B2.call(G.t("unmute") if Voice.muted.has(id) else G.t("mute"),UI.RED,_mute.bind(id)))
 		if Net.active: var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation",8); g.add_theme_constant_override("v_separation",8); w.add_child(g); for k in 4: g.add_child(UI.btn(G.t("q%d"%(k+1)),Color(0.16,0.12,0.34),func(): Net.say(k); toast(G.t("sent")),"chat",Vector2(298,44),16,0.0))
 	elif ptab == 1:
 		var me := P.me_pos(); var L: Array = W.dests().duplicate(); if W is GeoWorld: for q in W.places: if q[2] in ["fuel","pharm","hosp","mall","stadium","viewpoint","beach"] and (q[0] != "" or q[1] != ""): L.append([[q[0] if q[0] != "" else q[1],q[1] if q[1] != "" else q[0],q[1] if q[1] != "" else q[0]],Vector3(q[3],0,q[4])])
@@ -378,7 +391,7 @@ func phone() -> void:
 	UI.put(c,p,[0.5,0,0.5,1],[-325,84,325,-14])
 func ask(kind: String, id: int, t: String) -> void: # a friend's request, answered without stopping the game
 	var p := UI.panel(Color(0.05,0.08,0.18,0.96),14,UI.GRN); var v := UI.vb(8); p.add_child(v); v.add_child(UI.label(t,21,true)); var h := UI.hb(10); v.add_child(h); G.snd("ring",0.5)
-	h.add_child(UI.btn(G.t("accept"),UI.GRN,_yes.bind(p,kind,id),"check",Vector2(190,50),20)); h.add_child(UI.btn(G.t("refuse"),UI.RED,func(): p.queue_free(); P.asked.erase(id); Net.send(id,"no"),"x",Vector2(190,50),20)); UI.put(ui,p,[0.5,0,0.5,0],[-215,96,215,210]); await get_tree().create_timer(14.0).timeout; if is_instance_valid(p): p.queue_free()
+	h.add_child(UI.btn(G.t("accept"),UI.GRN,_yes.bind(p,kind,id),"check",Vector2(190,50),20)); h.add_child(UI.btn(G.t("refuse"),UI.RED,func(): p.queue_free(); P.asked.erase(id); Net.send(id,"no"),"x",Vector2(190,50),20)); var ky := 96.0+124.0*get_tree().get_nodes_in_group("asks").size(); p.add_to_group("asks"); UI.put(ui,p,[0.5,0,0.5,0],[-215,ky,215,ky+114]); await get_tree().create_timer(14.0).timeout; if is_instance_valid(p): p.queue_free()
 func dialog(q: Dictionary) -> void: # five choices with a passer-by
 	hud.blocked = true; hud.release(); q.st = "talk"; q.t = 25.0; var d: Vector3 = P.hp-q.p; d.y = 0; q.f = d.normalized(); P.hyaw = atan2(d.x,d.z); scr = "dialog"; var c := clear(); P.say(q,"greet",1.95); var v := UI.vb(8); var bye := func(): q.t = 2.0; clear(); scr = "game"; hud.release(); hud.blocked = false
 	for e in [["dg_hi","wave",UI.BLU],["dg_dir","pin",UI.GRN],["dg_ride","seat",UI.YEL],["dg_joke","chat",UI.PUR],["dg_bye","x",UI.SLT]]: v.add_child(UI.btn(G.t(e[0]),e[2],_dlg.bind(e[0],q,bye),e[1],Vector2(330,50),20))
@@ -391,20 +404,27 @@ func _dlg(k: String, q: Dictionary, bye: Callable) -> void:
 		"dg_joke": q.like += 1; P.say(q,"joke",1.95)
 		"dg_ride": if hud.ask_ride(q): bye.call()
 		"dg_bye": P.say(q,"bye",1.95); bye.call()
+func _convoy(id: int) -> void:
+	if Net.cv == 0: Net.set_convoy(multiplayer.get_unique_id())
+	Net.send(id,"conv",0)
 func _mute(id: int) -> void:
 	if Voice.muted.has(id): Voice.muted.erase(id)
 	else: Voice.muted[id] = true
 	phone()
 func _yes(p: Control, kind: String, id: int) -> void:
 	p.queue_free(); if kind == "ride": P.accept(id)
+	elif kind == "conv": Net.set_convoy(int(Net.peers[id].get("cv",id)) if Net.peers.has(id) and int(Net.peers[id].get("cv",0)) != 0 else id); Net.send(id,"cyes",0)
+	elif kind == "hire": var q: Array = Net.peers[id].info[9]; G.s.emp = {"uid":q[0],"name":q[1],"logo":q[2],"col":q[3]}; G.save(); Net.send(id,"hyes",0); toast(work.A("أنت الآن سائق في ","Vous conduisez pour ","You now drive for ")+str(q[1]))
+	elif kind == "go": _ingame = true; _travel(P.go_reg)
+	elif kind == "ctr": work.accept_task(id)
 	else: Net.send(id,"want")
 func _way(q: Dictionary) -> void: # directions computed from the real road network
 	var L: Array = W.dests().duplicate(); var me := P.me_pos(); L.sort_custom(func(a,b): return a[1].distance_squared_to(me) < b[1].distance_squared_to(me)); L = L.filter(func(x): return x[1].distance_to(me) > 250); if L.is_empty(): return
 	var d: Array = L[randi()%mini(4,L.size())]; P.go_to(d[1],G.tr3(d[0])); P.route = W.route(me,P.target); var t := P.turn_hint(); var s: String = "روح طول" if t.is_empty() else ("دور على اليمين" if t[0] > 0 else "دور على اليسار")+" من بعد %d متر"%(int(t[1]/10)*10); P.speak(q,"%s؟ %s، ومن بعد %s"%[d[0][0],s,"تبع الطريق"],1.95)
 func pause() -> void:
 	freeze(); _ingame = true; scr = "pause"; var c := clear(); dim(c,0.55); var p := UI.panel(UI.PAN,18); var v := UI.vb(12); p.add_child(v); var l := UI.label(G.t("pause"),34,true,UI.YEL); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
-	for e in [["resume",UI.YEL,"play",func(): _ingame = false; resume()],["map",UI.GRN,"pin",citymap],["missions",UI.RED,"flag",func(): missions(true)],["resetcar",UI.BLU,"reset",func(): P.unstuck(); _ingame = false; resume()],["settings",UI.SLT,"gear",func(): settings(true)],["phone",UI.PUR,"phone",phone],["quit",Color(0.35,0.10,0.14),"x",func(): _ingame = false; P.clear_mission(); Net.leave(); G.save(); home()]]: v.add_child(UI.btn(G.t(e[0]),e[1],e[3],e[2],Vector2(400,50),21))
-	UI.put(c,p,[0.5,0.5,0.5,0.5],[-216,-260,216,260]); p.grow_vertical = Control.GROW_DIRECTION_BOTH
+	for e in [["resume",UI.YEL,"play",func(): _ingame = false; resume()],["map",UI.GRN,"pin",citymap],["missions",UI.RED,"flag",func(): missions(true)],["resetcar",UI.BLU,"reset",func(): P.unstuck(); _ingame = false; resume()],["settings",UI.SLT,"gear",func(): settings(true)],["phone",UI.PUR,"phone",phone],["work",Color(0.02,0.47,0.55),"truck",func(): work.desk(true)],["quit",Color(0.35,0.10,0.14),"x",func(): _ingame = false; P.clear_mission(); Net.leave(); G.save(); home()]]: v.add_child(UI.btn(G.t(e[0]),e[1],e[3],e[2],Vector2(400,48),21))
+	UI.put(c,p,[0.5,0.5,0.5,0.5],[-216,-280,216,280]); p.grow_vertical = Control.GROW_DIRECTION_BOTH
 # ------------------------------------------------------------ LAN multiplayer
 func multi() -> void:
 	scr = "multi"; Net.leave(); Net.search(); var c := frame(G.t("multi"),"users",func(): Net.stop_search(); home(),0.6); var row := UI.hb(20); var p := UI.panel(); p.custom_minimum_size = Vector2(480,420); var v := UI.vb(14); p.add_child(v); var t := UI.label(G.t("lan"),22,false,Color(0.85,0.92,1)); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(t); v.add_child(UI.btn(G.t("host"),UI.PUR,func(): if Net.host(): play(); toast(G.t("youraddr")+": "+Net.ip()),"users",Vector2(440,66),27)); v.add_child(UI.label(G.t("ip"),19,false,Color(0.85,0.92,1)))

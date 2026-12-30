@@ -107,7 +107,7 @@ func animate(dt: float, speed: float, mode := 0) -> void:
 	if sk == null: return
 	var run := clampf((speed-2.2)/3.0,0,1); amp = move_toward(amp,clampf(speed/1.5,0,1),dt*6); phase = fmod(phase+dt*(speed*(3.7-1.2*run)),TAU); idle += dt
 	lie = move_toward(lie,1.0 if mode == 6 else 0.0,dt*(4.0 if mode == 6 else 1.6)); sk.rotation.x = lie*PI*0.5; sk.position.y = lie*0.13
-	var sit := 1.0 if mode == 1 or mode == 7 else 0.0; var rd := 1.0 if mode == 3 else 0.0; var br := sin(idle*1.7)*0.012; var sway := sin(idle*0.6)*0.018*(1.0-amp)*(1.0-sit)*(1.0-rd); var sn := sin(phase)
+	var sit := 1.0 if mode == 1 or mode == 7 or mode == 12 else 0.0; var rd := 1.0 if mode == 3 else 0.0; var br := sin(idle*1.7)*0.012; var sway := sin(idle*0.6)*0.018*(1.0-amp)*(1.0-sit)*(1.0-rd); var sn := sin(phase)
 	sk.set_bone_pose_position(B.pelvis,sk.get_bone_rest(B.pelvis).origin+Vector3(sway,-0.012*amp-0.045*run+absf(sn)*0.03*amp-(py-0.50)*sit,0)); R("pelvis",Vector3(0.12*run*-1.0,sn*0.10*amp,sway*0.8-cos(phase)*0.035*amp))
 	R("spine_01",Vector3(-0.03*amp-0.08*run-0.22*rd,-sn*0.10*amp,-sway)); R("spine_02",Vector3(br-0.04*run-0.20*rd,-sn*0.10*amp,cos(phase)*0.02*amp)); R("spine_03",Vector3(br-0.14*rd,-sn*0.06*amp,0)); R("neck_01",Vector3(0.06*run+0.2*rd,sn*0.07*amp,0)); R("head",Vector3(0.10*run+0.30*rd-br,sin(idle*0.37)*0.12*(1.0-amp)*(1.0-rd),0))
 	for s in ["r","l"]:
@@ -115,6 +115,7 @@ func animate(dt: float, speed: float, mode := 0) -> void:
 		var th := lerpf(sw*(0.44+0.40*run)*amp+0.10*run,1.45,sit); var kn := lerpf(-(maxf(0.0,c)*(0.85+0.75*run)+0.05+0.15*run)*amp-0.015,-1.45,sit); if rd > 0: th = 1.18; kn = -1.62
 		R("thigh_"+s,Vector3(th,0,sg*(-0.10*(1.0-0.5*sit) if rd == 0 else 0.10))); R("calf_"+s,Vector3(kn,0,0)); R("foot_"+s,Vector3((maxf(0.0,-sw)*-0.35+maxf(0.0,sw)*0.22)*amp+(0.30 if rd > 0 else 0.0),0,sg*(0.10 if rd == 0 else 0.0))); R("ball_"+s,Vector3(maxf(0.0,-sw)*maxf(0.0,c*0.5+0.5)*0.5*amp,0,0))
 		var ax := -sw*(0.40+0.42*run)*amp+0.55*sit+0.98*rd; var qa := Quaternion(Vector3.RIGHT,ax)*Quaternion(Vector3.BACK,sg*(0.02+0.05*run+0.20*rd)); var el := 0.14+(0.22+1.15*run)*amp+0.55*sit+0.15*rd
+		if mode == 12: qa = Quaternion(Vector3.RIGHT,0.16)*Quaternion(Vector3.BACK,sg*-0.06); el = 1.05 # passenger, hands in the lap
 		if mode == 2 and s == "r": qa = Quaternion(Vector3.BACK,2.15*sg); el = 0.0
 		if s == "r":
 			match mode:
@@ -139,3 +140,12 @@ func pose_bike(s: Dictionary) -> void:
 		var g: float = q0["g"+q]; var h := _ik("upperarm_"+q,"lowerarm_"+q,"hand_"+q,Vector3(s.grip[0]*g,s.grip[1]+0.025,s.grip[2]+0.075),Vector3(g*0.8,-0.5,0.2)); Q("hand_"+q,Quaternion.IDENTITY)
 		var c := _ik("thigh_"+q,"calf_"+q,"foot_"+q,Vector3(s.peg[0]*g,s.peg[1]+0.095,s.peg[2]+0.07),Vector3(g*0.22,0.3,-1)); Q("foot_"+q,(c.inverse()*Basis.from_euler(Vector3(-0.12,0,0))).get_rotation_quaternion())
 	_curl(1.3)
+# driver: both hands follow the rim of the steering wheel, re-gripping on long turns; in the cab view the head is not drawn
+func at_wheel(c: CarVis, inside: bool, dt: float) -> void:
+	if c.bike or c.swheel == null or sk == null: return
+	animate(dt,0.0,1); sk.set_bone_pose_scale(B.head,Vector3.ONE*(0.001 if inside else 1.0)); sk.set_bone_pose_scale(B.neck_01,Vector3.ONE*(0.05 if inside else 1.0)); for h in hairs: if is_instance_valid(h): h.visible = not inside
+	var rr: float = c.swheel.get_meta("r",0.185); var X := transform.affine_inverse()*c.swheel.transform.orthonormalized(); var spin: float = c.swheel.get_child(0).rotation.z
+	for q in ["r","l"]:
+		var g: float = q0["g"+q]; var a := wrapf(spin,-0.9,0.9); var an := (0.15 if g > 0 else PI-0.15)+a
+		var p := X*Vector3(cos(an)*rr,sin(an)*rr,0.03); _ik("upperarm_"+q,"lowerarm_"+q,"hand_"+q,p+Vector3(g*0.01,-0.03,0.07),Vector3(g*0.9,-0.8,0.2)); Q("hand_"+q,Quaternion(Vector3.RIGHT,0.25))
+	_curl(1.2)
