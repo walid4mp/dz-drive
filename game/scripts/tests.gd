@@ -437,3 +437,14 @@ func t_occ() -> void: # drawn triangles and calls with and without occlusion fro
 		dif = maxf(dif,n/14400.0)
 	var s := [0,0,0,0]; for k in A.size(): s[k%2*2] += A[k][0]; s[k%2*2+1] += A[k][1]
 	print("calls %d -> %d, triangles %d -> %d, largest picture change %.2f%%"%[s[0]*2/A.size(),s[2]*2/A.size(),s[1]*2/A.size(),s[3]*2/A.size(),dif*100]); ok(s[3] <= s[1] and dif < 0.01,"occlusion saves work and hides nothing visible")
+func t_pil() -> void: # a passenger on each kind of motorcycle: sits behind, stays through a ride, gets off
+	await M.play(); clear_road(); await wait(0.5); var q: Dictionary = {}
+	for k in 600:
+		await get_tree().physics_frame
+		for z in P.crowd.peds: if z.st in ["walk","stand","phone","hitch"]: q = z
+		if not q.is_empty(): break
+	ok(not q.is_empty(),"someone in the street"); if q.is_empty(): return
+	for id in ["naked","gs","maxi","vespa"]:
+		hot(id); clear_road(); await runway(); await wait(0.3); if not P.eon: P._ignite()
+		P.board(q); await wait(0.4); var s = P.seats[1]; ok(s != null and s.h != null and s.h.is_visible_in_tree(),id+": passenger visible"); H.inp.gas = 0.6; await hold(1.5); P.look = Vector2(P.yaw+1.6,0.1); P.look_t = 2.0; await hold(0.5); await shot(id); H.inp.gas = 0; ok(P.seats[1] != null and P.driving,id+": still riding"); if P.seats[1] != null: P.unboard(1)
+		ok(P.seats[1] == null,id+": gets off"); q.st = "walk"; q.t = 20.0
