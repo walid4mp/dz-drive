@@ -8,20 +8,28 @@ func J() -> Dictionary: return G.s.job
 func cap() -> int: return [8,12,18,24][int(G.s.q)]
 # ------------------------------------------------------------ lines
 func offers(s: Dictionary) -> Array:
-	var r := RandomNumberGenerator.new(); r.seed = hash(s.id+str(int(Time.get_unix_time_from_system()/1800.0))); var out := []; var me := {"w":W.id,"id":s.id}
+	var r := RandomNumberGenerator.new(); r.seed = hash(s.id); var out := []; var me := {"w":W.id,"id":s.id} # lines of a station are the same every day
 	if W.scale_km == 1:
 		var O := W.depots.L.filter(func(x): return x.k == "bus" and x.id != s.id); O.sort_custom(func(a,b): return a.p.distance_to(s.p) < b.p.distance_to(s.p))
 		for x in O.slice(0,3): var st := _stops(s,x,r); out.append(_job("urb",me,{"w":W.id,"id":x.id},jb.road_km(s.road,x.road),st,URB))
 		var U: Array = W.places.filter(func(q): return q[2] == "uni" and str(q[0]) != "" and Vector2(q[3]-s.p.x,q[4]-s.p.z).length() > 900); U.sort_custom(func(a,b): return Vector2(a[3]-s.p.x,a[4]-s.p.z).length() < Vector2(b[3]-s.p.x,b[4]-s.p.z).length())
 		if U.size() > 0: # students or workers: everyone gets on here and off at one place
 			var u: Array = U[r.randi()%mini(4,U.size())]; var e := W.near_edge(Vector3(u[3],0,u[4]),300.0); if not e.is_empty(): var p := Vector3(e.p.x,0,e.p.y); var rt := W.route(s.road,p); if rt.size() > 2: var q := rt[rt.size()-1]; var d := (q-rt[rt.size()-2]).normalized(); out.append(_job("shift",me,{"w":W.id,"id":s.id,"n":[u[0],u[1] if str(u[1]) != "" else u[0],u[1] if str(u[1]) != "" else u[0]]},jb.road_km(s.road,p),[_stop(q,d,[u[0],u[1],u[1]])],["minibus","urbain","inter"]))
-		if O.size() > 1: var st2 := _stops(s,O[0],r); st2.append_array(_stops(O[0],O[1],r)); out.append(_job("urb",me,{"w":W.id,"id":O[1].id},jb.road_km(s.road,O[0].road)+jb.road_km(O[0].road,O[1].road),st2.slice(0,9),URB))
-	for q in jb.places("bus",s,r,0,4): out.append(_job("vip" if r.randf() < 0.25 else "tour" if r.randf() < 0.25 else "int",me,{"w":q.w,"id":q.id},q.km,[],LONG))
+		if O.size() > 1:
+			var st2 := _stops(s,O[0],r); var sh: float = s.p.distance_to(O[0].p)/maxf(1.0,s.p.distance_to(O[0].p)+O[0].p.distance_to(O[1].p))
+			for q in st2: q.f = float(q.f)*sh
+			for q in _stops(O[0],O[1],r): q.f = sh+float(q.f)*(1.0-sh); st2.append(q)
+			out.append(_job("urb",me,{"w":W.id,"id":O[1].id},jb.road_km(s.road,O[0].road)+jb.road_km(O[0].road,O[1].road),st2.slice(0,9),URB))
+	for q in jb.places("bus",s,r,0,6): out.append(_job("vip" if r.randf() < 0.25 else "tour" if r.randf() < 0.25 else "int",me,{"w":q.w,"id":q.id},q.km,[],LONG))
+	var no := {}; for c in out:
+		if out.any(func(q): return q != c and q.no == c.no): c.no = Timetable.number(c.k,c.from.id,c.to.id+str(c.stops.size()))
+		while no.has(c.no): c.no = str(c.no).left(1 if str(c.no).length() == 3 else 0)+str(int(str(c.no).right(2))%89+10)
+		no[c.no] = 1
 	return out
 func _job(k: String, a: Dictionary, b: Dictionary, km: float, st: Array, V: Array) -> Dictionary:
 	if k == "vip": V = ["vip"]
 	if k == "tour": V = ["touriste"]
-	return {"t":"bus","k":k,"v":V,"from":a,"to":b,"km":snappedf(km,0.1),"pay":fee(k,km,st.size()),"stops":st,"i":0,"st":0,"el":0.0,"n":0,"fare":0,"happy":100.0,"late":0,"rent":"","own":0,"px":[],"cond":100.0}
+	return {"t":"bus","k":k,"v":V,"from":a,"to":b,"km":snappedf(km,0.1),"pay":fee(k,km,st.size()),"stops":st,"i":0,"st":0,"el":0.0,"n":0,"fare":0,"happy":100.0,"late":0,"rent":"","own":0,"px":[],"cond":100.0,"no":Timetable.number(k,a.id,b.id)}
 static func fee(k: String, km: float, stops: int) -> int: return int(snappedf(250.0+km*({"urb":70.0,"shift":85.0,"int":17.0,"tour":21.0,"vip":27.0}.get(k,17.0))+stops*45.0,10.0))
 static func price(k: String, km: float) -> int: return int(maxf(25.0,{"urb":25.0,"shift":30.0}.get(k,km*({"int":1.6,"tour":2.0,"vip":3.0}.get(k,1.6)))/(1.0 if k in ["urb","shift"] else 6.0)))
 func _stop(p: Vector2, d: Vector2, n: Array, near := 14.0) -> Dictionary: # at the kerb, on the right of the way
@@ -38,7 +46,7 @@ func _stops(a: Dictionary, b: Dictionary, _r: RandomNumberGenerator) -> Array: #
 				for m in range(maxi(1,k-12),mini(rt.size(),k+12)): var c := Geometry2D.get_closest_point_to_segment(v,rt[m-1],rt[m]); if c.distance_to(v) < 24.0: bd = dd; used.append(v); p = c; d = (rt[m]-rt[m-1]).normalized(); nm = [q[0] if q[0] != "" else q[1],q[1] if q[1] != "" else q[0],q[1] if q[1] != "" else q[0]]; break
 			nx += gap; if W.dks.at(p.x,p.y,9999.0) > 0.5: continue
 			if nm.is_empty() or not _good(str(nm[0])): nm = _street(p,out)
-			out.append(_stop(p,d,nm))
+			var sp := _stop(p,d,nm); sp.f = (s+d.dot(p-rt[k-1]))/maxf(L,1.0); out.append(sp)
 		s += l
 	return out
 static func _good(t: String) -> bool: # a name, not a number or a reference
@@ -61,7 +69,7 @@ func take(c: Dictionary, s: Dictionary) -> void:
 	jb.drop_job(false); c = c.duplicate(true); Jobs.employ(c); var v := owned(c.v); c.rent = ""; var fl := -1; if v == "" and int(c.own): for q in c.v: if fl < 0: fl = Company.idle(q)
 	if fl >= 0: var f: Dictionary = G.s.co.fleet[fl]; v = f.id; f.out = 1; c.fl = 1; c.rent = str(G.s.car); G.s.own[v] = {"c":int(f.col),"w":0,"s":0,"p":0,"rent":1}
 	elif v == "": v = c.v[0]; c.rent = str(G.s.car); G.s.own[v] = {"c":int(G.car(v).col),"w":0,"s":0,"p":0,"rent":1}
-	c.cap = 0; G.s.job = c; P.clear_mission(); var q := quay(s); jb.swap(v,q[0],q[1]); P.rig.brake(true); c.cap = mini(cap(),P.car.spec.seats.size()-1); clear(); restore(); G.save(); G.snd("coin"); P.toast(G.t("b_signed")); Net.register(c)
+	c.cap = 0; c.dep = c.dep if float(c.get("dep",0.0)) > Timetable.now()+15.0 else Timetable.next(c,1,Timetable.now()+45.0)[0]; c.off = 0.0; c.ar = []; G.s.job = c; P.clear_mission(); var q := quay(s); jb.swap(v,q[0],q[1]); P.rig.brake(true); c.cap = mini(cap(),P.car.spec.seats.size()-1); clear(); restore(); G.save(); G.snd("coin"); P.toast(G.t("b_signed")); Net.register(c)
 func clear() -> void:
 	for a in [px,wait]: for q in a: if is_instance_valid(q.h): q.h.queue_free()
 	px = []; wait = []; for k in P.seats.size(): if P.seats[k] != null and P.seats[k].k == "pax": P.seats[k] = null
@@ -82,7 +90,7 @@ func _mid() -> void: # stations of the towns the road passes
 	for k in range(1,rt.size()):
 		s += rt[k].distance_to(rt[k-1]); if k%3: continue
 		for x in W.depots.L: if x.k == "bus" and x.id != j.to.id and x.id != j.from.id and not L.any(func(o): return o[1].id == x.id) and Vector2(x.road.x,x.road.z).distance_to(rt[k]) < 260.0 and s > 1500.0: L.append([s,x])
-	for q in L.slice(0,3): j.stops.append({"w":"dz","id":q[1].id,"n":q[1].n,"x":q[1].road.x,"z":q[1].road.z,"dx":0.0,"dz":0.0})
+	for q in L.slice(0,3): j.stops.append({"w":"dz","id":q[1].id,"n":q[1].n,"x":q[1].road.x,"z":q[1].road.z,"dx":0.0,"dz":0.0,"f":clampf(q[0]/maxf(s,1.0),0.05,0.97)*0.92+0.04})
 func _final() -> Dictionary:
 	var j := J(); var o: Dictionary = j.to; if j.k == "shift": return {}
 	if o.w == W.id: var s := W.depots.find(o.id); return {"p":s.road,"n":jb.full(o),"s":s} if not s.is_empty() else {}
@@ -139,6 +147,7 @@ func tick(dt: float) -> void:
 	var a := absf(v-lv)/maxf(dt,0.001); lv = v; la = lerpf(la,a,0.08); if px.size() > 0: if la > 5.0: j.happy = maxf(0.0,j.happy-(la-5.0)*dt*1.5)
 	if px.size() > 0 and absf(P.rig.ay) > 3.4: j.happy = maxf(0.0,j.happy-(absf(P.rig.ay)-3.4)*dt*2.0)
 	tk -= dt; say -= dt; if say < 0 and px.size() > 0: say = P.rng.randf_range(18,34); var q: Dictionary = px[P.rng.randi()%px.size()]; if q.st == "sit": P.say({"p":q.h.global_position-Vector3(0,1.2,0),"n":q.h},"chat",1.95)
+	if int(j.st) == 0 and j.has("dep") and Timetable.now() > float(j.dep)+120.0 and px.is_empty(): j.dep = Timetable.next(j,1,Timetable.now()+45.0)[0]; P.toast(G.tr3(["فاتك الموعد، الرحلة التالية ","Départ manqué, prochain à ","Missed, the next one leaves at "])+Timetable.hm(j.dep))
 	var h := _halt(); if h.is_empty(): return
 	P.beacon.visible = h.o.distance_squared_to(P.pos) > 3600.0
 	var key := int(j.i) if int(j.st) >= 2 else 999; var ds: float = h.o.distance_to(Vector3(P.pos.x,h.o.y,P.pos.z)); if at != key and ds < 220.0: at = key; _arrive(h)
@@ -200,10 +209,12 @@ func _leave() -> void: # doors are closed: the stop is done
 	var j := J(); phase = 0; set_meta("nr",false); for p in wait: if p.st == "wait": pass
 	if int(j.st) < 2:
 		if px.is_empty(): j.st = 0; return
+		if j.has("dep"): j.off = Timetable.now()-float(j.dep); if absf(j.off-20.0) > 50.0: j.late = int(j.late)+1; P.toast(G.tr3(["غادرت قبل الموعد","Parti en avance","Left early"]) if j.off < 0 else G.tr3(["غادرت متأخرا","Parti en retard","Left late"]))
 		j.st = 2; j.i = 0; j.el = 0.0; P.toast(G.t("b_go"))
 	else:
 		if last(): _end(); return
-		var due := _due(int(j.i)); if j.el > due+25.0: j.late = int(j.late)+1
+		var dl := Timetable.delay(j); if dl > 60.0: j.late = int(j.late)+1
+		if j.has("ar"): j.ar.append(int(dl))
 		j.i = int(j.i)+1
 	at = -1; bell = false; _keep(); G.save(); jb._aim()
 func _missed() -> void: # drove past people who wanted to get off or on
@@ -211,7 +222,6 @@ func _missed() -> void: # drove past people who wanted to get off or on
 	for p in px: if int(p.dest) == int(j.i): p.dest = int(j.i)+1; j.happy = maxf(0.0,j.happy-6.0)
 	set_meta("nr",false); j.i = int(j.i)+1; at = -1; bell = false; P.toast(G.t("b_missed")); _keep(); jb._aim()
 func _keep() -> void: J().px = px.filter(func(p): return p.st == "sit").map(func(p): return [int(p.dest),int(p.sd)])
-func _due(i: int) -> float: var j := J(); return (float(j.km)*1000.0/(9.0 if W.scale_km == 1 else 160.0)+40.0*(j.stops.size()+1))*float(i+1)/(j.stops.size()+1)+30.0
 static func settle(j: Dictionary) -> Array:
 	var p := float(j.pay); var L := [["j_base",p],["b_fares",float(j.fare)]]; if j.happy >= 90.0: L.append(["b_happy",p*0.12])
 	elif j.happy < 60.0: L.append(["b_unhappy",-p*0.25])
@@ -237,4 +247,8 @@ func text() -> String:
 func sub() -> String:
 	var j := J(); if j.is_empty(): return ""
 	var r := P.dist_text(); if leg().has("gate"): r += "  "+G.t("j_exit")
-	return r+"    "+G.t("b_pax")+" %d"%px.size()+"    "+G.t("b_mood")+" %d%%"%int(j.happy)+("" if int(j.st) < 2 else "    "+P.fmt(maxf(0.0,_due(int(j.i))-j.el)))
+	return r+"    "+G.t("b_pax")+" %d"%px.size()+"    "+G.t("b_mood")+" %d%%"%int(j.happy)+"    "+plan()
+func plan() -> String: # departure time at the station, then the time planned for the next stop and the delay
+	var j := J(); if not j.has("dep"): return ""
+	if int(j.st) < 2: var w := float(j.dep)-Timetable.now(); return G.tr3(["المغادرة ","Départ ","Departs "])+Timetable.hm(j.dep)+("  -"+P.fmt(w).left(5) if w > 0 else "")
+	var d := Timetable.delay(j); var s := G.tr3(["الموعد ","Prévu ","Due "])+Timetable.hm(float(j.dep)+Timetable.at(j,int(j.i))); return s if d < 60.0 else s+"  +%d "%int(d/60.0)+G.tr3(["د","min","min"])

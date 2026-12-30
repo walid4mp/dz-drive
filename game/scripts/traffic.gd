@@ -1,6 +1,6 @@
 class_name Traffic extends Node3D
 # BOT drivers on the shared road network: lanes, traffic lights, honking, waiting, overtaking a parked player
-var P: Play; var W: World; var rng := RandomNumberGenerator.new(); var near := PackedInt32Array(); var nt := 0.0; var np := Vector3(1e9,0,0)
+var P: Play; var W: World; var rng := RandomNumberGenerator.new(); var near := PackedInt32Array(); var fl: FleetTrucks; var nt := 0.0; var np := Vector3(1e9,0,0)
 const IDS := ["symbol","atlas","taxi","scooter","hilux","hino","clio","urbain","logan","actros","p301","golf7","boxer","vespa","picanto","isuzu","taxi","inter","clio4","symbol","p208","liberty","ranger","accent"]
 func setup(p: Play) -> void:
 	P = p; W = p.W; rng.randomize()
@@ -13,6 +13,7 @@ func setup(p: Play) -> void:
 		var a: Dictionary = P.traffic[9]; var t := Trailer.new().setup("tbox",Color(0.93,0.93,0.95),1); t.livery("WHSTO LOGISTICS"); cheap(t,Vector3(t.spec.W*0.94,2.7,float(t.spec.z1)-float(t.spec.z0)),Vector3(0,2.3,(float(t.spec.z1)+float(t.spec.z0))*0.5))
 		add_child(t); t.visible = false; a.tl = t # one articulated lorry on the roads
 	scan(true); for t in P.traffic: spawn(t,true)
+	fl = FleetTrucks.new(); fl.setup(self)
 static func cheap(n: Node3D, size: Vector3, at: Vector3) -> void: # long vehicles in traffic: coarser far meshes, and the shadow is thrown by a box
 	for m in n.find_children("*","MeshInstance3D",true,false): m.lod_bias = 0.25; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var b := MeshInstance3D.new(); var q := BoxMesh.new(); q.size = size; b.mesh = q; b.position = at; b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; n.add_child(b)
@@ -32,12 +33,15 @@ func body(t: Dictionary) -> Array: # centres of the circles that make up a long 
 func _tow(t: Dictionary, dt: float) -> void: # the trailer follows the kingpin
 	var tl: Trailer = t.tl; var h: Vector3 = t.n.global_transform*Vector3(0,0,t.n.spec.hitch); var D: float = tl.spec.D
 	if not tl.visible or t.get("T",Vector3.ZERO).distance_to(h) > D*2.0: t.T = h-t.d*D; tl.visible = true
-	var u: Vector3 = h-t.T; u.y = 0; u = u.normalized(); t.T = h-u*D; t.T.y = W.ground(t.T.x,t.T.z,t.p.y); var z: Vector3 = (t.T-h).normalized(); var x := Vector3.UP.cross(z).normalized(); tl.global_transform = Transform3D(Basis(x,z.cross(x),z),h); tl.yaw = atan2(-u.x,-u.z); tl.roll(dt,t.v)
+	var u: Vector3 = h-t.T; u.y = 0; u = u.normalized(); t.T = h-u*D; var b0 := atan2(-t.d.x,-t.d.z); var b1 := angle_difference(b0,atan2(-u.x,-u.z)); if absf(b1) > 1.15: var b2 := b0+signf(b1)*1.15; u = Vector3(-sin(b2),0,-cos(b2)); t.T = h-u*D # the front corners would meet the cab
+	t.T.y = W.ground(t.T.x,t.T.z,t.p.y); var z: Vector3 = (t.T-h).normalized(); var x := Vector3.UP.cross(z).normalized(); tl.global_transform = Transform3D(Basis(x,z.cross(x),z),h); tl.yaw = atan2(-u.x,-u.z); tl.roll(dt,t.v)
 func spawn(t: Dictionary, any := false) -> void:
-	hide_car(t); if near.is_empty(): return
+	hide_car(t); if t.has("co"): t.gone = true; return # a company vehicle: its own timetable brings it back
+	if near.is_empty(): return
 	var c := P.me_pos(); var far := 230.0 if W.scale_km == 1 else 420.0
 	for k in 14:
 		var e := near[rng.randi()%near.size()]; if W.ecls(e) == 5 and rng.randf() < 0.45: continue
+		if t.has("tl") and W.ecls(e) > 3 and W.ecls(e) != 9 and k < 12: continue # long lorries keep to the main roads
 		var dir := 1 if W.eone(e) or rng.randf() < 0.5 else -1; var ln := rng.randi()%3; var pts := W.lane(e,dir,offs(W,e,ln)); if pts.size() < 2: continue
 		var i := rng.randi()%(pts.size()-1); var q := pts[i].lerp(pts[i+1],rng.randf()); var p := Vector3(q.x,W.eground(e,q.x,q.y),q.y); var d := p.distance_to(c)
 		if d > far or d < (22.0 if any else 85.0): continue
@@ -53,13 +57,24 @@ func grow(t: Dictionary) -> void: # append a curve and the next road
 		var d := 1 if W.eab[2*e] == node else -1; if d < 0 and W.eone(e): continue
 		op.append([e,d]); if k <= 3 or k == 9: op.append([e,d])
 	var pts: PackedVector2Array = t.pts; var a := pts[-1]; var da := (pts[-1]-pts[-2]).normalized(); t.stop = pts.size()-1; t.node = node; t.sd = da
+	if t.has("co"): # a company vehicle follows its contract
+		t.co.k += 1; if t.co.k >= t.co.E.size(): t.end = true; return
+		op = [t.co.E[t.co.k]]
+	elif t.has("tl") and op.size() > 1: op = _wide(op,da)
 	var c: Array = op[rng.randi()%op.size()] if op.size() else [t.e,-t.dir]
 	if op.is_empty() and W.eone(t.e): t.end = true; return
 	var nx := W.lane(c[0],c[1],offs(W,c[0],t.ln)); var b := nx[0]; var db := (nx[1]-nx[0]).normalized(); var m := (a+b)*0.5; var cr := da.cross(db)
 	if absf(cr) > 0.15: var u := (b-a).cross(db)/cr; if u > 0 and u < 60: m = a+da*u
 	for k in range(1,7): var f := k/7.0; pts.append(a.lerp(m,f).lerp(m.lerp(b,f),f))
 	pts.append_array(nx); t.pts = pts; t.e = c[0]; t.dir = c[1]
+func _wide(op: Array, da: Vector2) -> Array: # turns an articulated lorry can take: gentle ones on main roads first, otherwise the straightest
+	var g := []; var best := []; var bd := -2.0
+	for o in op:
+		var p := W.edge_pts(o[0]); var d := (p[1]-p[0]).normalized() if o[1] > 0 else (p[-2]-p[-1]).normalized(); var x := da.dot(d); if x > bd: bd = x; best = o
+		if x > 0.35 and (W.ecls(o[0]) <= 3 or W.ecls(o[0]) == 9): g.append(o)
+	return g if g.size() > 0 else [best]
 func tick(dt: float) -> void:
+	fl.tick(dt)
 	nt -= dt; if nt < 0: nt = 0.7; scan()
 	var me := P.me_pos(); var lim := 270.0 if W.scale_km == 1 else 480.0; var obs := [[P.pos,P.fwd(P.yaw),1.9,true]]; if not P.driving and P.seat < 0: obs.append([P.hp,Vector3.FORWARD,0.5,true])
 	obs.append_array(P.rig.points()); if P.jobs: obs.append_array(P.jobs.points())
@@ -124,6 +139,7 @@ func horn(p: Vector3, f: Vector3) -> void: # the player honked: drivers in front
 	for t in P.traffic:
 		if not t.on: continue
 		var d: Vector3 = t.p-p; if d.length() > 30 or d.normalized().dot(f) < 0.8 or t.d.dot(f) < 0.3: continue
+		if t.has("co"): t.rush = 5.0; t.cool = 9.0; P.speak(t,["أهلا يا مدير، كل شيء على ما يرام","الحمولة في أمان يا مدير","نوصل في الوقت إن شاء الله"][rng.randi()%3],float(t.n.spec.H)+0.3); continue
 		t.rush = 5.0; if not W.eone(t.e) and t.v > 2: t.shw = 0.9; t.pass = 3.0
 		if t.cool <= 0 and rng.randf() < 0.55: t.cool = 9.0; P.say(t,"horn_car",2.0)
 func bumped(t: Dictionary, sp: float) -> void:

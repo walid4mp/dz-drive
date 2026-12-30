@@ -6,7 +6,7 @@ const TX := {
 "coupled": ["تم تركيب المقطورة", "Remorque attelée", "Trailer coupled"], "uncoupled": ["تم فصل المقطورة", "Remorque dételée", "Trailer uncoupled"], "hook": ["تركيب المقطورة", "Atteler", "Couple"], "unhook": ["فصل المقطورة", "Dételer", "Uncouple"], "jack": ["زاوية المقطورة كبيرة، تقدّم قليلاً", "Remorque en portefeuille : avancez", "Jack-knifed: pull forward"], "parkon": ["حرّر فرامل التوقف أولاً", "Desserrez le frein de parc", "Release the parking brake"], "doorson": ["أغلق الأبواب قبل الانطلاق", "Fermez les portes avant de partir", "Close the doors first"], "repaired": ["تم إصلاح المركبة", "Véhicule réparé", "Vehicle repaired"], "cam0": ["كاميرا خلفية قريبة", "Caméra arrière", "Chase camera"], "cam1": ["كاميرا خلفية بعيدة", "Caméra éloignée", "Far camera"], "cam2": ["قمرة القيادة", "Cabine", "Cockpit"], "cam3": ["كاميرا أمامية", "Caméra avant", "Front camera"], "cam4": ["كاميرا جانبية", "Caméra latérale", "Side camera"], "cam5": ["كاميرا حرة: اسحب للدوران", "Caméra libre : glissez", "Free camera: drag to orbit"], "mirr": ["المرايا الحية", "Rétroviseurs actifs", "Live mirrors"], "mdam": ["الضرر الميكانيكي", "Dégâts mécaniques", "Mechanical damage"],
 "play":["اللعب","JOUER","PLAY"],"cars":["المركبات","Véhicules","Vehicles"],"map":["الخريطة","Carte","Map"],"multi":["متعدد اللاعبين","Multijoueur","Multiplayer"],"settings":["الإعدادات","Paramètres","Settings"],"character":["الشخصية","Personnage","Character"],"missions":["المهمات","Missions","Missions"],"profile":["الملف الشخصي","Profil","Profile"],
 "tap":["المس الشاشة للبدء","Touchez pour commencer","Tap to start"],"loading":["جاري التحميل","Chargement","Loading"],"garage":["المرآب","Garage","Garage"],"buy":["شراء","Acheter","Buy"],"select":["اختيار","Choisir","Select"],"selected":["مركبتك الحالية","Véhicule actuel","Current vehicle"],"custom":["تخصيص","Modifier","Customize"],"save":["حفظ","Enregistrer","Save"],"back":["رجوع","Retour","Back"],
-"speed":["السرعة","Vitesse","Top speed"],"accel":["التسارع","Accélération","Acceleration"],"brake":["المكابح","Freins","Brakes"],"grip":["الثبات","Adhérence","Grip"],"paint":["الطلاء","Peinture","Paint"],"wheels":["العجلات","Jantes","Wheels"],"stripes":["الخطوط","Bandes","Stripes"],"plate":["اللوحة","Plaque","Plate"],
+"speed":["السرعة","Vitesse","Top speed"],"accel":["التسارع","Accélération","Acceleration"],"brake":["المكابح","Freins","Brakes"],"grip":["الثبات","Adhérence","Grip"],"paint":["الطلاء","Peinture","Paint"],"wheels":["العجلات","Jantes","Wheels"],"seatc":["لون المقاعد","Couleur des sièges","Seat colour"],"cabc":["لون المقصورة","Couleur de l'habitacle","Cabin colour"],"st7":["ملصق الباب","Autocollant de porte","Door sticker"],"st8":["ملصق غطاء المحرك","Autocollant du capot","Bonnet sticker"],"st9":["ملصق خلفي","Autocollant arrière","Rear sticker"],"stripes":["الخطوط","Bandes","Stripes"],"plate":["اللوحة","Plaque","Plate"],
 "body":["الشخصية","Corps","Body"],"skin":["البشرة","Peau","Skin"],"hair":["الشعر","Cheveux","Hair"],"haircol":["لون الشعر","Couleur cheveux","Hair colour"],"top":["الملابس","Haut","Outfit"],"topcol":["لون الملابس","Couleur haut","Outfit colour"],"pants":["السروال","Pantalon","Trousers"],"extras":["إضافات","Accessoires","Extras"],
 "algmap":["خريطة الجزائر","Carte de l'Algérie","Map of Algeria"],"travel":["انتقال","Y aller","Travel"],"here":["أنت هنا","Vous êtes ici","You are here"],"kmh":["كم/س","km/h","km/h"],"m":["م","m","m"],
 "pause":["إيقاف مؤقت","Pause","Paused"],"resume":["متابعة","Reprendre","Resume"],"quit":["القائمة الرئيسية","Menu principal","Main menu"],"cancelm":["إلغاء المهمة","Abandonner","Cancel mission"],"resetcar":["إرجاع السيارة إلى الطريق","Remettre sur la route","Reset car"],
@@ -141,7 +141,7 @@ func unlock() -> void: # test period: everything is free, the former price stays
 		if not s.own[k] is Dictionary: s.own[k] = {}
 		for f in ["c","w","s","p"]: if not s.own[k].has(f): s.own[k][f] = 0
 		if not s.own[k].has("t"): s.own[k].t = [0,0,0,0,0]
-		while s.own[k].t.size() < 5: s.own[k].t.append(0)
+		while s.own[k].t.size() < 10: s.own[k].t.append(0)
 	s.look = Wear.clean(s.look); s.fits = (s.fits as Array).filter(func(x): return x is Dictionary).map(func(x): return Wear.clean(x))
 	for k in Gear.ITEMS: if Gear.ITEMS[k].has("n0") and not s.items.has(k): s.items[k] = Gear.ITEMS[k].n0
 	s.eq = (s.eq as Array).filter(func(x): return Gear.ITEMS.has(x)).slice(0,4); s.q = clampi(int(s.q),0,3)
@@ -169,7 +169,7 @@ func pay(n: int) -> bool: # one place decides whether something can be bought
 func buy_car(id: String) -> bool:
 	if s.own.has(id): return true
 	var c := car(id); if not pay(int(c.price)): return false
-	s.own[id] = {"c":c.col,"w":int(c.get("w",0)),"s":0,"p":0,"t":[0,0,0,0,0]}; save(); return true
+	s.own[id] = {"c":c.col,"w":int(c.get("w",0)),"s":0,"p":0,"t":[0,0,0,0,0,0,0,0,0,0]}; save(); return true
 func has_wear(slot: String, i: int) -> bool: return FREE or i == 0 or int(Wear.SLOT[slot][i].get("price",0)) == 0 or s.wd.has("%s%d"%[slot,i])
 func buy_wear(slot: String, i: int) -> bool:
 	if has_wear(slot,i): return true

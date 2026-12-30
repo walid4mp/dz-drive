@@ -215,7 +215,7 @@ func t_doors() -> void: # doors, bonnet and boot of several bodies
 	await wait(1.2); var f: Vector3 = P.fwd(P.yaw); P.hp = P.pos-f*2.7; await wait(0.2); ok(P.lid() == 6,"boot button behind the car"); P.locked = true; P.use_lid(); ok(not P.car.op.is_open(6),"locked boot stays shut"); P.locked = false; P.use_lid(); await wait(1.0); ok(P.car.op.amt[6] > 0.99,"boot opens"); await shot("boot"); P.use_lid(); await wait(1.0); ok(not P.car.op.on,"boot closes")
 	P.hp = P.pos+f*2.7; await wait(0.2); ok(P.lid() == 5,"bonnet button in front"); P.use_lid(); await wait(1.0); P.hp = P.pos+Vector3(f.z,0,-f.x)*1.9; P.toggle_car(); await wait(0.35); ok(P.car.op.amt[1] > 0.5,"driver door swings on entry"); H.inp.gas = 1.0; await wait(3.0); ok(not P.car.op.on,"everything shuts when driving off")
 func t_deck() -> void: # every road near a bridge is walked metre by metre: right level, nothing in the way
-	await M.play(); var W = P.W; var D = W.dks; var near := {}; ok(D.ad.size() > 500,"raised roads %d" % D.ad.size())
+	await M.play(); var W = P.W; var D = W.dks; var near := {}; ok(D.ad.size() > (200 if W.id == "annaba" else 500),"raised roads %d" % D.ad.size())
 	for e in W.ecount(): for i in range(W.eof[e],W.eof[e+1]): if D.cells.has(Vector2i(floori(W.ept[2*i]/32),floori(W.ept[2*i+1]/32))): near[e] = 1; break
 	var n := 0; var lev := {}; var blk := {}; var jump := {}; var under := 0
 	for e in near:
@@ -541,13 +541,69 @@ func t_why() -> void:
 func t_work() -> void: # every screen of the work desk, then a company with drivers whose trips last real time
 	await M.play(); G.s.jd = 0; G.s.co = {}; M.work.desk(true,1); await shot("places"); M.work.desk(true,0); await shot("job"); M.work.desk(true,3); await shot("co0"); ok(not Company.can(),"company locked before three trips")
 	M.resume(); var L = P.W.depots.L; var A: Dictionary = L.filter(func(s): return s.k == "cargo")[0]; await _at(A); ok(P.jobs.at_site().get("id","") == A.id,"standing at a depot"); await wait(0.5); ok(P.hud.B.has("site") if "B" in P.hud else true,"contract button offered"); M.work.site(); ok(M.scr == "contracts","contract list opens"); await shot("contracts"); var o: Array = P.jobs.offers(A); ok(o.size() >= 6 and str(o) == str(P.jobs.offers(A)),"%d contracts, same list for everyone"%o.size()); for q in o: print(q.g," ",q.v," ",q.to.id," ",q.km," km ",q.pay)
-	M.resume(); var B: Dictionary = L.filter(func(s): return s.k == "bus")[0]; await _at(B); M.work.site(); M.work.pick = 0; await shot("lines"); for q in P.jobs.bus.offers(B): print(q.k," ",q.v," ",q.km," km ",q.pay," stops ",q.stops.map(func(x): return x.n[0])); M.resume()
+	M.resume(); var B: Dictionary = L.filter(func(s): return s.k == "bus")[0]; await _at(B); M.work.site(); M.work.pick = 0; await shot("lines"); M.work._board(B,P.jobs.bus.offers(B)); await shot("board"); for q in P.jobs.bus.offers(B): print(q.k," ",q.v," ",q.km," km ",q.pay," stops ",q.stops.map(func(x): return x.n[0])); M.resume()
 	G.s.jd = 3; G.s.xp = 900; ok(Company.can(),"company unlocked"); M.work.desk(true,3); await shot("co1"); Company.create("  Atlas Trans  ",0,3); ok(G.s.co.name == "Atlas Trans" and G.s.co.cash == Company.START,"company founded"); ok(Company.buy("isuzu") == 0,"vehicle bought"); ok(Company.buy("minibus") == 0 or true,"second vehicle"); var c0: int = G.s.co.cash; ok(Company.hire(Company.people()[0]) and Company.hire(Company.people()[0]),"two drivers hired"); Company.update(); ok(G.s.co.fleet.all(func(f): return not f.job.is_empty()),"drivers left with contracts"); ok(Company.update() == 0,"trip needs time"); print(G.s.co.fleet)
 	for f in G.s.co.fleet: f.job.t0 = Company.now()-900.0; f.job.t1 = Company.now()-1.0
 	var n := Company.update(); ok(n >= 2 and G.s.co.trips == n and G.s.co.cash > c0,"trips settled: %d, cash %d > %d"%[n,G.s.co.cash,c0]); ok(int(G.s.co.cash) == Company.START+int(G.s.co.inc)-int(G.s.co.exp),"accounts balance"); ok(not Company.draw_out(9999999),"cannot withdraw more than the cash")
 	for k in 4: M.work.ctab = k; M.work.lk = false; M.work.desk(true,3); await shot("co_%d"%k)
 	var x: Dictionary = o[0].duplicate(true); x.own = 1; G.s.owner = true; M.resume(); await _at(A); P.jobs.take(x,A); await wait(0.6); ok(P.jobs.on() and P.ms == "cargo","own contract running"); await shot("own"); M.work.desk(true,0); await shot("job2"); M.missions(true); await shot("missions"); M.pause(); await shot("pause"); M.resume(); var cc: int = G.s.co.cash; var mc: int = G.s.coins; G.s.job.cond = 100.0; G.s.job.st = 3; P.jobs.finish(A); ok(G.s.co.cash > cc and G.s.coins == mc,"own delivery pays the company, not the pocket"); await shot("res"); M.resume(); M.work.desk(true,2); await shot("log")
 func _at(s: Dictionary) -> void: P.driving = true; P.place_car(P.W.depots.yard(s).to_g(Vector3(12,0,-7) if s.k != "bus" else Vector3(0,0,-4)),s.yaw); await P.W.warm(s.p); P.place_car(P.W.depots.yard(s).to_g(Vector3(12,0,-7) if s.k != "bus" else Vector3(0,0,-4)),s.yaw); await wait(0.4)
+func t_style() -> void: # stickers, seat and cabin colours, trailer patterns; IDS = car ids
+	await M.play(); clear_road()
+	for v in OS.get_environment("IDS").split(","):
+		if not G.s.own.has(v): G.s.own[v] = {"c":0,"w":0,"s":0,"p":0,"t":[0,0,0,0,0,0,0,0,0,0]}
+		G.s.own[v].t = [0,0,0,0,0,2,3,9,1,2]; M.sel = range(G.CARS.size()).filter(func(k): return G.CARS[k].id == v)[0]; M.inside = false; M.cusid = v; P.set_physics_process(false); M.freeze(); M.custom(); M.ob = Vector3(0.0,0.19,1); M.spin = 0.6; await wait(0.3); await shot(v+"_a"); M.spin = 2.2; await wait(0.2); await shot(v+"_b"); M.scr = "garage"; M.show_car(v,G.s.own[v]); await shot(v+"_g")
+		M.inside = true; M.ob = Vector3(2.55,0.12,1); M.custom(); await wait(0.3); await shot(v+"_c"); M.ob = Vector3(-0.25,0.1,1); await wait(0.2); await shot(v+"_d"); M.inside = false
+	ok(G.s.own.values().all(func(o): return o.t.size() == 10),"every vehicle has ten settings"); G.save()
+	G.s.co = {}; Company.create("Atlas Trans",3,7); for k in [1,2,3,4,5,6]: G.s.co.td = k; G.s.co.tc = [5,0,5,0,6,2][k-1]; G.s.co.col = [7,4,2,6,1,5][k-1]; M.show_trailer(G.s.co); M.ob = Vector3(0,0.19,1); M.spin = 1.1; await wait(0.3); await shot("tl%d"%k)
+	var a := Net.my_info(); ok(a[7].size() == 10,"sent to friends: "+str(a[7]))
+func t_fleet() -> void: # hired drivers on the real roads: at the right place, driving, honk, arriving; the lorry of the normal traffic never folds
+	await M.play(); G.s.co = {}; Company.create("Atlas Trans",3,7); G.s.co.td = 2; G.s.co.tc = 5; G.s.co.cash = 900000; G.s.co.lv = 3; var F: FleetTrucks = P.tr.fl; var me: String = Jobs.CT.get(P.W.id,"Oran"); ok(G.s.co.home == me,"company home "+str(G.s.co.home))
+	for v in ["actros","isuzu","inter"]: Company.buy(v); Company.hire(Company.people()[0])
+	Company.update(); for i in 3: var f: Dictionary = G.s.co.fleet[i]; print(f.id," ",Jobs.KM.n[int(f.job.a)]," > ",Jobs.KM.n[int(f.job.b)]," ",f.job.km," km ",f.job.get("tr",""),"  ",FleetTrucks.span(f.job)/60.0," min"); ok(str(Jobs.KM.n[int(f.job.a)]) == me,"starts from home")
+	var K: Array = Jobs.KM.n; for i in 3: var j: Dictionary = G.s.co.fleet[i].job; j.t0 = Company.now()-30.0-(200.0+i*150.0 if P.W.scale_km == 1 else 1100.0+i*60.0); j.t1 = j.t0+FleetTrucks.span(j)
+	F.plan.clear(); for q in 5: F.t = 0.0; F.tick(0.1)
+	ok(F.pos.size() == 3,"three vehicles on this map: "+str(F.pos.map(func(q): return [q[1],q[0].round()])))
+	for i in 3:
+		var p: Vector3 = F.pos[i][0]; var e: Dictionary = P.W.near_edge(p,30.0); ok(not e.is_empty() and e.d < e.hw+3.0,"%s stands on a road"%F.pos[i][1]); P.driving = true; var b: Vector3 = p+Vector3(e.dir.x,0,e.dir.y)*60.0; P.place_car(b,0); await P.W.warm(P.pos); P.place_car(b,0); F.t = 0; F.tick(0.1); await wait(0.3)
+		if not F.E.has(i): F.t = 0; F.tick(0.1)
+		ok(F.E.has(i),"visible near the player"); if not F.E.has(i): continue
+		var t: Dictionary = F.E[i]
+		var s0: Vector3 = t.p; var mx := 0.0; P.hud.visible = false
+		var tt := 0.0; while tt < 14.0 and F.E.has(i) and t.on: await wait(0.25); tt += 0.25; P.place_car(t.p-t.d*22.0,atan2(-t.d.x,-t.d.z)); mx = maxf(mx,t.v); if absf(tt-6.0) < 0.05: P.set_physics_process(false); P.cam.fov = 62; var sd := Vector3(-t.d.z,0,t.d.x); P.cam.look_at_from_position(t.p+t.d*9.0+sd*9.0+Vector3(0,3.4,0),t.p-t.d*3.0+Vector3(0,1.6,0)); await shot(t.n.id); P.set_physics_process(true)
+		ok(mx > 5.0 and s0.distance_to(t.p) > 40.0,"%s drives: %.0f m, %.0f km/h, trailer %s"%[t.n.id,s0.distance_to(t.p),mx*3.6,str(t.has("tl") and t.tl.visible)])
+	M.citymap(); M.maps.V.z = 0.05 if P.W.scale_km == 1 else 0.02; await wait(0.3); await shot("map"); M._ingame = false; M.resume()
+	for i in 3: var j: Dictionary = G.s.co.fleet[i].job; j.t1 = Company.now()-1.0; j.t0 = j.t1-FleetTrucks.span(j)
+	var n := Company.update(); ok(n == 3 and G.s.co.fleet.all(func(f): return f.has("at")),"trips settled, next one starts where the last ended: "+str(G.s.co.fleet.map(func(f): return str(f.at)+" > "+str(K[int(f.job.b)]))))
+func t_fold() -> void: # angle between tractor and trailer in normal traffic
+	G.s.q = 2; await M.play(); P.driving = true; var t: Dictionary = P.traffic.filter(func(x): return x.has("tl"))[0]; var mx := 0.0; var hist := [0,0,0,0]; var seen := 0; var jumps := 0
+	for k in 700:
+		await wait(0.1); if not t.on or not t.tl.visible: continue
+		if k%60 == 0: P.place_car(t.p-t.d*45.0,atan2(-t.d.x,-t.d.z))
+		seen += 1; var a := absf(angle_difference(atan2(-t.d.x,-t.d.z),t.tl.yaw)); mx = maxf(mx,a); hist[mini(3,int(a/0.4))] += 1
+	ok(seen > 200 and mx < 1.2,"largest angle %.0f deg in %d samples, spread %s"%[rad_to_deg(mx),seen,str(hist)])
+func t_rental() -> void: # the hire office: personal hire to the end, return, company hire by the day
+	await M.play(); clear_road(); var S: Array = P.shops.L.filter(func(q): return q.k == "rent"); ok(S.size() == 1,"one hire office on the map, %d m from the start"%int(S[0].p.distance_to(P.W.spawn))); var s: Dictionary = S[0]; P.toggle_car(); await wait(0.3); P.hp = s.door; if P.W.geo: await P.W.warm(P.hp)
+	await wait(1.0); ok(P.shopat.get("k","") == "rent","standing at its door"); var f: Vector3 = P.fwd(s.yaw); P.set_physics_process(false); P.me.visible = false; P.cam.fov = 64; P.cam.look_at_from_position(s.door+f*8.0+Vector3(f.z*2,2.4,-f.x*2),s.p+Vector3(0,2.2,0)); await shot("front"); P.set_physics_process(true)
+	G.s.own.erase("symbol"); G.s.car = "golf7"; P.refresh(); G.s.coins = 5000; P.shop.emit("rent"); await get_tree().process_frame; ok(M.scr == "rental","the desk opens"); M.rental.pick = "symbol"; M.rental._draw(); await shot("desk"); M.rental._go(15); await wait(0.5)
+	ok(Rental.on() and G.s.car == "symbol" and M.scr == "game" and P.active,"hired: "+G.s.car+", back in the street"); ok(int(G.s.coins) == (5000 if G.FREE else 5000-Rental.rate("symbol",15)),"paid by the FREE switch"); ok(P.pos.distance_to(s.road) < 14.0 and P.W.resolve(P.pos.x,P.pos.z,0.9,P.pos.y).length() < 0.3,"the car stands in front of the office, %.0f m"%P.pos.distance_to(s.road)); await shot("street")
+	ok(not Rental.hire("picanto",15),"only one hire at a time"); P.shop.emit("rent"); await get_tree().process_frame; await shot("mine"); M.gback.call(); await wait(0.2)
+	P.toggle_car(); await wait(0.6); P.driving = true; P.vel = P.fwd(P.yaw)*12.0; G.s.hire.till = Rental.now()-1.0; Rental.tick(P); ok(Rental.on(),"not taken away while driving"); P.vel = Vector3.ZERO; H.inp.gas = 0.0; G.s.hire.till = Rental.now()-1.0; P.rig.brake(true); await wait(2.5); ok(not Rental.on() and G.s.car == "golf7" and not G.s.own.has("symbol"),"time over: back to "+G.s.car)
+	G.s.own.picanto = {"c":0,"w":0,"s":0,"p":0,"t":[0,0,0,0,0,0,0,0,0,0]}; ok(Rental.hire("picanto",30),"hire of a model the player owns"); Rental.over(); ok(G.s.own.has("picanto") and G.s.car == "golf7","own car kept")
+	G.s.co = {}; Company.create("Atlas Trans",0,3); var c0: int = G.s.co.cash; ok(Rental.fleet("isuzu",3) == 0 and G.s.co.cash == c0-Rental.daily("isuzu",3),"company hire paid from its cash: %d"%(c0-G.s.co.cash)); M.freeze(); M.gback = func(): M.resume()
+	M.rental.tab = 1; M.rental.pick = "isuzu"; M.rental._draw(); await shot("company"); Company.sell(0); ok(G.s.co.fleet.size() == 1,"a hired vehicle cannot be sold"); Company.hire(Company.people()[0]); Company.update(); ok(not G.s.co.fleet[0].job.is_empty(),"a driver works with it"); M.work.ctab = 1; M.work.desk(true,3); await shot("fleet")
+	G.s.co.fleet[0].till = Company.now()-10.0; Company.update(); ok(G.s.co.fleet.size() == 1,"stays until the trip ends"); G.s.co.fleet[0].job.t1 = Company.now()-1.0; Company.update(); ok(G.s.co.fleet.is_empty() and int(G.s.co.drv[0].v) == -1,"given back after the last day")
+func t_btime() -> void: # the timetable: same for everybody, stops in order, early and late departures counted
+	await M.play(); var A: Dictionary = P.W.depots.L.filter(func(s): return s.k == "bus")[0]; var B: BusLine = P.jobs.bus; var o: Array = B.offers(A); ok(str(o) == str(B.offers(A)),"same lines every time: %d"%o.size())
+	for c in o:
+		var D := Timetable.next(c,6); var good := true; for k in 5: good = good and D[k+1] > D[k] and D[k+1]-D[k] <= 1200
+		var last := 0.0; for i in c.stops.size()+1: good = good and Timetable.at(c,i) > last; last = Timetable.at(c,i)
+		ok(good and D[0] > Timetable.now(),"line %s %s > %s  %s  run %.0f min, stops %s"%[c.no,c.k,str(c.to.id),"  ".join(D.map(func(u): return Timetable.hm(u))),Timetable.total(c)/60.0,str(range(c.stops.size()+1).map(func(i): return Timetable.hm(D[0]+Timetable.at(c,i))))])
+	var nos := o.map(func(c): return c.no); ok(nos.all(func(n): return nos.count(n) == 1),"line numbers differ")
+	await _at(A); await P.W.warm(P.pos); var c0: Dictionary = o[0].duplicate(true); B.take(c0,A); await wait(0.5); var j: Dictionary = G.s.job; ok(float(j.dep) > Timetable.now()+15.0,"departure given: "+B.plan()); ok(j.stops.size() == c0.stops.size(),"stops kept")
+	j.st = 2; j.i = 0; j.off = -70.0; j.el = Timetable.at(j,0)+30.0; ok(Timetable.delay(j) < 0,"early start leaves a margin"); j.off = 95.0; ok(Timetable.delay(j) > 60 and "+2" in B.plan(),"delay shown: "+B.plan()); j.st = 0; j.dep = Timetable.now()-300.0; await wait(0.5); ok(float(j.dep) > Timetable.now(),"missed departure moves to the next: "+B.plan()); print(P.jobs.sub())
+	var Y = P.W.depots.yard(A); Y.J = P.jobs; Y.bt = 0.0; Y.tick(0.1); ok(Y.bd.get_child(2).text != "" and Y.bd.get_child(4).text != "","board at the station: "+" | ".join(range(6).map(func(q): return " ".join(range(3).map(func(e): return Y.bd.get_child(2+q*3+e).text))))); P.set_physics_process(false); P.cam.fov = 60; P.cam.look_at_from_position(Y.bd.global_position-Y.global_transform.basis.z*7.0+Vector3(0,-0.6,0),Y.bd.global_position); await shot("yard"); P.set_physics_process(true)
+	M.work.site(); await shot("lines"); M.work._board(A,o); await shot("board"); M.work.back(); M.work.desk(true,0); await shot("job"); M.work.back()
 func t_bus() -> void: # IDS = index of the line: board, drive, stops, seats, bell, terminus, pay
 	await M.play(); var A: Dictionary = P.W.depots.L.filter(func(s): return s.k == "bus")[0]; var o: Array = P.jobs.bus.offers(A); var c: Dictionary = o[int(OS.get_environment("IDS"))].duplicate(true); var B: BusLine = P.jobs.bus; print(c.k," ",c.km," ",c.stops.map(func(x): return x.n[0])); await _at(A); clear_road(); P.jobs.bus.take(c,A); await P.W.warm(P.pos); await wait(0.5)
 	ok(G.s.car in c.v,"bus given: "+G.s.car); ok(B.wait.size() > 3,"%d people wait at the platform"%B.wait.size()); await _busv("wait",Vector3(4.2,2.6,-10)); P.jobs.doors(); await wait(4.0); await _busv("board",Vector3(4.0,2.2,-9)); var t := 0.0; while B._moving() or B.wait.any(func(p): return p.st == "wait") and B.px.size() < int(c.cap if c.has("cap") else 99) and t < 70: await wait(0.5); t += 0.5; if B.px.size() >= int(G.s.job.cap): break

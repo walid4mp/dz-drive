@@ -70,7 +70,7 @@ func gates() -> Array: # [position, region index, name]
 			for e in ecount(): if ecls(e) <= 1: var i := eof[e]; var d := Vector2(ept[2*i],ept[2*i+1]).distance_squared_to(t[0]); if d < bd: bd = d; best = i
 			gt.append([Vector3(ept[2*best],terr(ept[2*best],ept[2*best+1]),ept[2*best+1]),7,["الطريق السريع نحو الولايات","Autoroute vers les wilayas","Highway to the wilayas"]])
 	return gt
-var keep := []; var gt := []; var J_line := []; var fuel := []
+var keep := []; var gt := []; var J_line := []; var rlast := {}; var fuel := []
 func pumps() -> Array: return fuel
 func _mats() -> void:
 	mdeck = StandardMaterial3D.new(); mdeck.vertex_color_use_as_albedo = true; mdeck.vertex_color_is_srgb = true; mdeck.roughness = 0.9; mdeck.disable_receive_shadows = true; mdeck.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -489,7 +489,7 @@ func route(a: Vector3, b: Vector3, face := Vector2.ZERO) -> PackedVector2Array: 
 			var ids := graph.get_id_path(s,goal,true); if ids.is_empty(): continue
 			for k in range(1,ids.size()): L += graph.get_point_position(ids[k]).distance_to(graph.get_point_position(ids[k-1]))*graph.get_point_weight_scale(ids[k])
 			if L < bl: bl = L; best = ids; ea = ca
-	var o := PackedVector2Array(); if best.is_empty(): return PackedVector2Array([A,Vector2(b.x,b.z)])
+	rlast = {"ids":best} if best.size() > 1 else {}; var o := PackedVector2Array(); if best.is_empty(): return PackedVector2Array([A,Vector2(b.x,b.z)])
 	o.append_array(_part(ea.e,ea.p,best[0]))
 	for k in range(1,best.size()):
 		var e: int = eby.get(best[k-1]*1000003+best[k],-1); if e < 0: continue

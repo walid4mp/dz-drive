@@ -1,10 +1,10 @@
 class_name Shops extends Node3D
 # WHSTO shops, billboards and fuel signs. Sites are searched on free land beside the roads: no real building is removed for them.
-const KIND := {"official":["WHSTO Official","ملابس","Mode","Clothes"],"store":["WHSTO STORE","كل المنتجات","Tous les produits","Everything"],"show":["WHSTO AUTO","معرض السيارات","Showroom","Car showroom"],"acc":["WHSTO ACCESS","إكسسوارات","Accessoires","Accessories"],"moto":["WHSTO MOTO","دراجات نارية","Motos","Motorcycles"],"tune":["WHSTO TUNING","ورشة تعديل","Atelier","Tuning workshop"],"fuel":["WHSTO FUEL","محطة وقود","Station-service","Fuel station"]}
+const KIND := {"official":["WHSTO Official","ملابس","Mode","Clothes"],"store":["WHSTO STORE","كل المنتجات","Tous les produits","Everything"],"show":["WHSTO AUTO","معرض السيارات","Showroom","Car showroom"],"acc":["WHSTO ACCESS","إكسسوارات","Accessoires","Accessories"],"moto":["WHSTO MOTO","دراجات نارية","Motos","Motorcycles"],"tune":["WHSTO TUNING","ورشة تعديل","Atelier","Tuning workshop"],"rent":["WHSTO RENT","كراء المركبات","Location de véhicules","Vehicle hire"],"fuel":["WHSTO FUEL","محطة وقود","Station-service","Fuel station"]}
 const NAVY := Color(0.02,0.045,0.11); const GOLD := Color(1.0,0.72,0.08)
 var W: World; var L := []; var boards := []; var pc := {}; var t := 0.0
 func build(w: World) -> void:
-	W = w; var need: Array = ["official","store","show","acc","moto","tune"]; if not W.geo: need.append("fuel")
+	W = w; var need: Array = ["official","store","show","acc","moto","tune","rent"]; if not W.geo: need.append("fuel")
 	for k in need: _site(W.spawn,k,1100.0)
 	if W.geo and W.scale_km == 1: var n := 0; for d in W.dests().duplicate(): if n < 3 and d[1].distance_to(W.spawn) > 900: if _site(d[1],"store",420.0): n += 1
 	var n := 0; for q in [W.spawn]+L.map(func(s): return s.p): if n < 9 and _board(q): n += 1
@@ -130,6 +130,9 @@ func _fill(s: Dictionary) -> void:
 			b.bx(Vector3(-6.2,1.55,-1.6+q*2.2),Vector3(0.05,0.05,1.7),Color(0.5,0.5,0.52)); for e in 9: var c: Color = Wear.COL[r.randi()%16]; b.bx(Vector3(-6.2,1.14,-2.3+q*2.2+e*0.175),Vector3(0.46,0.72,0.07),c); b.bx(Vector3(-6.2,1.50,-2.3+q*2.2+e*0.175),Vector3(0.20,0.05,0.03),Color(0.5,0.5,0.52))
 		for y in 4: b.bx(Vector3(-2.6,0.45+y*0.5,4.55),Vector3(4.4,0.04,0.42),wd); for e in 7: var c: Color = Wear.COL[r.randi()%16]; if y < 2: b.bx(Vector3(-4.4+e*0.6,0.45+y*0.5+0.09,4.5),Vector3(0.36,0.14,0.28),c)
 	elif s.k == "moto": for q in 4: _veh(N,["pani","strom","liberty","duke"][q],Vector3(-5.0+q*2.7,0.03,-1.6),0.5,[1,0,9,2][q])
+	elif s.k == "rent":
+		_veh(N,"symbol",Vector3(-4.2,0.03,-0.6),0.35,0); _veh(N,"picanto",Vector3(-0.8,0.03,-1.2),0.35,5); b.bx(Vector3(5.6,1.7,4.72),Vector3(2.4,1.5,0.06),NAVY)
+		for q in 12: b.bx(Vector3(4.7+(q%6)*0.36,2.15-(q/6)*0.62,4.66),Vector3(0.05,0.05,0.06),GOLD); b.bx(Vector3(4.7+(q%6)*0.36,1.98-(q/6)*0.62,4.66),Vector3(0.09,0.24,0.03),[Color(0.8,0.1,0.1),Color(0.1,0.4,0.8),Color(0.9,0.9,0.9)][q%3])
 	elif s.k == "show": _veh(N,"f8",Vector3(-3.4,0.03,-0.6),0.55,4); _veh(N,"qashqai",Vector3(3.2,0.03,-1.7),-0.5,1)
 	else:
 		_veh(N,"golfr",Vector3(-2.6,0.62,-0.4),0.0,4); for z in [-1.2,1.2]: b.bx(Vector3(-2.6,0.55,-0.4+z*0.85),Vector3(1.4,0.10,0.5),GOLD); b.bx(Vector3(-2.6,0.27,-0.4+z*0.85),Vector3(0.24,0.5,0.24),Color(0.2,0.2,0.22))

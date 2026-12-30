@@ -64,7 +64,7 @@ func nearest(p: Vector3, k: Array) -> Dictionary:
 	return b
 func tick(P: Play, dt: float) -> void: # yards exist only near the player
 	t -= dt; var me := P.me_pos()
-	for k in yd: if yd[k].s.p.distance_squared_to(me) < 3600: yd[k].tick(dt)
+	for k in yd: if yd[k].s.p.distance_squared_to(me) < 3600: yd[k].J = P.jobs; yd[k].tick(dt)
 	if t > 0: return
 	t = 0.5; for s in L:
 		var d: float = s.p.distance_to(me); if not yd.has(s.id) and d < 420: yard(s); break

@@ -1,6 +1,6 @@
 extends Node
 # LAN rooms: ENet for state, UDP broadcast for discovery.
-const PORT := 27015; const DPORT := 27016; const VER := 7
+const PORT := 27015; const DPORT := 27016; const VER := 8
 var peers := {}   # id -> {info:Array, st:Array, t:msec}
 var active := false; var hosting := false; var rooms := {}; var udp: PacketPeerUDP; var tick := 0.0
 signal joined(region: int); signal failed; signal ended; signal said(name: String, idx: int); signal event(id: int, k: String, v); signal paid(a: Array); signal contract(id: int, c: Dictionary); signal comm(a: Array)
@@ -15,7 +15,7 @@ func _greet(id: int) -> void:
 	if last.size() > 0: _rig.rpc_id(id,last)
 	if cv != 0: _cv.rpc_id(id,cv)
 	if hosting: _room.rpc_id(id,G.region,VER)
-func my_info() -> Array: var o: Dictionary = G.s.own[G.s.car]; return [str(G.s.name).left(16),G.s.car,int(o.c),int(o.w),int(o.s),int(o.p),G.s.look.duplicate(),o.get("t",[0,0,0,0,0]),Gear.ids().map(func(k): return int(G.s.icol.get(k,Gear.ITEMS[k].col))),[uid(),str(G.s.co.get("name","")).left(24),int(G.s.co.get("logo",0)),int(G.s.co.get("col",0))]]
+func my_info() -> Array: var o: Dictionary = G.s.own[G.s.car]; return [str(G.s.name).left(16),G.s.car,int(o.c),int(o.w),int(o.s),int(o.p),G.s.look.duplicate(),o.get("t",[0,0,0,0,0,0,0,0,0,0]),Gear.ids().map(func(k): return int(G.s.icol.get(k,Gear.ITEMS[k].col))),[uid(),str(G.s.co.get("name","")).left(24),int(G.s.co.get("logo",0)),int(G.s.co.get("col",0))]]
 func host() -> bool:
 	leave(); var p := ENetMultiplayerPeer.new(); if p.create_server(PORT,7) != OK: return false
 	multiplayer.multiplayer_peer = p; active = true; hosting = true; udp = PacketPeerUDP.new(); udp.set_broadcast_enabled(true); return true
@@ -46,9 +46,9 @@ func push_info() -> void: if ok(): _info.rpc(my_info())
 func say(i: int) -> void: if ok(): _say.rpc(i); said.emit(G.s.name,i)
 func set_region(_r: int) -> void: pass # everyone may be in another city now; newcomers are told the host's in _greet, passengers and the convoy follow by the event "go"
 @rpc("any_peer","reliable") func _info(a: Array) -> void:
-	var id := multiplayer.get_remote_sender_id(); if a.size() != 10 or not a[9] is Array or a[9].size() != 4 or not a[9][2] is int or not a[9][3] is int or not a[7] is Array or a[7].size() != 5 or not a[8] is Array or a[8].size() != Gear.ITEMS.size() or not a[6] is Dictionary or not CarVis.SPEC.has(str(a[1])): return
+	var id := multiplayer.get_remote_sender_id(); if a.size() != 10 or not a[9] is Array or a[9].size() != 4 or not a[9][2] is int or not a[9][3] is int or not a[7] is Array or a[7].size() < 5 or a[7].size() > 10 or not a[8] is Array or a[8].size() != Gear.ITEMS.size() or not a[6] is Dictionary or not CarVis.SPEC.has(str(a[1])): return
 	var lk := Wear.clean(a[6])
-	var e: Dictionary = peers.get(id,{"st":[],"t":0}); e["info"] = [str(a[0]).left(16),str(a[1]),clampi(int(a[2]),0,9),clampi(int(a[3]),0,7),clampi(int(a[4]),0,3),clampi(int(a[5]),0,7),lk,a[7].map(func(x): return clampi(int(x),0,3) if x is int or x is float else 0),a[8].map(func(x): return clampi(int(x),0,15) if x is int or x is float else 0),[str(a[9][0]).left(24),str(a[9][1]).left(24),clampi(a[9][2],0,Company.LOGOS.size()-1),clampi(a[9][3],0,G.PAINT.size()-1)]]; e["dirty"] = true; peers[id] = e
+	var e: Dictionary = peers.get(id,{"st":[],"t":0}); e["info"] = [str(a[0]).left(16),str(a[1]),clampi(int(a[2]),0,9),clampi(int(a[3]),0,7),clampi(int(a[4]),0,3),clampi(int(a[5]),0,7),lk,range(10).map(func(k): return clampi(int(a[7][k]),0,3 if k < 5 else 10 if k < 7 else 16) if k < a[7].size() and (a[7][k] is int or a[7][k] is float) else 0),a[8].map(func(x): return clampi(int(x),0,15) if x is int or x is float else 0),[str(a[9][0]).left(24),str(a[9][1]).left(24),clampi(a[9][2],0,Company.LOGOS.size()-1),clampi(a[9][3],0,G.PAINT.size()-1)]]; e["dirty"] = true; peers[id] = e
 @rpc("any_peer","unreliable_ordered") func _state(a: Array) -> void:
 	var id := multiplayer.get_remote_sender_id(); if a.size() != 15 or not a[0] is Vector3 or not a[0].is_finite() or not a[5] is Vector3 or not a[5].is_finite() or not peers.has(id): return
 	for k in [1,3,4,6,7,8,9,10,11,12,13,14]: if not (a[k] is float or a[k] is int) or not is_finite(a[k]): return

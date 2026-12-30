@@ -25,7 +25,7 @@ static func shadow_mat() -> StandardMaterial3D:
 	return MT["sh"]
 func setup(pid: String, col: Color, wheel := 0, stripe := 0, plate := 0) -> CarVis:
 	for c in get_children(): c.free()
-	op = null; swheel = null; dials.clear(); remove_meta("sides"); remove_meta("cab"); wheels.clear(); rider = null; fork = null; id = pid; spec = SPEC[id]; bike = spec.get("bike",0) > 0; heavy = spec.has("heavy"); body = Node3D.new(); add_child(body)
+	tn = []; op = null; swheel = null; dials.clear(); remove_meta("sides"); remove_meta("cab"); wheels.clear(); rider = null; fork = null; id = pid; spec = SPEC[id]; bike = spec.get("bike",0) > 0; heavy = spec.has("heavy"); body = Node3D.new(); add_child(body)
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/paint.gdshader"); lamp = ShaderMaterial.new(); lamp.shader = load("res://shaders/lamp.gdshader")
 	mat.set_shader_parameter("env",env()); lamp.set_shader_parameter("env",env())
 	mat.set_shader_parameter("car",0.0 if bike or heavy else 1.0)
@@ -54,7 +54,7 @@ func cabin() -> void: # see-through glass and a simple interior, only for the ve
 	if heavy: Heavy.cabin(self); return
 	set_meta("cab",1); var g := ShaderMaterial.new(); g.shader = load("res://shaders/glass_clear.gdshader"); g.set_shader_parameter("env",env()); g.set_shader_parameter("belt",spec.belt)
 	for m in body.get_children(): if m is MeshInstance3D and m.mesh is ArrayMesh and m.mesh == res("car_"+id): for s in m.mesh.get_surface_count(): if int(m.mesh.surface_get_name(s)) == 1: m.set_surface_override_material(s,g)
-	var b := ML.MB.new(); var c := Color(0.045,0.045,0.05); var up: Color = {2:Color(0.36,0.20,0.12),4:Color(0.30,0.24,0.18),3:Color(0.10,0.03,0.03)}.get(int(G.car(id).get("k",0)),Color(0.12,0.12,0.13)); var w: float = spec.W*0.80; var by: float = spec.belt-0.16; var z0: float = spec.d1-0.05; var z1: float = minf(spec.L*0.5-0.45,spec.d3+0.35)
+	var b := ML.MB.new(); var c := Color(0.045,0.045,0.05); var up: Color = {2:Color(0.36,0.20,0.12),4:Color(0.30,0.24,0.18),3:Color(0.10,0.03,0.03)}.get(int(G.car(id).get("k",0)),Color(0.12,0.12,0.13)); up = tint(5,up); c = tint(6,c); var w: float = spec.W*0.80; var by: float = spec.belt-0.16; var z0: float = spec.d1-0.05; var z1: float = minf(spec.L*0.5-0.45,spec.d3+0.35)
 	b.bx(Vector3(0,0.36,(z0+z1)*0.5),Vector3(w,0.14,z1-z0),c)
 	# dashboard: one curved profile from the windscreen to the knees, raised in front of the driver
 	var D := []; var prof := [[-0.10,-0.06],[0.01,0.06],[0.05,0.20],[0.02,0.285],[-0.05,0.31],[-0.13,0.29],[-0.17,0.24],[-0.36,0.20]]
@@ -101,7 +101,21 @@ func set_rider(lk, lo := false) -> void: # look dictionary, or null for an empty
 		rider = Human.new().setup(lk,lo); rlook = lk; body.add_child(rider); rider.ride(true); rider.pose_bike(spec)
 	rider.visible = true
 var lower := 0.0; var wing: MeshInstance3D; static var tail := {}
+var tn := [] # tuning: 0 engine 1 brakes 2 ride 3 wing 4 tyres 5 seats 6 cabin 7 door sticker 8 bonnet sticker 9 rear sticker
+const SEATC := [Color(0.05,0.05,0.055),Color(0.36,0.20,0.12),Color(0.55,0.42,0.28),Color(0.62,0.60,0.56),Color(0.42,0.02,0.03),Color(0.02,0.09,0.34),Color(0.03,0.22,0.12),Color(0.70,0.33,0.02),Color(0.22,0.05,0.30),Color(0.20,0.21,0.23)] # chosen as number 1..10, 0 is what the maker fitted
+func tint(k: int, d: Color) -> Color: var i := int(tn[k]) if tn.size() > k else 0; return SEATC[i-1] if i > 0 and i <= SEATC.size() else d
+func stickers() -> void:
+	var s := func(k: int) -> float: return float(tn[k]) if tn.size() > k else 0.0
+	if tn.size() < 10 or s.call(7)+s.call(8)+s.call(9) < 0.5: return
+	mat.set_shader_parameter("stk",load("res://tex/stickers.png")); var hl: float = spec.L*0.5
+	if bike: return
+	if heavy: # a cab side or the flank of a bus, and the rear flank
+		var bus: bool = spec.kind == "bus"; var y: float = (0.42+spec.belt)*0.5+0.05; mat.set_shader_parameter("sta",Vector4(-hl*0.30 if bus else float(spec.d2)+0.34,y if bus else spec.belt+0.22,minf(1.3,spec.belt-0.5) if bus else 0.85,s.call(7)))
+		mat.set_shader_parameter("stb",Vector4(hl*0.42 if bus else hl*0.35,y if bus else spec.H*0.72,minf(1.3,spec.belt-0.5) if bus else 1.0,s.call(9))); return
+	var h: float = spec.belt-0.36; mat.set_shader_parameter("sta",Vector4((spec.d1+spec.d2)*0.5+0.02,0.36+h*0.5,minf(0.60,h*0.98),s.call(7))); mat.set_shader_parameter("stb",Vector4(hl-0.42,spec.belt-0.10,0.27,s.call(9)))
+	mat.set_shader_parameter("stc",Vector4((-hl+0.42+spec.hood)*0.5,0,minf(0.72,(spec.hood+hl-0.42)*0.92),s.call(8)))
 func tune(t: Array) -> void: # engine, brakes, ride height, wing
+	tn = t; stickers()
 	lower = 0.0 if bike or heavy else -0.022*int(t[2]); if wing and is_instance_valid(wing): wing.queue_free()
 	wing = null; if bike or heavy: return
 	body.position.y = lower; var n := int(t[3]); if n == 0: return

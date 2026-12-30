@@ -16,6 +16,8 @@ func _part(n: String, par: Node3D) -> MeshInstance3D:
 	for s in i.mesh.get_surface_count(): i.set_surface_override_material(s,[mat,CarVis.shmat("glass"),CarVis.shmat("trim"),lamp][int(i.mesh.surface_get_name(s))])
 	return i
 func paint(c: Color) -> void: mat.set_shader_parameter("paint",c)
+const DES := [["سادة","Uni","Plain"],["شريط سفلي","Bande basse","Lower band"],["موجة","Vague","Wave"],["مائل","Diagonale","Diagonal"],["زليج","Zellige","Zellige tiles"],["جبال","Montagnes","Mountains"],["علم الطريق","Damier","Chequers"]]
+func design(k: int, c: Color) -> void: mat.set_shader_parameter("tdes",k if id in ["tbox","treefer","tcont"] else 0); mat.set_shader_parameter("tcol",c)
 func livery(txt: String, sub := "", c := Color.WHITE) -> void: # name of the company on both sides and at the rear
 	for q in liv: q.queue_free()
 	liv.clear(); if txt == "" or not id in ["tbox","treefer","tcont","ttank"]: return

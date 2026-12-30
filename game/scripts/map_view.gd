@@ -86,12 +86,13 @@ func _draw() -> void:
 		if r.size() > 1: draw_polyline(r,Color(1,1,1,0.8),10,true); draw_polyline(r,R[1],6,true)
 	for g in W.gates(): UI.ico(self,"road",w2s(Vector2(g[0].x,g[0].z)),12,UI.GRN.lightened(0.3))
 	_pois(full)
+	if P.tr and P.tr.fl: for q in P.tr.fl.pos: var fp := w2s(Vector2(q[0].x,q[0].z)); draw_circle(fp,12,Color(0.02,0.05,0.12)); UI.ico(self,"bus" if int(G.car(q[1]).k) == 7 else "truck",fp,9,UI.YEL); if z > 0.05: _tx(q[2],fp+Vector2(0,27),14,UI.YEL)
 	if P.beacon.visible: UI.ico(self,"pin",w2s(Vector2(P.target.x,P.target.z))+Vector2(0,-14),17,UI.RED)
 	for id in P.remotes: if P.remotes[id].tag.visible: var t: Vector3 = P.remotes[id].tag.position; draw_circle(w2s(Vector2(t.x,t.z)),7,Color(0.75,0.45,1)); _tx(P.remotes[id].tag.text,w2s(Vector2(t.x,t.z))+Vector2(0,24),14)
 	if not P.driving: var cp := w2s(Vector2(P.pos.x,P.pos.z)); draw_circle(cp,14,Color.WHITE); draw_circle(cp,12.5,UI.BLU); UI.ico(self,"moto" if P.car.bike else "car",cp,9,Color.WHITE)
 	var m := P.me_pos(); var pp := w2s(Vector2(m.x,m.z)); var f := P.fwd(P.yaw if P.driving else P.hyaw); var a2 := Vector2(f.x,f.z); var s := Vector2(-a2.y,a2.x); draw_circle(pp,15,Color(0,0,0,0.5)); draw_colored_polygon(PackedVector2Array([pp+a2*14,pp-a2*9+s*9,pp-a2*4,pp-a2*9-s*9]),Color(0.2,1,0.45)); draw_rect(Rect2(Vector2.ZERO,size),UI.YEL,false,3)
 	if not sel.is_empty() and sel.r == G.region: UI.ico(self,"pin",w2s(Vector2(sel.p.x,sel.p.z))+Vector2(0,-16),20,UI.PUR.lightened(0.2))
-	if W.geo: draw_string_outline(UI.font(),Vector2(12,18),"© OpenStreetMap contributors · Overture Maps Foundation",HORIZONTAL_ALIGNMENT_LEFT,-1,12,4,Color(1,1,1,0.6)); draw_string(UI.font(),Vector2(12,18),"© OpenStreetMap contributors · Overture Maps Foundation",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color(0.05,0.08,0.15))
+	if W.geo: draw_string_outline(UI.font(),Vector2(12,18),"© OpenStreetMap contributors · Overture Maps Foundation · Google Open Buildings",HORIZONTAL_ALIGNMENT_LEFT,-1,12,4,Color(1,1,1,0.6)); draw_string(UI.font(),Vector2(12,18),"© OpenStreetMap contributors · Overture Maps Foundation · Google Open Buildings",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color(0.05,0.08,0.15))
 	var km := W.scale_km; for d in [50.0,100.0,200.0,500.0,1000.0,2000.0,5000.0,10000.0,50000.0,100000.0]: # scale bar
 		var w: float = d/km*z; if w > 60 or d == 100000.0: var y := size.y-14; draw_rect(Rect2(Vector2(size.x-w-20,y-5),Vector2(w,5)),Color(0.03,0.06,0.14)); _tx("%d m"%int(d) if d < 1000 else "%d km"%int(d/1000),Vector2(size.x-w/2-20,y-10),14); break
 func _pois(full: bool) -> void: # the closer the map, the more it tells; names never pile up

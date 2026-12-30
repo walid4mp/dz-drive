@@ -46,11 +46,11 @@ func studio() -> void:
 	CarVis.set_studio(true)
 	stage = Node3D.new(); stage.position = Vector3(0,-400,0); add_child(stage); var b := ML.MB.new(); b.loft(Transform3D(),[[0,3.4,3.4],[0.14,3.4,3.4],[0.14,0.1,0.1]],48,Color(0.10,0.12,0.17)); b.loft(Transform3D(),[[-0.02,40,40],[-0.02,0.1,0.1]],40,Color(0.055,0.075,0.12)); stage.add_child(_m(b.commit(ArrayMesh.new(),ML.std("floor",Color.WHITE,0.25,0.35))))
 	var e := ML.MB.new(); e.loft(Transform3D(),[[0.15,3.32,3.32],[0.15,3.22,3.22]],64,Color(0.35,0.75,1.0)); e.loft(Transform3D(),[[0.0,4.6,4.6],[0.0,4.52,4.52]],64,Color(1,0.75,0.15)); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true
-	for k in 14: var a := TAU*k/14; var o := Vector3(cos(a)*13,2.6,sin(a)*13); e.box(Transform3D(Basis(Vector3.UP,-a),o),Vector3(0.08,5.2,0.10),Color(0.20,0.55,1.0) if k%2 else Color(1,0.72,0.12))
+	for k in 14: var a := TAU*k/14; var o := Vector3(cos(a)*31,6.0,sin(a)*31); e.box(Transform3D(Basis(Vector3.UP,-a),o),Vector3(0.16,12.0,0.20),Color(0.20,0.55,1.0) if k%2 else Color(1,0.72,0.12))
 	stage.add_child(_m(e.commit(ArrayMesh.new(),m))); var w := ML.MB.new(); var R := []
 	for y in 2:
 		var row := PackedVector3Array()
-		for k in 41: row.append(Vector3(cos(TAU*k/40)*14,y*9.0-0.1,sin(TAU*k/40)*14))
+		for k in 41: row.append(Vector3(cos(TAU*k/40)*39,y*22.0-0.1,sin(TAU*k/40)*39))
 		R.append(row)
 	w.grid(R,-1.0,Color.WHITE,[],[Color(0.10,0.17,0.30),Color(0.02,0.04,0.09)]); var wm := StandardMaterial3D.new(); wm.vertex_color_use_as_albedo = true; wm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; wm.cull_mode = BaseMaterial3D.CULL_DISABLED; wm.disable_fog = true; stage.add_child(_m(w.commit(ArrayMesh.new(),wm)))
 	for k in [[Vector3(4,5,6),Color(1,0.95,0.88),6.5],[Vector3(-5,4,4),Color(0.7,0.85,1),4.8],[Vector3(0,6,-3),Color(1,1,1),3.0]]: var l := OmniLight3D.new(); l.position = k[0]; l.light_color = k[1]; l.light_energy = k[2]; l.omni_range = 16; stage.add_child(l)
@@ -73,7 +73,7 @@ func _orbit(dt: float) -> void:
 	var o := stage.position
 	if showcar and showcar.visible:
 		if inside and not showcar.bike: # driver's seat
-			var s: Dictionary = showcar.spec; showcar.rotation.y = spin; P.cam.global_transform = Transform3D(showcar.global_basis*Basis(Vector3.UP,ob.x)*Basis(Vector3.RIGHT,clampf(0.14-ob.y,-0.7,0.6)-0.16),showcar.global_transform*(showcar.seat_at(0)+Vector3(0.1*sin(ob.x),1.20,0.10))); P.cam.fov = 72.0/clampf(ob.z,0.8,2.2); return
+			var bk := smoothstep(1.4,2.3,absf(ob.x)); showcar.rotation.y = spin; P.cam.global_transform = Transform3D(showcar.global_basis*Basis(Vector3.UP,ob.x)*Basis(Vector3.RIGHT,clampf(0.14-ob.y,-0.7,0.6)-0.16),showcar.global_transform*(showcar.seat_at(0)+Vector3(0.1*sin(ob.x)+0.22*bk,1.20+0.12*bk,0.10-0.42*bk))); P.cam.fov = 72.0/clampf(ob.z,0.8,2.2); return
 		idle_t += dt; if idle_t > 3.0 and not inside: spin += dt*0.35
 		showcar.rotation.y = spin+ob.x; P.cam.fov = (21.0 if showcar.bike else (32.0 if showcar.id in ["sahra","djurdjura","bahdja","hilux","rrsport","rs6","cclass"] else 28.0))/ob.z; var h: float = 0.55 if scr == "garage" else 0.75; if showcar.bike: h += 0.1
 		var far := 10.2; if showcar.heavy: far = 9.0+showcar.spec.L*1.35; h = 1.35 if scr == "garage" else 1.7
@@ -82,6 +82,9 @@ func _orbit(dt: float) -> void:
 	elif showit and showit.visible:
 		idle_t += dt; if idle_t > 3.0: spin += dt*0.5
 		showit.rotation.y = spin+ob.x; P.cam.fov = 20.0/ob.z; P.cam.look_at_from_position(o+Vector3(0,1.2+3.0*sin(ob.y),3.0*cos(ob.y)),o+Vector3(0,1.1,0))
+	elif showtl and is_instance_valid(showtl):
+		idle_t += dt; if idle_t > 3.0: spin += dt*0.35
+		var B := Basis(Vector3.UP,spin+ob.x); showtl.transform = Transform3D(B,Vector3(0,0.14,0)-B*Vector3(0,0,5.2)); P.cam.fov = 30.0/ob.z; P.cam.look_at_from_position(o+Vector3(0,2.3+27.0*sin(ob.y-0.04),27.0*cos(ob.y-0.04)),o+Vector3(0,2.0,0))
 func _pad(c: Control) -> void: # empty screen area that reads the drag; sits under every button
 	var g := Control.new(); g.layout_direction = Control.LAYOUT_DIRECTION_LTR; g.mouse_filter = Control.MOUSE_FILTER_STOP; UI.put(c,g,[0,0,1,1],[0,0,0,0]); c.move_child(g,0); g.gui_input.connect(_drag)
 func _drag(e: InputEvent) -> void:
@@ -98,6 +101,7 @@ func _span() -> float: var v := fing.values(); return v[0].distance_to(v[1]) if 
 func _turn(d: Vector2) -> void: idle_t = 0.0; ob.x = wrapf(ob.x+d.x*(0.008 if not inside or (showcar and showcar.bike) else 0.005),-PI,PI); ob.y = clampf(ob.y+d.y*0.004,0.02 if not inside else -0.7,1.1)
 var _ft := 0.0; var _fn := 0
 func _process(dt: float) -> void:
+	ht -= dt; if ht < 0: ht = 1.0; if P and P.active: Rental.tick(P)
 	# drop quality one step when the phone cannot keep up
 	if scr == "game" and int(G.s.q) > 0 and OS.has_feature("mobile"):
 		_ft += dt; _fn += 1
@@ -108,7 +112,7 @@ func _process(dt: float) -> void:
 	if stage: _orbit(dt)
 	if showme and showme.visible: showme.animate(dt,0,0)
 # ------------------------------------------------------------ garage
-var gback := Callable(); var gfil := -1 # filter: -1 all, 0-5 kinds, 6 favourites
+var rental := Rental.new(self); var ht := 0.0; var gback := Callable(); var gfil := -1 # filter: -1 all, 0-5 kinds, 6 favourites
 func _gout() -> void:
 	inside = false; dopen = false
 	if gback.is_valid(): gback.call()
@@ -117,6 +121,7 @@ func openshop(k: String) -> void: # a WHSTO shop in the street: the same screens
 	freeze(); _ingame = true; hud.visible = false; gback = func(): hud.visible = true; G.save(); gback = Callable(); unstage(); P.refresh(); _ingame = false; resume()
 	match k:
 		"show": gfil = -1; garage()
+		"rent": var here := P.shops.L.filter(func(q): return q.k == "rent"); rental.open(here[0] if here.size() > 0 else {})
 		"moto":
 			gfil = 5; for q in G.CARS.size(): if int(G.CARS[q].k) == 5 and (not G.car(G.s.car).id in CarVis.SPEC or not CarVis.SPEC[G.s.car].has("bike")): sel = q; break
 			if CarVis.SPEC[G.s.car].has("bike"): garage()
@@ -174,16 +179,32 @@ func swatches(par: Control, cols: Array, curv: int, cb: Callable, n := 5) -> voi
 func opts(par: Control, names: Array, curv: int, cb: Callable, n := 4, w := 70.0) -> void:
 	var g := GridContainer.new(); g.columns = n; g.add_theme_constant_override("h_separation",8); g.add_theme_constant_override("v_separation",8); par.add_child(g)
 	for k in names.size(): g.add_child(UI.btn(str(names[k]),UI.BLU if k == curv else Color(0.10,0.16,0.29),func(): cb.call(k),"",Vector2(w,46),19,0.0))
+func stickers(par: Control, curv: int, cb: Callable) -> void: # 0 is no sticker, then the 16 drawings of the sheet
+	var g := GridContainer.new(); g.columns = 6; g.add_theme_constant_override("h_separation",6); g.add_theme_constant_override("v_separation",6); par.add_child(g)
+	for k in 17:
+		var b := UI.btn("",UI.BLU if k == curv else Color(0.16,0.22,0.34),func(): cb.call(k),"x" if k == 0 else "",Vector2(56,52),16,0.0); g.add_child(b); if k == 0: continue
+		var a := AtlasTexture.new(); a.atlas = load("res://tex/stickers.png"); a.region = Rect2(((k-1)%4)*256,((k-1)/4)*256,256,256); var t := TextureRect.new(); t.texture = a; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.set_anchors_preset(Control.PRESET_FULL_RECT); t.offset_left = 5; t.offset_top = 3; t.offset_right = -5; t.offset_bottom = -3; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(t)
+var cusid := ""
 func custom() -> void:
-	scr = "custom"; inside = false; dopen = false; var id: String = G.CARS[sel].id; var o: Dictionary = G.s.own[id]; var c := frame(G.t("custom"),"gear",func(): G.save(); P.refresh(); garage() if G.s.car == id else _garage()); _pad(c); show_car(id,o); var set1 := func(k: String, i: int, n: int): _do(G.pay(n if i != int(o[k]) else 0),func(): o[k] = i; custom())
+	scr = "custom"; if cusid != G.CARS[sel].id: inside = false; cusid = G.CARS[sel].id
+	dopen = false; var id: String = G.CARS[sel].id; var o: Dictionary = G.s.own[id]; var c := frame(G.t("custom"),"gear",func(): G.save(); P.refresh(); garage() if G.s.car == id else _garage()); _pad(c); show_car(id,o); var set1 := func(k: String, i: int, n: int): _do(G.pay(n if i != int(o[k]) else 0),func(): o[k] = i; custom())
 	var tn := func(k: int, i: int, n: int): _do(G.pay(n if i != int(o.t[k]) and i > 0 else 0),func(): o.t[k] = i; custom())
-	P.cam.h_offset = 1.5; var p := UI.panel(); var v := UI.vb(7); p.add_child(v); head(v,"paint",800); swatches(v,G.PAINT,int(o.c),func(i): set1.call("c",i,800)); var S := G.t("stock"); var bike: bool = CarVis.SPEC[id].has("bike")
+	P.cam.h_offset = 0.35 if inside and not showcar.bike else 1.5; var p := UI.panel(); var v := UI.vb(7); p.add_child(v); head(v,"paint",800); swatches(v,G.PAINT,int(o.c),func(i): set1.call("c",i,800)); var S := G.t("stock"); var bike: bool = CarVis.SPEC[id].has("bike")
 	if CarVis.SPEC[id].has("heavy"): head(v,"wheels",2500); opts(v,["1","2","3","4"],int(o.w)%4,func(i): set1.call("w",i,2500),4,72); head(v,"stripes",600); opts(v,["0","1","2","3"],int(o.s),func(i): set1.call("s",i,600)) # no wings or lowered springs on trucks and buses
 	elif not bike:
 		head(v,"wheels",2500); opts(v,["1","2","3","4","5","6","7","8"],int(o.w),func(i): set1.call("w",i,2500),4,72); head(v,"wing",1800); opts(v,[S,"1","2","3"],int(o.t[3]),func(i): tn.call(3,i,1800)); head(v,"susp",2200); opts(v,[S,"-2","-4","-6"],int(o.t[2]),func(i): tn.call(2,i,2200)); head(v,"stripes",600); opts(v,["0","1","2","3"],int(o.s),func(i): set1.call("s",i,600))
 	head(v,"tyres",1600); opts(v,["ty0","ty1","ty2","ty3"].map(func(q): return G.t(q)),int(o.t[4]),func(i): tn.call(4,i,1600),4,76); head(v,"engine",6000); opts(v,[S,"+1","+2","+3"],int(o.t[0]),func(i): tn.call(0,i,6000)); head(v,"brake",3000); opts(v,[S,"+1","+2","+3"],int(o.t[1]),func(i): tn.call(1,i,3000))
+	if not bike:
+		head(v,"seatc",1500); swatches(v,[CarVis.SEATC[0].lerp(Color.WHITE,0.35)]+CarVis.SEATC,int(o.t[5]),func(i): inside = true; ob = Vector3(2.55,0.12,1); tn.call(5,i,1500),6); head(v,"cabc",1500); swatches(v,[CarVis.SEATC[0].lerp(Color.WHITE,0.35)]+CarVis.SEATC,int(o.t[6]),func(i): inside = true; ob = Vector3(-0.25,0.10,1); tn.call(6,i,1500),6)
+		for k in [7,8,9]: if k != 8 or not CarVis.SPEC[id].has("heavy"): head(v,"st%d"%k,400); stickers(v,int(o.t[k]),func(i): inside = false; tn.call(k,i,400))
 	if not bike: head(v,"plate",300); opts(v,["001","213","016","031","025","047","023","777"],int(o.p),func(i): set1.call("p",i,300))
 	_rightp(c,p,90,-14,-400)
+var showtl: Trailer
+func show_trailer(C: Dictionary) -> void: # the company's trailer on the turntable
+	scr = "trailer"; studio(); W.env.fog_enabled = false; for q in [showcar,showme,showit]: if q: q.visible = false
+	if showtl and is_instance_valid(showtl): showtl.queue_free()
+	showtl = Trailer.new().setup("tbox",G.PAINT[int(C.col)],1); stage.add_child(showtl); showtl.position = Vector3(0,0.14,-5.2); showtl.livery(str(C.name),""); showtl.logo(int(C.logo)); showtl.design(int(C.get("td",0)),G.PAINT[int(C.get("tc",0))]); P.cam.h_offset = 0.0; idle_t = 0.0; _orbit(0.0)
+	var c := frame(str(C.name),"truck",func(): showtl.queue_free(); showtl = null; work.ctab = 3; work.desk(work.ing,3)); _pad(c); var h := UI.hb(8); UI.put(c,h,[0.5,1,0.5,1],[-560,-70,560,-16]); for k in Trailer.DES.size(): h.add_child(UI.btn(G.tr3(Trailer.DES[k]),UI.BLU if k == int(C.get("td",0)) else Color(0.10,0.16,0.29),func(): C.td = k; G.save(); show_trailer(C),"",Vector2(152,48),17))
 func _rightp(c: Control, p: Control, top: float, bot: float, w: float) -> ScrollContainer: var h := Control.new(); h.layout_direction = Control.LAYOUT_DIRECTION_LTR; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.put(c,h,[0,0,1,1],[0,0,0,0]); var s := ScrollContainer.new(); s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; s.layout_direction = dirn(); UI.put(h,s,[1,0,1,1],[w-20,top,-24,bot]); p.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.add_child(p); return s
 # ------------------------------------------------------------ character
 var wtab := 0; var keepscroll := 0

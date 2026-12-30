@@ -105,6 +105,9 @@ func _bus() -> void:
 	var x := 16.6; var sy := gy(x,-13); b.bx(Vector3(x,sy+2.6,-13),Vector3(0.5,5.2,0.5),NAVY); b.bx(Vector3(x,sy+5.0,-13),Vector3(0.6,2.2,2.6),NAVY); b.bx(Vector3(x,sy+3.85,-13),Vector3(0.64,0.1,2.64),GOLD); circ(x,-13,0.4)
 	for e in [-1,1]: txt("BUS",Vector3(x+e*0.32,sy+5.3,-13),0.85,Color.WHITE,300,e*PI*0.5); txt(str(s.n[0]),Vector3(x+e*0.32,sy+4.4,-13),0.42,GOLD,200,e*PI*0.5)
 	add(b,ML.std("shop",Color.WHITE,0.7),1400); logo(Vector3(-11.5,H+1.2,4.6),3.4); txt("محطة الحافلات · "+str(s.n[0]),Vector3(6.0,H-0.55,4.9),0.80,NAVY,420); txt("GARE ROUTIÈRE · "+str(s.n[1]).to_upper(),Vector3(-6.0,H-0.55,4.9),0.62,NAVY,420)
+	var B := Node3D.new(); B.position = Vector3(-6.6,fl+3.05,4.55); add_child(B); var bb := ML.MB.new(); bb.bx(Vector3(-6.6,fl+3.05,4.72),Vector3(7.2,2.3,0.16),Color(0.02,0.03,0.05)); bb.bx(Vector3(-6.6,fl+4.28,4.70),Vector3(7.4,0.12,0.24),GOLD); add(bb,ML.std("shop",Color.WHITE,0.7),400)
+	txt("المغادرات · DÉPARTS",Vector3(2.0,0.92,0),0.26,GOLD,90,PI,B); txt("--:--",Vector3(-3.0,0.92,0),0.30,Color.WHITE,90,PI,B); for q in 6: for e in 3: txt("",Vector3([3.0,1.9,-1.3][e],0.55-q*0.29,0),0.22,[GOLD,Color(0.5,1,0.6),Color.WHITE][e],70,PI,B)
+	bd = B
 	man(Vector3(3.0,fl+0.03,4.4),0.2,2,0,1); man(Vector3(-14.0,gy(-14,-0.4)+0.19,-0.4),0.3)
 func _rest() -> void: # rest area: truck park, cafe and restaurant, prayer room, picnic tables
 	fl = -1e9; for x in [-15.0,0.0,15.0]: for z in [5.0,13.0]: fl = maxf(fl,gy(x,z))
@@ -122,4 +125,10 @@ func _rest() -> void: # rest area: truck park, cafe and restaurant, prayer room,
 	var sy := gy(15.5,-13.5); for e in [-1,1]: b.bx(Vector3(15.5+e*1.6,sy+1.2,-13.5),Vector3(0.14,2.6,0.14),Color(0.4,0.41,0.43)); circ(15.5+e*1.6,-13.5,0.2)
 	b.bx(Vector3(15.5,sy+3.2,-13.5),Vector3(4.6,2.3,0.2),Color(0.03,0.28,0.66)); add(b,ML.std("shop",Color.WHITE,0.7),1400); for e in [0,PI]: var N := Node3D.new(); N.position = Vector3(15.5,sy+3.2,-13.5); N.rotation.y = e; add_child(N); txt("استراحة "+str(s.n[0]),Vector3(0,0.55,-0.12),0.62,Color.WHITE,260,PI,N); txt("AIRE DE REPOS",Vector3(0,-0.15,-0.12),0.42,Color.WHITE,220,PI,N); txt("P  PL · CAFÉ",Vector3(0,-0.72,-0.12),0.40,GOLD,200,PI,N)
 	txt("مقهى ومطعم المسافر  ·  CAFÉ RESTAURANT",Vector3(-3,H-0.55,6.04),0.6,GOLD,320); man(Vector3(-3.6,fl+0.03,4.0),0.1,2,0,1)
-func tick(dt: float) -> void: for q in staff: q[0].animate(dt,0.0,q[1])
+var J: Jobs; var bd: Node3D; var bl := []; var bt := 0.0
+func tick(dt: float) -> void:
+	for q in staff: q[0].animate(dt,0.0,q[1])
+	bt -= dt; if bd == null or bt > 0: return
+	bt = 5.0; if J == null: return
+	if bl.is_empty(): bl = J.bus.offers(s)
+	var L := Timetable.board(bl,6); bd.get_child(1).text = Timetable.hm(Timetable.now()); for q in L.size(): var c: Dictionary = L[q][1]; var n: String = str(c.to.n[0]) if c.to.has("n") else Jobs.city_of(c.to.w,c.to.id)[0] if c.to.w != W.id else Jobs.site_name(c.to.w,c.to.id)[0]; for e in 3: bd.get_child(2+q*3+e).text = [Timetable.hm(L[q][0]),str(c.no),n.left(22)][e]

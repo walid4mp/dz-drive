@@ -15,7 +15,7 @@ static func clear_glass(c: CarVis) -> ShaderMaterial:
 static func cabin(c: CarVis) -> void:
 	c.set_meta("cab",1); var g := clear_glass(c); for m in c.body.get_children(): if m is MeshInstance3D and m.has_meta("main"): m.free()
 	var fix := func(m: MeshInstance3D): for s in m.mesh.get_surface_count(): if int(m.mesh.surface_get_name(s)) == 1: m.set_surface_override_material(s,g)
-	fix.call(c._part("op_"+c.id,c.body)); var i := c._part("in_"+c.id,c.body); i.visibility_range_end = 60; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var o := Heavy.new(); o.car = c; c.body.add_child(o); c.op = o
+	fix.call(c._part("op_"+c.id,c.body)); var i := c._part("in_"+c.id,c.body); _tint(c,i); i.visibility_range_end = 60; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var o := Heavy.new(); o.car = c; c.body.add_child(o); c.op = o
 	for k in c.spec.drs.size():
 		var d: Array = c.spec.drs[k]; var p := Node3D.new(); p.position = Vector3(d[0],0,d[1]); c.body.add_child(p); fix.call(c._part("dr_%s_%s"%[c.id,("%d"%k) if c.spec.kind != "bus" else Heavy.busdoor(c.spec,k)],p)); o.dr.append(p); o.dw.append(0.0); o.da.append(0.0); o.dt.append(0.0)
 	for k in c.spec.get("bdr",[]).size(): var d: Array = c.spec.bdr[k]; var p := Node3D.new(); p.position = Vector3(d[0],0,d[1]); c.body.add_child(p); c._part("bd_%s_%d"%[c.id,k],p); o.cargo.append(p)
@@ -23,6 +23,10 @@ static func cabin(c: CarVis) -> void:
 	for q in c.spec.gq.size():
 		var a: Array = c.spec.gq[q]; var dm := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(a[3],a[4]); dm.mesh = qm; var mt := StandardMaterial3D.new(); mt.albedo_texture = load("res://tex/dash.png"); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.uv1_scale = Vector3(0.5,1,1); mt.uv1_offset = Vector3(0.5*q,0,0); dm.material_override = mt; dm.position = Vector3(a[0],a[1],a[2]); dm.basis = Basis(Vector3.UP,a[6])*Basis(Vector3.RIGHT,a[5]); dm.visibility_range_end = 10; c.body.add_child(dm); c.dials.append(dm)
 	o.set_process(false)
+static func _tint(c: CarVis, i: MeshInstance3D) -> void: # seats and dashboard in the colours of the owner
+	if c.tn.size() < 7 or int(c.tn[5])+int(c.tn[6]) == 0: return
+	var m: ShaderMaterial = CarVis.shmat("trim").duplicate(); m.set_shader_parameter("env",CarVis.env()); m.set_shader_parameter("seat_on",1.0 if int(c.tn[5]) > 0 else 0.0); m.set_shader_parameter("seat",c.tint(5,Color.BLACK)); m.set_shader_parameter("dash_on",1.0 if int(c.tn[6]) > 0 else 0.0); m.set_shader_parameter("dash",c.tint(6,Color.BLACK))
+	for s in i.mesh.get_surface_count(): if int(i.mesh.surface_get_name(s)) == 2: i.set_surface_override_material(s,m)
 static func busdoor(s: Dictionary, k: int) -> String: # doors are stored front to rear, one or two leaves each
 	var g := int(s.drs[k][4]); var n := 0; for q in k: if int(s.drs[q][4]) == g: n += 1
 	return "%d%d"%[g,n]

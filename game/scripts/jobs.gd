@@ -76,7 +76,7 @@ func restore() -> void: # after a contract is signed, a world is loaded or the v
 	if not on(): return
 	if J().t != "cargo": bus.restore(); return
 	var j := J(); if Trailer.SPEC.has(j.v) and trailer() == null:
-		var t := Trailer.new().setup(j.v,G.PAINT[int(j.c) if not int(j.own) else int(G.s.co.get("col",0))] if j.v != "ttank" else Color(0.8,0.82,0.85),int(j.c)%4); P.add_child(t); t.set_meta("job",1); t.livery(str(G.s.co.get("name","WHSTO LOGISTICS")) if int(j.own) else str(j.get("bn","WHSTO LOGISTICS")),G.tr3(Cargo.GOODS[j.g].n)); if int(j.own): t.logo(int(G.s.co.get("logo",0)))
+		var t := Trailer.new().setup(j.v,G.PAINT[int(j.c) if not int(j.own) else int(G.s.co.get("col",0))] if j.v != "ttank" else Color(0.8,0.82,0.85),int(j.c)%4); P.add_child(t); t.set_meta("job",1); t.livery(str(G.s.co.get("name","WHSTO LOGISTICS")) if int(j.own) else str(j.get("bn","WHSTO LOGISTICS")),G.tr3(Cargo.GOODS[j.g].n)); if int(j.own): t.logo(int(G.s.co.get("logo",0))); t.design(int(G.s.co.get("td",0)),G.PAINT[int(G.s.co.get("tc",0))])
 		elif j.has("bl"): t.logo(clampi(int(j.bl),0,Company.LOGOS.size()-1))
 		if int(j.st) >= 2:
 			if fits(G.s.car,j.v): P.rig.attach(t)
