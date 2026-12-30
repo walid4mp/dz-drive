@@ -1,0 +1,10 @@
+DZ DRIVE - WHSTO
+Map data: (c) OpenStreetMap contributors, Overture Maps Foundation. Available under the Open Database License (ODbL), openstreetmap.org/copyright. Processed into game tiles for this game.
+Terrain: Mapzen / AWS Terrain Tiles, built from SRTM, GMTED2010, ETOPO1 and other public elevation sources.
+People, clothes and hair: MakeHuman community assets, released under CC0 (packed by the vrm-avatar-maker project). Modified for this game.
+Street furniture: Kenney (kenney.nl), City Kit Commercial / Roads / Suburban and Furniture Kit, CC0. Recoloured and combined.
+Recorded sounds from OpenGameArt.org, all CC0: "Car sound effects pack (low quality)" (doors, trunk, engine start and stop), "Crash Collision" by qubodup, "Rain (loopable)".
+Font: Cairo, SIL Open Font License 1.1 (fonts/Cairo-OFL.txt).
+Engine: Godot Engine 4.5, MIT license.
+Vehicles, buildings, city, police livery, engine sounds, remaining effects and interface: made for this game. Police markings are invented and are not official emblems.
+"Golf" and "GTI" are names used by their trademark owner; this game is not affiliated with or endorsed by it.

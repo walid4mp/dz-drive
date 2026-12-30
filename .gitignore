@@ -1,0 +1,12 @@
+.godot/
+__pycache__/
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
+*password*
+*.parquet
+*.npy
+*.pkl
+.env*

@@ -1,0 +1,21 @@
+# مصادر الأصول وتراخيصها
+
+| الأصل | المصدر | الترخيص | ملاحظة |
+|---|---|---|---|
+| الطرق والمباني والأماكن (`oran/`، `dz/`) | OpenStreetMap عبر Overture Maps | ODbL | يجب إبقاء عبارة النسبة داخل اللعبة وفي المتجر. قاعدة البيانات المشتقة تبقى تحت ODbL |
+| الارتفاعات | Mapzen / AWS Terrain Tiles | مصادر عامة (SRTM وغيرها) مع ذكر المصدر | أُعيد أخذ العينات على شبكة 16 م |
+| الشخصيات والملابس (`human/`) | MakeHuman community | CC0 | معدّلة للهاتف |
+| الخط (`fonts/`) | Cairo | OFL 1.1 | نص الترخيص مرفق |
+| السيارات والدراجات (`veh/`) | مولّدة برمجيًا لهذا المشروع | ملك المشروع | بلا شعارات شركات |
+| الواجهات والنسيج (`tex/`) | مولّدة برمجيًا | ملك المشروع | |
+| أثاث الشوارع (`props/`) | kenney.nl: city-kit-commercial, city-kit-roads, city-kit-suburban, furniture-kit | CC0 (من ملف License.txt داخل كل حزمة) | دُمجت ولُوّنت بـ`scripts/bake_props.gd` |
+| `door, trunk, start_car, stop_car` | opengameart.org/content/car-sound-effects-pack-low-quality | CC0 | تسجيلات حقيقية |
+| `crash` | opengameart.org/content/crash-collision | CC0 | تسجيل |
+| `rain` | opengameart.org/content/rain-loopable | CC0 | حلقة 8 ثوانٍ |
+| باقي الأصوات ومنها دوران المحركات (`snd/`) | مولّدة برمجيًا | ملك المشروع | |
+| المحرك | Godot 4.5 | MIT | |
+
+## مواقع لم يؤخذ منها شيء
+- **Freesound:** تنزيل الملف الأصلي يحتاج حسابًا.
+- **Sketchfab:** البحث والتنزيل عبر واجهة على نطاق آخر ويحتاجان حسابًا.
+- **Quaternius:** حزم السيارات والمباني بأسلوب مبسّط لا يناسب نماذج اللعبة الحالية.

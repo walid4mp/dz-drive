@@ -1,0 +1,402 @@
+class_name GeoWorld extends World
+# Streamed world built from real map data (dz-tools/geo). "oran": 1:1 Oran. "dz": inter-wilaya highways, distances 1:10.
+const DIR := {"oran":"res://oran/","dz":"res://dz/"}
+var M: Dictionary; var HB: PackedByteArray; var CV: PackedByteArray; var X0 := 0.0; var Z0 := 0.0; var CE := 16.0; var NX := 0; var NZ := 0; var NCX := 0; var NCZ := 0; var CH := 256.0; var HI := 0.01
+var BB: PackedByteArray; var bo := 0; var pofs: PackedInt32Array; var pcs: PackedInt32Array
+var chunks := {}; var jobs := {}; var ccells := {}; var segs := {}; var R := 3; var cc := Vector2i(9999,9999); var far: MeshInstance3D; var farb: MultiMeshInstance3D; var farc := Vector2(1e9,1e9); var farjob := -1; var fres := []; var sea: MeshInstance3D
+var trees_at := {}; var places := []; var signs := {}; var cn := []; var tiles: PackedByteArray; var tix: PackedInt32Array; var tnx := 0; var tnz := 0; var tmpx := 2048.0; var local: Image; var lo := Vector2i(-9,-9); var over: Texture2D; var skipb := []
+var mroad: ShaderMaterial; var mbld: ShaderMaterial; var mland: ShaderMaterial; var pal: ArrayMesh; var tre: ArrayMesh; var cyp: ArrayMesh; var lam: ArrayMesh; var tnk: ArrayMesh; var ltm: Mesh; var mtx := Mutex.new(); var done := []
+static func rd(p: String) -> PackedByteArray: return FileAccess.get_file_as_bytes(p)
+static func unz(b: PackedByteArray, n: int) -> PackedByteArray: return b.decompress(n,FileAccess.COMPRESSION_DEFLATE)
+func hv(i: int, j: int) -> float: return HB.decode_u16(2*(clampi(j,0,NZ-1)*NX+clampi(i,0,NX-1)))*HI-50.0
+func terr(x: float, z: float) -> float:
+	var fx := clampf((x-X0)/CE,0,NX-1.001); var fz := clampf((z-Z0)/CE,0,NZ-1.001); var a := int(fx); var b := int(fz); fx -= a; fz -= b; var k := 2*(b*NX+a); var h10 := HB.decode_u16(k+2)*HI; var h01 := HB.decode_u16(k+2*NX)*HI
+	if fx+fz <= 1.0: var h00 := HB.decode_u16(k)*HI; return h00+(h10-h00)*fx+(h01-h00)*fz-50.0
+	var h11 := HB.decode_u16(k+2*NX+2)*HI; return h11+(h01-h11)*(1-fx)+(h10-h11)*(1-fz)-50.0
+func ground(x: float, z: float, _y := 999.0) -> float: return maxf(terr(x,z),-3.0)+0.03
+func cover(x: float, z: float) -> int: return CV[clampi(roundi((z-Z0)/CE),0,NZ-1)*NX+clampi(roundi((x-X0)/CE),0,NX-1)]
+func in_city(x: float, z: float) -> bool: return cover(x,z) in [1,7]
+func inside(p: Vector3) -> Vector3: return Vector3(clampf(p.x,X0+80,X0+(NX-1)*CE-80),p.y,clampf(p.z,Z0+80,Z0+(NZ-1)*CE-80))
+func ck(x: float, z: float) -> Vector2i: return Vector2i(floori((x-X0)/CH),floori((z-Z0)/CH))
+# ---------------------------------------------------------------- loading
+func build(rid: String) -> void:
+	id = rid; geo = true; P = CFG["oran"].duplicate(); P.g = 0.75; P.sky = "day"; var D: String = DIR[rid]; M = JSON.parse_string(FileAccess.get_file_as_string(D+"meta.json")); X0 = M.x0; Z0 = M.z0; CE = M.cell; NX = int(M.nx); NZ = int(M.nz); NCX = int(M.ncx); NCZ = int(M.ncz); CH = CE*16; HI = 1.0/M.hs; scale_km = M.scale
+	R = ([2,3,3] if rid == "oran" else [1,1,1])[int(G.s.q)]; _env(); env.fog_density = 0.00016; progress.emit(0.03); await get_tree().process_frame
+	HB = unz(rd(D+"h.bin"),NX*NZ*2); CV = unz(rd(D+"cover.bin"),NX*NZ); progress.emit(0.12); await get_tree().process_frame
+	var b := rd(D+"bld.bin"); BB = unz(b.slice(4),b.decode_s32(0)); bo = (NCX*NCZ+1)*4; b = rd(D+"roads.bin"); var raw := unz(b.slice(40),b.decode_s32(0)); var s := []; var o := 0
+	for k in 9: var n := b.decode_s32(4+k*4); s.append(raw.slice(o,o+n)); o += n
+	nodes = s[0].to_float32_array(); eab = s[1].to_int32_array(); eat = s[2]; enm = s[3].to_int32_array(); eof = s[4].to_int32_array(); ept = s[5].to_float32_array(); pofs = s[6].to_int32_array(); pcs = s[7].to_int32_array(); sig = s[8]; names = JSON.parse_string(FileAccess.get_file_as_string(D+"names.json")); progress.emit(0.2); await get_tree().process_frame
+	net_ready(); progress.emit(0.34); await get_tree().process_frame
+	var J: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(D+"places.json")); cn = J.get("cn",[])
+	for p in J.p:
+		if p[2] == "tree": var k := ck(p[3],p[4]); if not trees_at.has(k): trees_at[k] = []
+		if p[2] == "tree": trees_at[ck(p[3],p[4])].append(Vector2(p[3],p[4]))
+		else: places.append(p)
+	for q in J.get("sign",[]): var k := ck(q[0],q[1]); if not signs.has(k): signs[k] = []
+	for q in J.get("sign",[]): signs[ck(q[0],q[1])].append(q)
+	tiles = rd(D+"tiles.bin"); tnx = tiles.decode_s32(0); tnz = tiles.decode_s32(4); tix = tiles.slice(8,8+tnx*tnz*8).to_int32_array(); tmpx = 2048.0 if rid == "oran" else 8192.0; over = load(D+"map.webp"); local = Image.create(1024,1024,false,Image.FORMAT_RGB8); map_tex = ImageTexture.create_from_image(local); progress.emit(0.42); await get_tree().process_frame
+	_mats(); _spawnpt(); progress.emit(0.48); await get_tree().process_frame
+	sea = _mi(PlaneMesh.new(),false); sea.mesh.size = Vector2(60000,60000); sea.mesh.subdivide_depth = 8; sea.mesh.subdivide_width = 8; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/sea2.gdshader"); sea.material_override = sm; sea.position = Vector3(0,0,0)
+	far = MeshInstance3D.new(); far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far); farb = MultiMeshInstance3D.new(); farb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(farb)
+	Landmarks.build(self); await warm(spawn); progress.emit(1.0)
+func warm(p: Vector3) -> void: # finish everything around a point before showing it
+	tick(p); var n := maxi(1,jobs.size())
+	while jobs.size() > 0 or done.size() > 0 or farjob >= 0: progress.emit(0.5+0.48*(1.0-float(jobs.size())/n)); tick(p,8); await get_tree().process_frame
+func _spawnpt() -> void:
+	var p := Vector3(990,0,-280) if id == "oran" else Vector3.ZERO
+	if id == "dz":
+		for q in places: if q[2] == "gate" and int(q[5]) == G.from: p = Vector3(q[3],0,q[4])
+	if id == "oran" and G.from == 7: for q in gates(): p = q[0]; break
+	var e := near_edge(p,400.0); spawn = p; if e.is_empty(): return
+	var d: Vector2 = e.dir; var w: float = ew(e.e); var r := Vector2(-d.y,d.x)*(w*0.25 if eone(e.e) == 0 else 0.0); spawn = Vector3(e.p.x+r.x,0,e.p.y+r.y); spawn.y = ground(spawn.x,spawn.z); spawn_yaw = atan2(-d.x,-d.y); hill = Vector3(-1450,0,-400)
+func gates() -> Array: # [position, region index, name]
+	if id == "dz": return places.filter(func(q): return q[2] == "gate").map(func(q): return [Vector3(q[3],terr(q[3],q[4]),q[4]),int(q[5]),[q[0],q[1],q[1]]])
+	if gt.is_empty():
+		for t in [[Vector2(6500,11200),"شرق"],[Vector2(-9000,11000),"غرب"],[Vector2(12400,0),"شرق"]]:
+			var best := -1; var bd := 1e12
+			for e in ecount(): if ecls(e) <= 1: var i := eof[e]; var d := Vector2(ept[2*i],ept[2*i+1]).distance_squared_to(t[0]); if d < bd: bd = d; best = i
+			gt.append([Vector3(ept[2*best],terr(ept[2*best],ept[2*best+1]),ept[2*best+1]),7,["الطريق السريع نحو الولايات","Autoroute vers les wilayas","Highway to the wilayas"]])
+	return gt
+var gt := []; var fuel := []
+func _mats() -> void:
+	mroad = ShaderMaterial.new(); mroad.shader = load("res://shaders/road2.gdshader"); mroad.set_shader_parameter("tex",load("res://tex/asphalt.png")); mroad.set_shader_parameter("pav",load("res://tex/paver.png"))
+	var im: Array[Image] = []
+	for k in 12:
+		var i: Image = load("res://tex/fac_%d.png"%k).get_image(); if i.is_compressed(): i.decompress()
+		i.convert(Image.FORMAT_RGBA8); if int(G.s.q) == 0: i.resize(256,256)
+		i.generate_mipmaps(); im.append(i)
+	var ta := Texture2DArray.new(); ta.create_from_images(im); mbld = ShaderMaterial.new(); mbld.shader = load("res://shaders/bld.gdshader"); mbld.set_shader_parameter("fac",ta)
+	mland = ShaderMaterial.new(); mland.shader = load("res://shaders/land.gdshader"); for k in ["grass","sand","rock"]: mland.set_shader_parameter(k,load("res://tex/%s.png"%k))
+	mland.set_shader_parameter("pav",load("res://tex/paver.png")); pal = palm_mesh(); tre = tree_mesh(); cyp = tree_mesh(true); lam = lamp_mesh(); var b := ML.MB.new(); b.loft(Transform3D(),[[0,0.7,0.7],[1.3,0.7,0.7],[1.45,0.1,0.1]],8,Color.WHITE); tnk = b.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9))
+# ---------------------------------------------------------------- streaming
+func tick(p: Vector3, maxn := 1) -> void:
+	sea.position.x = snappedf(p.x,500); sea.position.z = snappedf(p.z,500); var c := ck(p.x,p.z)
+	if c != cc:
+		cc = c; for k in chunks.keys(): if maxi(absi(k.x-c.x),absi(k.y-c.y)) > R+1: _drop(k)
+		var want := []
+		for a in range(-R,R+1): for b in range(-R,R+1): want.append(Vector2i(a,b))
+		want.sort_custom(func(x,y): return x.length_squared() < y.length_squared())
+		for w in want:
+			var k: Vector2i = c+w; if k.x < 0 or k.y < 0 or k.x >= NCX or k.y >= NCZ or chunks.has(k) or jobs.has(k): continue
+			jobs[k] = WorkerThreadPool.add_task(_work.bind(k))
+	for q in maxn:
+		mtx.lock(); var r = done.pop_front() if done.size() > 0 else null; mtx.unlock(); if r == null: break
+		if r.has("far"): WorkerThreadPool.wait_for_task_completion(farjob); farjob = -1; _farset(r); continue
+		WorkerThreadPool.wait_for_task_completion(jobs[r.k]); jobs.erase(r.k); if maxi(absi(r.k.x-cc.x),absi(r.k.y-cc.y)) <= R+1: _attach(r)
+	if farjob < 0 and Vector2(p.x,p.z).distance_to(farc) > CH*2.5: farc = Vector2(p.x,p.z); farjob = WorkerThreadPool.add_task(_farwork.bind(farc))
+	var h := Vector2i(roundi((p.x-X0)/tmpx),roundi((p.z-Z0)/tmpx))
+	if h != lo: lo = h; for a in 2: for b in 2: _tile(h.x-1+a,h.y-1+b,a,b)
+	if h == lo and dirty: dirty = false; map_tex.update(local)
+var dirty := false
+func tile_img(i: int, j: int) -> Image:
+	if i < 0 or j < 0 or i >= tnx or j >= tnz: return null
+	var k := 2*(j*tnx+i); if tix[k+1] == 0: return null
+	var o := 8+tnx*tnz*8+tix[k]; var im := Image.new(); im.load_webp_from_buffer(tiles.slice(o,o+tix[k+1])); im.convert(Image.FORMAT_RGB8); return im
+func _tile(i: int, j: int, a: int, b: int) -> void:
+	var im := tile_img(i,j); if im: local.blit_rect(im,Rect2i(0,0,512,512),Vector2i(a*512,b*512))
+	else: local.fill_rect(Rect2i(a*512,b*512,512,512),Color8(122,178,214))
+	dirty = true
+func m2p(x: float, z: float) -> Vector2: return Vector2((x-X0-(lo.x-1)*tmpx)/(2*tmpx),(z-Z0-(lo.y-1)*tmpx)/(2*tmpx))
+func map_span() -> float: return 2*tmpx
+func _drop(k: Vector2i) -> void:
+	var c: Dictionary = chunks[k]; c.n.queue_free(); chunks.erase(k)
+	for q in c.ck: if ccells.has(q): ccells[q] = ccells[q].filter(func(e): return e[0] != k); if ccells[q].is_empty(): ccells.erase(q)
+	for q in c.sk: if segs.has(q): segs[q] = segs[q].filter(func(e): return e[0] != k); if segs[q].is_empty(): segs.erase(q)
+func _exit_tree() -> void:
+	for k in jobs: WorkerThreadPool.wait_for_task_completion(jobs[k])
+	if farjob >= 0: WorkerThreadPool.wait_for_task_completion(farjob)
+func _arrmesh(b, mat: Material) -> ArrayMesh:
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[0] = b.v; a[1] = b.n; a[Mesh.ARRAY_COLOR] = b.c; a[Mesh.ARRAY_INDEX] = b.i
+	if "u" in b and b.u.size() > 0: a[Mesh.ARRAY_TEX_UV] = b.u; a[Mesh.ARRAY_TEX_UV2] = b.u2
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a); m.surface_set_material(0,mat); return m
+func _attach(r: Dictionary) -> void:
+	var n := Node3D.new(); n.position = r.o; add_child(n)
+	for e in [[r.land,mland,false],[r.road,mroad,false],[r.bld,mbld,true]]:
+		if e[0].v.is_empty(): continue
+		var m := MeshInstance3D.new(); m.mesh = _arrmesh(e[0],e[1]); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if e[2] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m)
+	var vis: float = [150.0,260.0,420.0][int(G.s.q)]
+	for q in PROPS:
+		if r[q].is_empty(): continue
+		var pm := MultiMesh.new(); pm.transform_format = MultiMesh.TRANSFORM_3D; pm.mesh = prop(q); pm.instance_count = r[q].size(); for k in r[q].size(): pm.set_instance_transform(k,r[q][k])
+		var pi := MultiMeshInstance3D.new(); pi.multimesh = pm; pi.visibility_range_end = [70.0,110.0,160.0][int(G.s.q)]+CH*0.7; pi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q == "cafe" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pi)
+	for e in [[r.palm,pal,vis],[r.tree,tre,vis*1.7],[r.cyp,cyp,vis*1.7],[r.lamp,lam,vis],[r.tank,tnk,vis]]:
+		if e[0].is_empty(): continue
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = e[1]; mm.instance_count = e[0].size(); for k in e[0].size(): mm.set_instance_transform(k,e[0][k])
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visibility_range_end = e[2]+CH*0.7; if e[1] != tre and e[1] != pal: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(mi)
+	for q in r.mosque: n.add_child(Landmarks.minaret(q))
+	for q in signs.get(r.k,[]): n.add_child(_sign(q,r.o))
+	for q in r.sigs: n.add_child(_light(q,r.o))
+	var ks := []; for k in r.cells: ks.append(k); if not ccells.has(k): ccells[k] = []
+	for k in r.cells: for q in r.cells[k]: ccells[k].append([r.k,q])
+	for k in r.segs: if not segs.has(k): segs[k] = []
+	for k in r.segs: for q in r.segs[k]: segs[k].append([r.k,q])
+	chunks[r.k] = {"n":n,"ck":ks,"sk":r.segs.keys(),"park":r.park}; streamed.emit(r.k,r.park)
+signal streamed(k: Vector2i, park: Array)
+# ---------------------------------------------------------------- worker: one chunk
+class RB2:
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var u := PackedVector2Array(); var u2 := PackedVector2Array(); var c := PackedColorArray(); var i := PackedInt32Array()
+	func q4(a: Vector3, b: Vector3, cc: Vector3, d: Vector3, nn: Vector3, col: Color, ua: Vector2, ub: Vector2, l: float, sd: float) -> void: # a b bottom, cc d top
+		var k := v.size(); v.append(a); v.append(b); v.append(cc); v.append(d); for q in 4: n.append(nn); c.append(col); u2.append(Vector2(l,sd))
+		u.append(ua); u.append(Vector2(ub.x,ua.y)); u.append(ub); u.append(Vector2(ua.x,ub.y)); i.append_array([k,k+2,k+1,k,k+3,k+2])
+const LC := [Color(0.44,0.42,0.36,0.03),Color(0.47,0.455,0.43,0.25),Color(0.31,0.36,0.23,0.33),Color(0.47,0.47,0.34,0.22),Color(0.60,0.55,0.44,0.0),Color(0.36,0.44,0.27,0.33),Color(0.50,0.45,0.38,0.66),Color(0.50,0.50,0.48,0.97),Color(0.62,0.62,0.60,0.02),Color(0.28,0.52,0.20,0.33),Color(0.46,0.47,0.30,0.22),Color(0.55,0.50,0.38,0.0)]
+const TINT := [[Color(1,0.98,0.94),Color(1,0.93,0.82),Color(0.98,0.88,0.80),Color(0.92,0.94,0.96),Color(1,0.96,0.84),Color(0.96,0.86,0.72)],[Color(1,1,0.98),Color(1,0.96,0.86),Color(0.98,0.92,0.80),Color(1,0.98,0.92)],[Color(1,0.98,0.95),Color(0.98,0.92,0.84),Color(0.92,0.95,0.98),Color(1,0.90,0.80)],[Color(1,1,1),Color(0.94,0.96,1),Color(1,0.97,0.92)],[Color(1,1,1),Color(0.86,0.92,1),Color(1,0.92,0.82)],[Color(1,1,1)],[Color(1,1,1),Color(1,0.94,0.86)],[Color(1,1,1),Color(1,0.95,0.9)],[Color(1,1,1)],[Color(0.95,0.95,0.95)]]
+func _h(x: float, z: float) -> float: var q := sin(x*12.9898+z*78.233)*43758.5453; return q-floorf(q)
+func _work(k: Vector2i) -> void:
+	var r := _chunk(k); mtx.lock(); done.append(r); mtx.unlock()
+func _chunk(k: Vector2i) -> Dictionary:
+	var o := Vector3(X0+(k.x+0.5)*CH,0,Z0+(k.y+0.5)*CH); var land := RB2.new(); var i0 := k.x*16; var j0 := k.y*16
+	for j in 17:
+		for i in 17:
+			var h := hv(i0+i,j0+j); land.v.append(Vector3(X0+(i0+i)*CE-o.x,h,Z0+(j0+j)*CE-o.z)); land.n.append(Vector3(hv(i0+i-1,j0+j)-hv(i0+i+1,j0+j),2*CE,hv(i0+i,j0+j-1)-hv(i0+i,j0+j+1)).normalized()); land.c.append(LC[CV[clampi(j0+j,0,NZ-1)*NX+clampi(i0+i,0,NX-1)]])
+	for j in 16: for i in 16: var a := j*17+i; land.i.append_array([a,a+1,a+17,a+1,a+18,a+17])
+	var out := {"k":k,"o":o,"land":land,"palm":[],"tree":[],"cyp":[],"lamp":[],"tank":[],"mosque":[],"sigs":[],"cells":{},"segs":{},"park":[],"cand":[],"cafe":[],"bench":[],"bin":[],"trash":[],"planter":[],"works":[]}; _rds(k,o,out); _blds(k,o,out); _green(k,o,out)
+	for q in out.cand: _prop(out,o,q[0],q[1],q[2],q[3])
+	return out
+func _circ(out: Dictionary, x: float, z: float, r: float) -> void:
+	var q := Vector2i(floori(x/24),floori(z/24)); if not out.cells.has(q): out.cells[q] = []
+	out.cells[q].append(Vector3(x,z,r))
+func _fit(P2: PackedVector2Array, hw: float) -> PackedVector2Array: # extra rows only where the relief bends under the road
+	var out := PackedVector2Array(); if P2.is_empty(): return out
+	for q in P2.size()-1:
+		var a := P2[q]; var z := P2[q+1]; var d := z-a; var l := d.length(); var r := Vector2(-d.y,d.x)/maxf(l,0.01)*hw; var m := 1; var bad := l > 2.5
+		while bad and l/m > 1.8:
+			bad = false
+			for i in m:
+				for e in [-1.0,0.0,1.0]:
+					var u: Vector2 = a+d*(float(i)/m)+r*e; var w: Vector2 = a+d*(float(i+1)/m)+r*e; var h0 := terr(u.x,u.y); var h1 := terr(w.x,w.y)
+					for t in [0.33,0.67]: var c: Vector2 = u.lerp(w,t); if absf(terr(c.x,c.y)-lerpf(h0,h1,t)) > 0.06: bad = true
+				if bad: break
+			if bad: m += 1
+		for i in m: out.append(a+d*(float(i)/m))
+	out.append(P2[P2.size()-1]); return out
+func _strip(b: RB2, o: Vector3, P2: PackedVector2Array, hw: float, col: Color, y: float, m0: float, m1: float, L: float, l0 := 0.0) -> void:
+	P2 = _fit(P2,hw); var s := l0; var n := P2.size(); var k0 := b.v.size(); var st := 5 if hw > 6 else 3 if hw > 2.6 else 2
+	for q in n:
+		var d := (P2[mini(q+1,n-1)]-P2[maxi(q-1,0)]).normalized(); var w := hw
+		if q > 0 and q < n-1: var d1 := (P2[q]-P2[q-1]).normalized(); w = hw/maxf(0.6,absf(d.dot(d1)))
+		var rr := Vector2(-d.y,d.x); if q > 0: s += P2[q].distance_to(P2[q-1])
+		var mk := clampf(minf((s-m0)/3.0 if m0 > 0 else 1.0,(L-m1-s)/3.0 if m1 > 0 else 1.0),0,1)
+		for e in st: var f := lerpf(1.0,-1.0,float(e)/(st-1)); var p := P2[q]+rr*w*f; b.v.append(Vector3(p.x-o.x,terr(p.x,p.y)+y,p.y-o.z)); b.n.append(Vector3.UP); b.u.append(Vector2(hw*f,fmod(s,4000.0))); b.u2.append(Vector2(hw,0)); b.c.append(Color(col.r*mk,col.g,col.b))
+	for q in n-1: for e in st-1: var a := k0+q*st+e; b.i.append_array([a,a+1,a+st,a+1,a+st+1,a+st])
+func _disc(b: RB2, o: Vector3, p: Vector2, r: float, col: Color, y: float) -> void:
+	var k := b.v.size(); b.v.append(Vector3(p.x-o.x,terr(p.x,p.y)+y,p.y-o.z)); b.u.append(Vector2.ZERO)
+	for q in 12: var a := TAU*q/12.0; var c := p+Vector2(cos(a),sin(a))*r; b.v.append(Vector3(c.x-o.x,terr(c.x,c.y)+y,c.y-o.z)); b.u.append(Vector2(cos(a),sin(a))*r)
+	for q in 13: b.n.append(Vector3.UP); b.u2.append(Vector2(99,0)); b.c.append(col)
+	for q in 12: b.i.append_array([k,k+1+q,k+1+(q+1)%12])
+func _rds(k: Vector2i, o: Vector3, out: Dictionary) -> void:
+	var b := RB2.new(); out.road = b; var ci := k.y*NCX+k.x; var seen := {}; var stp := maxf(7.0,CE*0.4)
+	for c in range(pofs[ci],pofs[ci+1]):
+		var e := pcs[3*c]; var a := eof[e]+pcs[3*c+1]; var z := eof[e]+pcs[3*c+2]; var cl := ecls(e); var hw := ew(e)*0.5; var sd := eat[4*e+2]*0.1; var one := eone(e); var P2 := PackedVector2Array(); var l0 := 0.0; for q in range(eof[e],a): l0 += Vector2(ept[2*q],ept[2*q+1]).distance_to(Vector2(ept[2*q+2],ept[2*q+3]))
+		for q in range(a,z):
+			var p := Vector2(ept[2*q],ept[2*q+1]); var p1 := Vector2(ept[2*q+2],ept[2*q+3]); var n := maxi(1,ceili(p.distance_to(p1)/stp)); for t in n: P2.append(p.lerp(p1,float(t)/n))
+			var x0 := floori((minf(p.x,p1.x)-hw-2)/32); var x1 := floori((maxf(p.x,p1.x)+hw+2)/32); var z0 := floori((minf(p.y,p1.y)-hw-2)/32); var z1 := floori((maxf(p.y,p1.y)+hw+2)/32)
+			for u in range(x0,x1+1):
+				for w in range(z0,z1+1):
+					var kk := Vector2i(u,w); var ce2 := Vector2(u*32+16,w*32+16); if ce2.distance_to(Geometry2D.get_closest_point_to_segment(ce2,p,p1)) > hw+26: continue
+					if not out.segs.has(kk): out.segs[kk] = []
+					out.segs[kk].append([p,p1,hw,e])
+		P2.append(Vector2(ept[2*z],ept[2*z+1])); var L := elen[e]; var A := eab[2*e]; var B := eab[2*e+1]; var j0 := jr[A]*0.0+(jr[A]+1.5 if deg[A] > 2 else 0.0); var j1 := jr[B]+1.5 if deg[B] > 2 else 0.0; var ty := 1.0 if cl == 7 else 0.5 if edual(e) else 0.25 if one else 0.0; var mk := 1.0 if cl < 5 or cl == 9 else 0.0; var rank := 0.9 if cl == 9 else 0.8-cl*0.07
+		if sd > 0.7: _strip(b,o,P2,hw+sd,Color(0,0.75,0.0),0.02,0,0,L,l0)
+		_strip(b,o,P2,hw,Color(mk,ty,rank),0.03+rank*0.03,j0,j1,L,l0)
+		for q in [A,B]:
+			if seen.has(q): continue
+			var p := Vector2(nodes[2*q],nodes[2*q+1]); if ck(p.x,p.y) != k: continue
+			seen[q] = 1; if deg[q] > 1 and cl != 7: _disc(b,o,p,jr[q],Color(0,0,0.95),0.062); if sd > 0.7: _disc(b,o,p,jr[q]+sd,Color(0,0.75,0.0),0.02)
+			if sig[q] == 1: out.sigs.append(q)
+		# zebra near junctions, lamps, palms, parked cars
+		var town := cl >= 1 and cl <= 5 and sd > 0.7; var s := l0
+		for q in P2.size()-1:
+			var p := P2[q]; var d := P2[q+1]-p; var dl := d.length(); if dl < 0.01: continue
+			d /= dl; var rr := Vector2(-d.y,d.x); var m := s+dl
+			if town and cl <= 4 and s <= j0+1.0 and m > j0+1.0 and j0 > 0 and L > 40: var c0 := p+d*(j0+1.0-s); var kk := b.v.size(); _strip(b,o,PackedVector2Array([c0,c0+d*2.6]),hw,Color(1,0,1.0),0.066,0,0,L); for t in range(kk,b.v.size()): b.u2[t].y = 1.0
+			if s > j0+4 and s < L-j1-6:
+				var pitch := 32.0 if cl != 9 else 60.0
+				if (cl <= 3 or cl == 9) and floori(s/pitch) != floori(m/pitch):
+					var sgs := [1.0,-1.0] if hw > 5.5 or cl == 9 else [1.0 if floori(m/pitch)%2 else -1.0]
+					for sg in sgs: var c0: Vector2 = p+rr*(hw+minf(maxf(sd-0.4,0.6),1.4))*sg; var ax: Vector2 = -rr*sg; out.lamp.append(Transform3D(Basis(Vector3.UP,atan2(ax.x,ax.y)),Vector3(c0.x-o.x,terr(c0.x,c0.y),c0.y-o.z))); _circ(out,c0.x,c0.y,0.18)
+				elif town and cl <= 4 and floori((s+14)/18.0) != floori((m+14)/18.0) and _h(p.x,p.y) < (0.75 if cl < 4 else 0.35):
+					for sg in ([1.0,-1.0] if sd >= 1.6 else []): var c0: Vector2 = p+rr*(hw+sd-0.5)*sg; out["palm" if cl < 4 else "tree"].append(Transform3D(Basis(Vector3.UP,p.x).scaled(Vector3.ONE*(0.75+0.3*_h(p.y,p.x))),Vector3(c0.x-o.x,terr(c0.x,c0.y),c0.y-o.z))); _circ(out,c0.x,c0.y,0.3)
+				if town and cl <= 5 and sd >= 1.2 and floori((s+5)/23.0) != floori((m+5)/23.0): out.cand.append([p+rr*(hw+sd-0.75)*(1.0 if _h(p.y*1.7,p.x) < 0.5 else -1.0),atan2(d.x,d.y)+PI*0.5,_h(p.x*1.3,p.y*0.7),cl])
+				if cl >= 4 and cl <= 5 and hw > 2.9 and one == 0 and floori(s/9.0) != floori(m/9.0) and _h(p.y,p.x) < 0.10: var c0 := p+rr*(hw-1.0); out.park.append([Vector3(c0.x,terr(c0.x,c0.y)+0.03,c0.y),atan2(-d.x,-d.y)])
+			s = m
+func _blds(k: Vector2i, o: Vector3, out: Dictionary) -> void:
+	var b := RB2.new(); out.bld = b; var ci := k.y*NCX+k.x; var at := bo+BB.decode_s32(4*ci); var en := bo+BB.decode_s32(4*ci+4)
+	while at < en:
+		var st := BB[at]; var n := BB[at+1]; var h := BB.decode_u16(at+2)*0.1; at += 4; var q := PackedVector2Array(); var c := Vector2.ZERO; var g0 := 1e9; var g1 := -1e9
+		for t in n: var p := Vector2(BB.decode_s16(at)*0.1+o.x,BB.decode_s16(at+2)*0.1+o.z); at += 4; q.append(p); c += p; var y := terr(p.x,p.y); g0 = minf(g0,y); g1 = maxf(g1,y)
+		c /= n; var bad := false; for s in skipb: if c.distance_to(Vector2(s.x,s.y)) < s.z: bad = true
+		if bad: continue
+		var shop := st >= 128; st &= 127; var sd := _h(c.x,c.y); var tl: Array = TINT[st]; var tc: Color = tl[int(sd*tl.size())]*(0.88+0.12*_h(c.y,c.x)); var top := g1+h; var y0 := g0-1.0; var ba := g1; var la := float(st if st < 8 else 7); var lt := 0; var x0 := 1e9; var x1 := -1e9; var z0 := 1e9; var z1 := -1e9
+		for t in n:
+			var p := q[t]; var p1 := q[(t+1)%n]; var d := p1-p; var L := d.length(); x0 = minf(x0,p.x); x1 = maxf(x1,p.x); z0 = minf(z0,p.y); z1 = maxf(z1,p.y); if L < 0.2: continue
+			var nn := Vector3(d.y,0,-d.x)/L; var A := Vector3(p.x-o.x,0,p.y-o.z); var B := Vector3(p1.x-o.x,0,p1.y-o.z); var bays := maxf(1.0,roundf(L/3.4)); if L < 2.2: bays = 0.12
+			var u0 := 0.0 if L >= 2.2 else 0.01; var yb := y0; var up := Vector3.UP; var pt := 0.75 if st != 4 else 0.0
+			if shop and L > 3.2: var ns := maxf(1.0,roundf(L/5.0)); var rw := float(int(sd*977+t)%2)*0.5; var us := float(int(sd*331+t*3)%2)*0.5; b.q4(B+up*y0,A+up*y0,A+up*(ba+3.9),B+up*(ba+3.9),nn,Color.WHITE,Vector2(us,rw+0.5+(ba-y0-0.0)*0.0),Vector2(us+ns*0.5,rw+0.004),8.0+float(int(sd*71+t)%3),sd); yb = ba+3.9; lt = 1
+			b.q4(B+up*yb,A+up*yb,A+up*(top+pt),B+up*(top+pt),nn,tc,Vector2(u0,-(yb-ba-(0.7 if shop else 0.0))/6.4),Vector2(u0+bays*0.5,-(top+pt-ba-(0.7 if shop else 0.0))/6.4),la,sd*40.0)
+			for u in range(floori(minf(p.x,p1.x)/24),floori(maxf(p.x,p1.x)/24)+1):
+				for w in range(floori(minf(p.y,p1.y)/24),floori(maxf(p.y,p1.y)/24)+1):
+					var kk := Vector2i(u,w); if not out.cells.has(kk): out.cells[kk] = []
+					var cl: Array = out.cells[kk]; if cl.is_empty() or not is_same(cl[-1],q): cl.append(q)
+		var ix := Geometry2D.triangulate_polygon(q); var k0 := b.v.size()
+		for p in q: b.v.append(Vector3(p.x-o.x,top,p.y-o.z)); b.n.append(Vector3.UP); b.c.append(tc.lerp(Color(0.9,0.82,0.76),0.5)); b.u.append(p*0.09); b.u2.append(Vector2(11,0))
+		for t in range(0,ix.size(),3): b.i.append_array([k0+ix[t],k0+ix[t+1],k0+ix[t+2]])
+		if st in [0,1,2,6] and sd > 0.35 and x1-x0 > 6 and z1-z0 > 6 and Geometry2D.is_point_in_polygon(c,q): out.tank.append(Transform3D(Basis(),Vector3(c.x-o.x,top,c.y-o.z)))
+		if st == 5 and Geometry2D.is_point_in_polygon(c,q): out.mosque.append([Vector3(c.x-o.x,top,c.y-o.z),minf(x1-x0,z1-z0),Vector3(q[0].x-o.x,ba,q[0].y-o.z)])
+func _green(k: Vector2i, o: Vector3, out: Dictionary) -> void:
+	for p in trees_at.get(k,[]): if _free(out,p): out["palm" if _h(p.x,p.y) < 0.4 or P.g == 0 else "tree"].append(Transform3D(Basis(Vector3.UP,p.x),Vector3(p.x-o.x,terr(p.x,p.y),p.y-o.z))); _circ(out,p.x,p.y,0.35)
+	var n := 11 if id == "oran" else 22
+	for i in n:
+		for j in n:
+			var p := Vector2(o.x-CH/2+(i+_h(i+k.x*3.1,j+k.y*1.7))*CH/n,o.z-CH/2+(j+_h(j+k.x*5.3,i+k.y*2.9))*CH/n); var cv := cover(p.x,p.y); var r := _h(p.x*0.37,p.y*0.73); var pr: float = [0.03,0.02,0.85,0.16,0.004,0.30,0.05,0,0,0,0.25,0][cv]; if r > pr or not _free(out,p): continue
+			var t := Transform3D(Basis(Vector3.UP,p.x).scaled(Vector3.ONE*(1.0+0.9*_h(p.y,p.x))),Vector3(p.x-o.x,terr(p.x,p.y)-0.1,p.y-o.z)); out["cyp" if cv in [2,10] and r < pr*0.45 else "palm" if cv == 4 or cv == 1 else "tree"].append(t); _circ(out,p.x,p.y,0.4)
+const PROPS := ["cafe","bench","bin","trash","planter","works"]
+var pcache := {}
+func prop(n: String) -> Mesh: # street furniture (Kenney, CC0), one mesh per kind
+	if not pcache.has(n): var m: ArrayMesh = load("res://props/%s.res"%n); m.surface_set_material(0,ML.std("prop",Color.WHITE,0.85)); pcache[n] = m
+	return pcache[n]
+func _prop(out: Dictionary, o: Vector3, c: Vector2, yaw: float, h: float, cl: int) -> void:
+	for a in range(-1,2): for b in range(-1,2): for s in out.segs.get(Vector2i(floori(c.x/32)+a,floori(c.y/32)+b),[]): if c.distance_to(Geometry2D.get_closest_point_to_segment(c,s[0],s[1])) < s[2]+0.35: return
+	for a in range(-1,2):
+		for b in range(-1,2):
+			for q in out.cells.get(Vector2i(floori(c.x/24)+a,floori(c.y/24)+b),[]):
+				if q is PackedVector2Array and Geometry2D.is_point_in_polygon(c,q) or q is Vector3 and c.distance_to(Vector2(q.x,q.y)) < q.z+1.3: return
+	var n := "works" if h < 0.05 else "bin" if h < 0.20 else "trash" if h < 0.40 else "bench" if h < 0.62 else "planter" if h < 0.76 else "cafe"
+	if cl < 2 and n == "cafe": n = "bench"
+	out[n].append(Transform3D(Basis(Vector3.UP,yaw),Vector3(c.x-o.x,terr(c.x,c.y)+0.03,c.y-o.z))); _circ(out,c.x,c.y,0.35 if n in ["trash","planter"] else 0.7)
+func _free(out: Dictionary, p: Vector2) -> bool:
+	for s in out.segs.get(Vector2i(floori(p.x/32),floori(p.y/32)),[]): if p.distance_to(Geometry2D.get_closest_point_to_segment(p,s[0],s[1])) < s[2]+2.2: return false
+	for a in range(-1,2): for b in range(-1,2): for q in out.cells.get(Vector2i(floori(p.x/24)+a,floori(p.y/24)+b),[]): if q is PackedVector2Array and Geometry2D.is_point_in_polygon(p,q): return false
+	return true
+# ---------------------------------------------------------------- distant relief and skyline
+func _farwork(c: Vector2) -> void:
+	var S := 8; var n := 150 if int(G.s.q) > 0 else 110; var ci := roundi((c.x-X0)/CE/S)-n/2; var cj := roundi((c.y-Z0)/CE/S)-n/2; var b := RB2.new(); var o := Vector3(X0+(ci+n/2)*S*CE,0,Z0+(cj+n/2)*S*CE); var nr := (R-0.35)*CH
+	for j in n+1:
+		for i in n+1:
+			var a := (ci+i)*S; var e := (cj+j)*S; var h := hv(a,e); if a < 0 or e < 0 or a >= NX or e >= NZ: h = -14.0 if h < 1 else h
+			var x := X0+a*CE; var z := Z0+e*CE; var d := maxf(absf(x-c.x),absf(z-c.y)); var y := h-2.0 if h > 0 else -16.0; if d < nr: y = h-25.0-CE
+			b.v.append(Vector3(x-o.x,y,z-o.z)); b.n.append(Vector3(hv(a-S,e)-hv(a+S,e),2*S*CE,hv(a,e-S)-hv(a,e+S)).normalized()); var q: Color = LC[CV[clampi(e,0,NZ-1)*NX+clampi(a,0,NX-1)]]; b.c.append(q)
+	for j in n: for i in n: var a := j*(n+1)+i; b.i.append_array([a,a+1,a+n+1,a+1,a+n+2,a+n+1])
+	var xf := []; var cl := []; var k0 := ck(c.x,c.y); var fr := 11 if id == "oran" else 5
+	for cj2 in range(maxi(0,k0.y-fr),mini(NCZ,k0.y+fr+1)):
+		for ci2 in range(maxi(0,k0.x-fr),mini(NCX,k0.x+fr+1)):
+			if maxi(absi(ci2-k0.x),absi(cj2-k0.y)) <= R-2: continue
+			var ix := cj2*NCX+ci2; var at := bo+BB.decode_s32(4*ix); var en := bo+BB.decode_s32(4*ix+4); var ox := X0+(ci2+0.5)*CH; var oz := Z0+(cj2+0.5)*CH; var cnt := 0; var dd := maxi(absi(ci2-k0.x),absi(cj2-k0.y))
+			while at < en:
+				var st := BB[at]&127; var m := BB[at+1]; var h := BB.decode_u16(at+2)*0.1; at += 4
+				if h < (9.0 if dd < R+4 else 15.0) or cnt > 60: at += 4*m; continue
+				var q := PackedVector2Array(); var bl := 0.0; var ax := Vector2.RIGHT; var ar := 0.0
+				for t in m: q.append(Vector2(BB.decode_s16(at)*0.1,BB.decode_s16(at+2)*0.1)); at += 4
+				for t in m: var e := q[(t+1)%m]-q[t]; ar += q[t].cross(q[(t+1)%m])*0.5; var l := e.length(); if l > bl: bl = l; ax = e/l
+				var ay := Vector2(-ax.y,ax.x); var a0 := 1e9; var a1 := -1e9; var b0 := 1e9; var b1 := -1e9
+				for t in m: var u := q[t].dot(ax); var v := q[t].dot(ay); a0 = minf(a0,u); a1 = maxf(a1,u); b0 = minf(b0,v); b1 = maxf(b1,v)
+				var sx := (a1-a0)*0.9; var sz := (b1-b0)*0.9; if absf(ar) < 0.75*(a1-a0)*(b1-b0): if dd <= R+2: continue
+				cnt += 1; var c2 := ax*(a0+a1)*0.5+ay*(b0+b1)*0.5; var px := ox+c2.x; var pz := oz+c2.y; var gy := terr(px,pz); xf.append(Transform3D(Basis(Vector3(ax.x,0,ax.y)*sx,Vector3(0,h+3,0),Vector3(ay.x,0,ay.y)*sz),Vector3(px-o.x,gy-4+(h+3)/2,pz-o.z))); var qc: Color = TINT[st][0]*0.80; qc.a = 1; cl.append(qc)
+	mtx.lock(); done.append({"far":b,"o":o,"xf":xf,"cl":cl}); mtx.unlock()
+func _farset(r: Dictionary) -> void:
+	far.mesh = _arrmesh(r.far,mland); far.position = r.o; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; var bx := BoxMesh.new(); bx.material = ML.std("farb",Color(1,1,1),0.95); mm.mesh = bx; mm.instance_count = r.xf.size(); for k in r.xf.size(): mm.set_instance_transform(k,r.xf[k]); mm.set_instance_color(k,r.cl[k])
+	farb.multimesh = mm; farb.position = r.o
+# ---------------------------------------------------------------- queries
+func on_road(x: float, z: float) -> bool: var e := near_edge(Vector3(x,0,z),1.0); return not e.is_empty() and e.d < e.hw+2.5
+func near_edge(p: Vector3, rad := 40.0) -> Dictionary: # nearest drivable road: e, d, p, dir, hw
+	var q := Vector2(p.x,p.z); var best := {}; var bd := 1e9; var k := Vector2i(floori(q.x/32),floori(q.y/32)); var L: Array = segs.get(k,[])
+	if L.is_empty() and rad > 2.0:
+		for a in range(-1,2): for b in range(-1,2): L = L+segs.get(k+Vector2i(a,b),[])
+	for s in L: var c := Geometry2D.get_closest_point_to_segment(q,s[1][0],s[1][1]); var d: float = q.distance_to(c)-s[1][2]*0.3; if d < bd: bd = d; best = {"e":s[1][3],"d":q.distance_to(c),"p":c,"dir":(s[1][1]-s[1][0]).normalized(),"hw":s[1][2]}
+	if best.is_empty() and rad > 2.0:
+		var c0 := ck(p.x,p.z)
+		for rg in [1,3]:
+			for a in range(-rg,rg+1):
+				for b in range(-rg,rg+1):
+					var c1 := c0+Vector2i(a,b); if c1.x < 0 or c1.y < 0 or c1.x >= NCX or c1.y >= NCZ: continue
+					var ci := c1.y*NCX+c1.x
+					for c in range(pofs[ci],pofs[ci+1]):
+						var e := pcs[3*c]; if ecls(e) >= 6: continue
+						for t in range(eof[e]+pcs[3*c+1],eof[e]+pcs[3*c+2]): var A := Vector2(ept[2*t],ept[2*t+1]); var B := Vector2(ept[2*t+2],ept[2*t+3]); var cc2 := Geometry2D.get_closest_point_to_segment(q,A,B); var dq := q.distance_to(cc2); if dq < bd: bd = dq; best = {"e":e,"d":dq,"p":cc2,"dir":(B-A).normalized(),"hw":ew(e)*0.5}
+			if not best.is_empty(): break
+	return best
+func edges_near(p: Vector3, rad: float) -> PackedInt32Array:
+	var o := PackedInt32Array(); var a := ck(p.x-rad,p.z-rad); var b := ck(p.x+rad,p.z+rad)
+	for z in range(maxi(a.y,0),mini(b.y,NCZ-1)+1): for x in range(maxi(a.x,0),mini(b.x,NCX-1)+1): var ci := z*NCX+x; for c in range(pofs[ci],pofs[ci+1]): o.append(pcs[3*c])
+	return o
+func resolve(x: float, z: float, r: float) -> Vector2:
+	var p := Vector2(x,z); var o := p; var seen := []
+	for a in range(floori((x-r)/24),floori((x+r)/24)+1):
+		for b in range(floori((z-r)/24),floori((z+r)/24)+1):
+			for e in ccells.get(Vector2i(a,b),[]):
+				var c = e[1]
+				if c is Vector3:
+					var d := p-Vector2(c.x,c.y); var l := d.length(); if l < r+c.z: p += (d/l if l > 1e-4 else Vector2.RIGHT)*(r+c.z-l)
+				elif c is PackedVector2Array:
+					var skip := false; for s in seen: if is_same(s,c): skip = true
+					if skip: continue
+					seen.append(c); var bd := 1e9; var bp := Vector2.ZERO; var n: int = c.size(); var ins := false; var w: Vector2 = c[n-1]
+					for t in n:
+						var v: Vector2 = c[t]; var q := Geometry2D.get_closest_point_to_segment(p,w,v); var dq := p.distance_squared_to(q); if dq < bd: bd = dq; bp = q
+						if (v.y > p.y) != (w.y > p.y) and p.x < (w.x-v.x)*(p.y-v.y)/(w.y-v.y)+v.x: ins = not ins
+						w = v
+					bd = sqrt(bd)
+					if ins: p = bp+(bp-p).normalized()*r if bd > 1e-4 else p
+					elif bd < r: p += (p-bp)/maxf(bd,1e-4)*(r-bd)
+	return p-o
+func road_point(r: RandomNumberGenerator, from: Vector3, lo2: float, hi: float) -> Vector3:
+	var L := edges_near(from,hi); if L.is_empty(): return spawn
+	for t in 200:
+		var e := L[r.randi()%L.size()]; if ecls(e) > 5 and ecls(e) != 9 or t < 120 and (ecls(e) == 0): continue
+		var i := r.randi_range(eof[e],eof[e+1]-2); var a := Vector2(ept[2*i],ept[2*i+1]); var b := Vector2(ept[2*i+2],ept[2*i+3]); var p := a.lerp(b,r.randf()); var q := Vector3(p.x,terr(p.x,p.y),p.y); var d := q.distance_to(from); if d > lo2 and d < hi: return q
+	return spawn
+# ---------------------------------------------------------------- signs and lights
+func _sign(q: Array, o: Vector3) -> Node3D:
+	var n := Node3D.new(); n.position = Vector3(q[0]-o.x,terr(q[0],q[1]),q[1]-o.z); n.rotation.y = q[2]; var b := ML.MB.new(); b.bx(Vector3(0,3.4,0),Vector3(4.6,2.0,0.08),Color(0.02,0.22,0.55)); b.bx(Vector3(0,3.4,0.045),Vector3(4.4,1.8,0.01),Color(0.03,0.28,0.66)); for s in [-1.7,1.7]: b.bx(Vector3(s,1.2,-0.05),Vector3(0.12,2.6,0.12),Color(0.5,0.5,0.52))
+	var m := MeshInstance3D.new(); m.mesh = b.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9)); m.visibility_range_end = 500; n.add_child(m); var y := 3.95
+	for t in q[3]:
+		var c: Array = cn[int(t[0])]; for w in [[c[0],-0.0,34],[c[1]+"   %d km"%t[1],-0.42,28]]: var l := Label3D.new(); l.text = w[0]; l.font = UI.font(); l.font_size = w[2]; l.pixel_size = 0.0105; l.position = Vector3(0,y+w[1],0.07); l.outline_size = 0; l.visibility_range_end = 220; n.add_child(l)
+		y -= 0.88
+	return n
+func _light(q: int, o: Vector3) -> Node3D:
+	var n := SignalPost.new(); n.setup(self,q,o); return n
+func route(a: Vector3, b: Vector3, face := Vector2.ZERO) -> PackedVector2Array: # face: heading of the car, avoids needless U-turns
+	var ea := near_edge(a,60.0); var eb := near_edge(b,60.0); if ea.is_empty() or eb.is_empty(): return PackedVector2Array([Vector2(a.x,a.z),Vector2(b.x,b.z)])
+	if ea.e == eb.e: return PackedVector2Array([ea.p,Vector2(b.x,b.z)])
+	var best := PackedInt64Array(); var bl := 1e12; var A := Vector2(a.x,a.z)
+	for s in ([eab[2*ea.e+1]] if eone(ea.e) else [eab[2*ea.e],eab[2*ea.e+1]]):
+		var ids := graph.get_id_path(s,eab[2*eb.e],true); if ids.is_empty(): continue
+		var L := A.distance_to(Vector2(nodes[2*s],nodes[2*s+1])); for k in range(1,ids.size()): L += graph.get_point_position(ids[k]).distance_to(graph.get_point_position(ids[k-1]))
+		var g := _part(ea.e,ea.p,s); if g.size() > 1 and face != Vector2.ZERO and (g[mini(1,g.size()-1)]-g[0]).normalized().dot(face) < -0.3: L += 260.0
+		if L < bl: bl = L; best = ids
+	var o := PackedVector2Array(); if best.is_empty(): return PackedVector2Array([A,Vector2(b.x,b.z)])
+	o.append_array(_part(ea.e,ea.p,best[0]))
+	for k in range(1,best.size()):
+		var e: int = eby.get(best[k-1]*1000003+best[k],-1); if e < 0: continue
+		if e == eb.e: break
+		var p := edge_pts(e); if eab[2*e] != best[k-1]: p.reverse()
+		for q in range(1,p.size()): o.append(p[q])
+	var t := _part(eb.e,eb.p,eab[2*eb.e] if o[-1].distance_squared_to(Vector2(nodes[2*eab[2*eb.e]],nodes[2*eab[2*eb.e]+1])) < o[-1].distance_squared_to(Vector2(nodes[2*eab[2*eb.e+1]],nodes[2*eab[2*eb.e+1]+1])) else eab[2*eb.e+1]); t.reverse(); o.append_array(t); o.append(Vector2(b.x,b.z)); return o
+func _part(e: int, p: Vector2, n: int) -> PackedVector2Array: # edge geometry from a point on it towards node n
+	var q := edge_pts(e); if eab[2*e+1] != n: q.reverse()
+	var bi := 1; var bd := 1e12; for k in range(1,q.size()): var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p,q[k-1],q[k])); if d < bd: bd = d; bi = k
+	var o := PackedVector2Array([p]); o.append_array(q.slice(bi)); return o
+func race_path() -> PackedVector3Array:
+	var r := RandomNumberGenerator.new(); r.seed = 77 if G.race_seed == 0 else G.race_seed; var best := PackedVector2Array(); var e0 := near_edge(spawn)
+	for t in 14:
+		var L := edges_near(spawn,3200.0 if id == "oran" else 5000.0); var e := L[r.randi()%L.size()]; if ecls(e) > 4 and ecls(e) != 9: continue
+		var i := eof[e]; var b := Vector3(ept[2*i],0,ept[2*i+1]); if b.distance_to(spawn) < 1400: continue
+		var p := route(spawn,b); var l := 0.0; for k in range(1,p.size()): l += p[k].distance_to(p[k-1])
+		if l > 1800 and l < 6500: best = p; break
+	if best.size() < 2: best = route(spawn,road_point(r,spawn,700,2000))
+	var o := PackedVector3Array(); var acc := 0.0
+	for k in range(1,best.size()):
+		var a := best[k-1]; var b := best[k]; var l := a.distance_to(b); var s := 6.0-acc
+		while s <= l: var q := a.lerp(b,s/l); o.append(Vector3(q.x,0,q.y)); s += 6.0
+		acc = l-(s-6.0)
+	for it in 4: for k in range(1,o.size()-1): o[k] = (o[k-1]+o[k]*2+o[k+1])*0.25
+	for k in o.size(): o[k].y = terr(o[k].x,o[k].z)+0.03
+	return o
+
+const OD := [["قلعة سانتا كروز","Fort Santa Cruz",-0.6654,35.7070],["ساحة أول نوفمبر","Place du 1er Novembre",-0.6494,35.7033],["واجهة البحر","Front de Mer",-0.6384,35.7058],["أبراج الباهية","Bahia Center",-0.6250,35.7113],["مسجد عبد الحميد بن باديس","Mosquée Ibn Badis",-0.6062,35.6977],["محطة القطار","Gare d'Oran",-0.6366,35.6964],["ملعب وهران الجديد","Stade d'Oran",-0.5495,35.7285],["ملعب أحمد زبانة","Stade Zabana",-0.6365,35.6833],["مطار أحمد بن بلة","Aéroport Ahmed Ben Bella",-0.6193,35.6221],["المرسى الكبير","Mers El Kébir",-0.7085,35.7277],["عين الترك","Aïn El Turk",-0.7539,35.7400],["كاب فالكون","Cap Falcon",-0.7992,35.7689],["الأندلسيات","Les Andalouses",-0.8969,35.7051],["بوسفر","Bousfer",-0.8104,35.7012],["المدينة الجديدة","Medina Jdida",-0.6473,35.6955],["السانيا","Es Sénia",-0.6242,35.6501],["بئر الجير","Bir El Djir",-0.5675,35.7199],["العقيد لطفي","Akid Lotfi",-0.5898,35.7238],["الياسمين","El Yasmine",-0.5634,35.6989],["بلقايد","Belgaïd",-0.5382,35.7560],["كناستال","Canastel",-0.5598,35.7433],["مرافال","Maraval",-0.6528,35.6731],["الحمري","El Hamri",-0.6375,35.6877],["سيدي الهواري","Sidi El Houari",-0.6535,35.7038]]
+func dests() -> Array: # real places, moved onto the nearest road
+	if _ds.is_empty():
+		var L := []; if id == "oran": for q in OD: L.append([[q[0],q[1],q[1]],Landmarks.at(q[2],q[3])])
+		else: for q in places: if q[2] in ["city","town"]: L.append([[q[0],q[1],q[1]],Vector3(q[3],0,q[4])])
+		for d in L: var e := near_edge(d[1],500.0); if not e.is_empty(): _ds.append([d[0],Vector3(e.p.x,terr(e.p.x,e.p.y),e.p.y)])
+	return _ds

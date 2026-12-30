@@ -1,0 +1,34 @@
+place 16 files ['id', 'geometry', 'confidence', 'websites', 'emails', 'socials', 'phones', 'brand', 'addresses', 'names', 'sources', 'operating_status', 'basic_category', 'taxonomy', 'version', 'bbox'] 1
+Traceback (most recent call last):
+  File "/home/user/dz-tools/geo/ov.py", line 10, in <module>
+    T=d.to_table(columns=cols,filter=f); pq.write_table(T,f'{typ}.parquet'); print(typ,T.num_rows,round(time.time()-t))
+  File "pyarrow/_dataset.pyx", line 583, in pyarrow._dataset.Dataset.to_table
+  File "pyarrow/_dataset.pyx", line 419, in pyarrow._dataset.Dataset.scanner
+    return Scanner.from_dataset(
+  File "pyarrow/_dataset.pyx", line 3812, in pyarrow._dataset.Scanner.from_dataset
+    options = Scanner._make_scan_options(
+  File "pyarrow/_dataset.pyx", line 3725, in pyarrow._dataset.Scanner._make_scan_options
+    _populate_builder(
+  File "pyarrow/_dataset.pyx", line 3675, in pyarrow._dataset._populate_builder
+    check_status(builder.ProjectColumns([tobytes(c) for c in columns]))
+  File "pyarrow/error.pxi", line 89, in pyarrow.lib.check_status
+pyarrow.lib.ArrowInvalid: No match for FieldRef.Name(categories) in id: string
+geometry: binary
+confidence: double
+websites: list<element: string>
+emails: list<element: string>
+socials: list<element: string>
+phones: list<element: string>
+brand: struct<wikidata: string, names: struct<primary: string, common: map<string, string ('common')>, rules: list<element: struct<variant: string, language: string, perspectives: struct<mode: string, countries: list<element: string>>, value: string, between: list<element: double>, side: string>>>>
+addresses: list<element: struct<freeform: string, locality: string, postcode: string, region: string, country: string>>
+names: struct<primary: string, common: map<string, string ('common')>, rules: list<element: struct<variant: string, language: string, perspectives: struct<mode: string, countries: list<element: string>>, value: string, between: list<element: double>, side: string>>>
+sources: list<element: struct<property: string, dataset: string, license: string, record_id: string, update_time: string, confidence: double, between: list<element: double>, provider: string, resource: string, version: string>>
+operating_status: string
+basic_category: string
+taxonomy: struct<primary: string, hierarchy: list<element: string>, alternates: list<element: string>>
+version: int32
+bbox: struct<xmin: double, ymin: double, xmax: double, ymax: double>
+__fragment_index: int32
+__batch_index: int32
+__last_in_fragment: bool
+__filename: string

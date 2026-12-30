@@ -1,0 +1,2 @@
+cd /home/user/dz-drive-game; [ "$1" = bake ] && timeout 60 /opt/godot/godot --headless --import . >/dev/null 2>&1; [ "$1" = bake ] && { timeout 60 /opt/godot/godot --headless -s scripts/bake_humans.gd 2>&1 | grep -vE '^$|Godot' | head -20; du -sh human; }
+SET=hum /home/user/dz-tools/run.sh v3.tscn 45 "" 10; cd /tmp/claude-0/s/467002195843/scratchpad; python3 /home/user/dz-tools/sheet.py a.png 2 w_h1.png w_h2.png w_h3.png w_h4.png w_h5.png

@@ -1,0 +1,1 @@
+cd /home/user/dz-tools; (python3 cars.py $1 | tail -2) & (python3 bikes.py | grep -v wh) & wait; cd /home/user/dz-drive-game; timeout 100 /opt/godot/godot --headless -s scripts/bake_cars.gd 2>&1 | grep -E "^car|SCRIPT|Parse|^bike"
