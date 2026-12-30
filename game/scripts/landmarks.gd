@@ -17,6 +17,7 @@ static func minaret(q: Array) -> Node3D: # dome on the hall and a square Maghreb
 static func build(w: GeoWorld) -> void:
 	W = w
 	if w.id == "algiers": _alger(); return
+	if w.id == "constantine": _cst(); return
 	if w.id != "oran": _dz(); return
 	var st := Color(0.80,0.66,0.48); var st2 := st*0.88; var wh := Color(0.96,0.95,0.92); var dk := Color(0.24,0.22,0.22); st2.a = 1
 	# Fort Santa Cruz
@@ -104,6 +105,100 @@ static func _alger() -> void: # own simplified models at the real coordinates
 	for q in 4: var p := at(3.2120+q*0.0012,36.6975); b = ML.MB.new(); _plane(b); put(b,p,2.9,2500); circ(p,2.4)
 	_runway()
 	for q in W.places: if q[2] == "fuel": _fuel(Vector3(q[3],0,q[4]))
+static func top(x: float, z: float) -> float: return W.ground(x,z) # surface of the bridge here
+static func _show(b: ML.MB, o: Vector3, vis := 9000.0) -> void: # both sides visible
+	var mm := MeshInstance3D.new(); var mt := StandardMaterial3D.new(); mt.vertex_color_use_as_albedo = true; mt.vertex_color_is_srgb = true; mt.cull_mode = BaseMaterial3D.CULL_DISABLED; mt.roughness = 0.9; mm.mesh = b.commit(ArrayMesh.new(),mt); mm.position = o; mm.visibility_range_end = vis; W.add_child(mm)
+static func _bar(b: ML.MB, p: Vector3, q: Vector3, w: float, c: Color) -> void: # a straight cable or beam
+	var d := q-p; var l := d.length(); if l < 0.05: return
+	var z := d/l; var x := (Vector3.UP.cross(z) if absf(z.y) < 0.98 else Vector3.RIGHT).normalized(); b.box(Transform3D(Basis(x,z.cross(x),z),(p+q)*0.5),Vector3(w,w,l),c)
+static func _hang(A: Vector2, B: Vector2, hw: float, tall: float, tw: float, stone: Color) -> void: # hanging bridge: two portals, main cables, hangers
+	var d := (B-A).normalized(); var r := Vector2(-d.y,d.x); var L := A.distance_to(B); var o := Vector3(A.x,0,A.y); var b := ML.MB.new(); var cb := Color(0.30,0.31,0.33); W.dks.bare.append(Vector3((A.x+B.x)/2,(A.y+B.y)/2,L*0.5+4)); var T := []
+	for e in [A,B]:
+		var y := top(e.x,e.y); T.append(y+tall)
+		for s in [-1.0,1.0]: var q: Vector2 = e+r*s*(hw+tw*0.5+0.5); var g := minf(hgt(q.x,q.y),y-6.0); b.box(Transform3D(Basis(Vector3.UP,atan2(-d.y,d.x)),Vector3(q.x,(g+y+tall)*0.5,q.y)-o),Vector3(tw,y+tall-g,tw),stone); circ(Vector3(q.x,0,q.y),tw*0.6)
+		b.box(Transform3D(Basis(Vector3.UP,atan2(-d.y,d.x)),Vector3(e.x,y+tall-tw*0.5,e.y)-o),Vector3(tw*0.9,tw,hw*2+tw*2),stone); b.box(Transform3D(Basis(Vector3.UP,atan2(-d.y,d.x)),Vector3(e.x,y+tall+0.3,e.y)-o),Vector3(tw*1.4,0.7,hw*2+tw*2.6),stone*0.9)
+	var n := maxi(8,int(L/5.0))
+	for s in [-1.0,1.0]:
+		var pv := Vector3.ZERO
+		for k in n+1:
+			var t := float(k)/n; var c: Vector2 = A.lerp(B,t)+r*s*(hw+0.45); var y := top(A.lerp(B,t).x,A.lerp(B,t).y); var sag := lerpf(T[0],T[1],t)-(4.0*t*(1.0-t))*(minf(T[0],T[1])-y-1.6 if tall > 3 else 1.0); var q := Vector3(c.x,maxf(sag,y+1.2),c.y)-o
+			if k > 0: _bar(b,pv,q,0.34 if hw > 2.5 else 0.16,cb)
+			if k > 0 and k < n: _bar(b,q,Vector3(c.x,y,c.y)-o,0.12 if hw > 2.5 else 0.06,cb)
+			pv = q
+		for e in [[A,-1.0,T[0]],[B,1.0,T[1]]]: var c: Vector2 = e[0]+r*s*(hw+0.45); var a: Vector2 = c+d*e[1]*tall*1.7; _bar(b,Vector3(c.x,e[2],c.y)-o,Vector3(a.x,hgt(a.x,a.y),a.y)-o,0.34 if hw > 2.5 else 0.16,cb)
+	_show(b,o)
+static func _line(ps: Array) -> Array: # follow the road between two points: [place, direction, metres]
+	var r: PackedVector2Array = W.route(Vector3(ps[0].x,top(ps[0].x,ps[0].y),ps[0].y),Vector3(ps[1].x,top(ps[1].x,ps[1].y),ps[1].y)); var o := []; var s := 0.0
+	for k in range(1,r.size()): var l := r[k].distance_to(r[k-1]); var n := maxi(1,ceili(l/3.0)); if l > 0.05: for q in n: o.append([r[k-1].lerp(r[k],float(q)/n),(r[k]-r[k-1])/l,s+l*q/n]); if q == n-1: s += l
+	return o
+static var piers := [] # feet of the big bridges, checked by the tests
+static func _free(p: Vector2, r: float) -> bool: # no lower road passes where this foot stands
+	var y := top(p.x,p.y); var c: Vector2i = W.ck(p.x,p.y)
+	for a in range(-1,2): for b in range(-1,2):
+		var ci: int = (c.y+b)*W.NCX+c.x+a
+		for k in range(W.pofs[ci],W.pofs[ci+1]):
+			var e: int = W.pcs[3*k]
+			for i in range(W.eof[e]+W.pcs[3*k+1],W.eof[e]+W.pcs[3*k+2]):
+				if p.distance_to(Geometry2D.get_closest_point_to_segment(p,W.dks.pt(i),W.dks.pt(i+1))) < W.ew(e)*0.5+r and y-W.eground(e,p.x,p.y) > 3.0: return false
+	return true
+static func _cst() -> void: # own simplified models at the real coordinates; levels come from the bridge data
+	var st := Color(0.78,0.70,0.56); var con := Color(0.86,0.86,0.84); var wh := Color(0.95,0.94,0.90); W.dks.bare.clear(); piers.clear()
+	_hang(Vector2(-78,-783),Vector2(30,-887),4.6,17.0,3.6,st)      # Sidi M'Cid
+	_hang(Vector2(-13,-166),Vector2(64,-110),1.9,9.0,2.2,st)       # Mellah Slimane footbridge
+	# Salah Bey: white pylons with a fan of stays on the axis edges of the viaduct
+	for P0 in [Vector2(150,622),Vector2(-165,1064)]: W.dks.bare.append(Vector3(P0.x,P0.y,0.1))
+	var l := _line([Vector2(-165,1064),Vector2(150,622)]); var b := ML.MB.new(); var o := Vector3(0,0,0); var tot: float = l[-1][2] if l.size() else 0.0
+	for f in [0.14,0.38,0.62,0.86]:
+		var i := clampi(int(f*l.size()),0,l.size()-1)
+		for t in range(0,14): var h := clampi(i+(t+1)/2*(1 if t%2 else -1),0,l.size()-1); if _free(l[h][0],5.0): i = h; break
+		var c: Vector2 = l[i][0]; piers.append([c,3.6]); var d: Vector2 = l[i][1]; var r := Vector2(-d.y,d.x); var y := top(c.x,c.y); var g := hgt(c.x,c.y); if y-g < 6.0: continue
+		W.dks.bare.append(Vector3(c.x,c.y,62)); var B := Basis(Vector3.UP,atan2(-d.y,d.x)); b.box(Transform3D(B,Vector3(c.x,(g+y)*0.5-1.5,c.y)),Vector3(4.2,y-g-1.5,7.0),con); circ(Vector3(c.x,0,c.y),0.1)
+		for s in [-1.0,1.0]:
+			var q: Vector2 = c+r*s*6.6; _bar(b,Vector3(q.x,y-3.0,q.y),Vector3(q.x,y+34.0,q.y),1.7,con); b.box(Transform3D(B,Vector3(c.x+r.x*s*4.5,y-2.2,c.y+r.y*s*4.5)),Vector3(3.0,1.8,5.6),con)
+			for k in 7:
+				for e in [-1.0,1.0]: var j := clampi(i+int(e*(3+k*2.6)),0,l.size()-1); var a: Vector2 = l[j][0]+Vector2(-l[j][1].y,l[j][1].x)*s*5.4; _bar(b,Vector3(q.x,y+13.0+k*3.2,q.y),Vector3(a.x,top(l[j][0].x,l[j][0].y),a.y),0.17,Color(0.93,0.93,0.95))
+	_show(b,o,14000)
+	# Sidi Rached: stone viaduct, one round arch after another
+	l = _line([Vector2(69,287),Vector2(-263,99)]); b = ML.MB.new(); var i0 := 0
+	W.dks.bare.append(Vector3(-100,190,240))
+	while i0 < l.size()-2:
+		var c0: Vector2 = l[i0][0]; var big := top(c0.x,c0.y)-hgt(c0.x,c0.y) > 45.0; var step := 11 if big else 5; var i1 := mini(i0+step,l.size()-1)
+		if top(l[i1][0].x,l[i1][0].y)-hgt(l[i1][0].x,l[i1][0].y) > 4.0: for t in range(0,13): var h := clampi(i1+(t+1)/2*(1 if t%2 else -1),i0+2,l.size()-1); if _free(l[h][0],4.6): i1 = h; break
+		var c1: Vector2 = l[i1][0]; var d := (c1-c0).normalized(); var r := Vector2(-d.y,d.x); var L := c0.distance_to(c1); var y0 := top(c0.x,c0.y)-0.9; var y1 := top(c1.x,c1.y)-0.9; var g := hgt(c0.x,c0.y)
+		if y0-g > 1.0: b.box(Transform3D(Basis(Vector3.UP,atan2(-d.y,d.x)),Vector3(c0.x,(g+y0)*0.5-0.5,c0.y)),Vector3(3.4,y0-g+1.0,8.6),st); circ4(c0,2.6,y0); piers.append([c0,4.4])
+		var R := (L-3.4)*0.5; var pr := []
+		for k in 13:
+			var t := float(k)/12; var u := 1.7+t*(L-3.4); var ay := lerpf(y0,y1,u/L); var hh := minf(R,maxf(1.0,ay-hgt(c0.lerp(c1,u/L).x,c0.lerp(c1,u/L).y))); pr.append([c0.lerp(c1,u/L),ay,ay-0.8-hh+hh*sin(PI*t)])
+		for k in 12:
+			for s in [-1.0,1.0]: var e: Vector2 = r*s*4.2; var p: Array = pr[k]; var q: Array = pr[k+1]; b.quad(Vector3(p[0].x+e.x,p[2],p[0].y+e.y),Vector3(q[0].x+e.x,q[2],q[0].y+e.y),Vector3(q[0].x+e.x,q[1],q[0].y+e.y),Vector3(p[0].x+e.x,p[1],p[0].y+e.y),st)
+			var p: Array = pr[k]; var q: Array = pr[k+1]; var e := r*4.2; b.quad(Vector3(p[0].x-e.x,p[2],p[0].y-e.y),Vector3(q[0].x-e.x,q[2],q[0].y-e.y),Vector3(q[0].x+e.x,q[2],q[0].y+e.y),Vector3(p[0].x+e.x,p[2],p[0].y+e.y),st*0.7)
+		i0 = i1
+	_show(b,Vector3.ZERO,12000)
+	# Monument aux morts: Roman arch on the rock above the gorge
+	o = at(6.61368,36.37520); b = ML.MB.new(); W.skipb.append(Vector3(o.x,o.z,22)); for s in [-1,1]: b.bx(Vector3(s*6.2,9,0),Vector3(5.2,20,8),st); b.bx(Vector3(s*6.2,0.6,0),Vector3(6.4,2.4,9.2),st*0.9)
+	b.bx(Vector3(0,20.5,0),Vector3(17.6,5.0,8.0),st); b.bx(Vector3(0,17.6,0),Vector3(18.6,0.8,9.0),st*1.06); b.bx(Vector3(0,23.2,0),Vector3(19.0,0.8,9.4),st*1.06); b.loft(Transform3D(Basis(),Vector3(0,23.6,0)),[[0,1.1,1.1],[1.0,1.0,1.0],[1.1,0.5,0.4],[3.6,0.7,0.5],[4.6,0.3,0.3],[5.0,0.32,0.32],[5.4,0.1,0.1]],10,Color(0.28,0.40,0.34)); for s in [-1,1]: b.box(Transform3D(Basis(Vector3.FORWARD,s*0.5),Vector3(s*1.2,28.0,0.3)),Vector3(0.5,3.2,0.3),Color(0.28,0.40,0.34))
+	put(b,o,1.42,7000); for s in [-1,1]: circ(o+Vector3(s*6.2,0,0).rotated(Vector3.UP,1.42),3.6)
+	# Mosque and university Emir Abdelkader: hall, 65 m dome, two minarets of 107 m
+	o = at(6.60328,36.34692); b = ML.MB.new(); W.skipb.append(Vector3(o.x,o.z,95)); var gr := Color(0.24,0.50,0.40); b.bx(Vector3(0,-1,0),Vector3(84,6,150),Color(0.84,0.81,0.74)); b.bx(Vector3(0,11,18),Vector3(76,20,88),wh); b.bx(Vector3(0,21.4,18),Vector3(78,1.6,90),Color(0.80,0.70,0.48)); b.bx(Vector3(0,26,18),Vector3(44,10,44),wh); b.loft(Transform3D(Basis(),Vector3(0,30,18)),[[0,19,19],[6,19.6,19.6],[7,20.4,20.4],[14,19,19],[22,14,14],[28,7,7],[31,1.5,1.5],[33,1.0,1.0],[37,0.1,0.1]],32,gr)
+	for s in [-1,1]:
+		b.bx(Vector3(s*33,41,-34),Vector3(8,86,8),wh); for k in 6: b.bx(Vector3(s*33,16+k*12,-34),Vector3(8.2,1.2,8.2),gr)
+		b.bx(Vector3(s*33,85,-34),Vector3(10.4,1.4,10.4),Color(0.80,0.70,0.48)); b.bx(Vector3(s*33,92,-34),Vector3(5,13,5),wh); b.loft(Transform3D(Basis(),Vector3(s*33,98,-34)),[[0,3,3],[2,3.2,3.2],[5,1.8,1.8],[7,0.4,0.4],[10,0.1,0.1]],14,gr); for q in 4: b.bx(Vector3(s*36,5,-44-q*8),Vector3(2.4,10,2.4),wh); circ(o+Vector3(s*33,0,-34).rotated(Vector3.UP,-0.36),6.5)
+	put(b,o,-0.36,12000); for x in [-24,0,24]: for z in [-14,10,34,54]: circ(o+Vector3(x,0,z).rotated(Vector3.UP,-0.36),15)
+	_stadium(at(6.62595,36.3494),118,92,20,false); _runway(); _river()
+	for q in W.places: if q[2] == "fuel": _fuel(Vector3(q[3],0,q[4]))
+static func circ4(p: Vector2, r: float, y: float) -> void: # blocks only below y, so cars on the bridge are free
+	for a in range(floori((p.x-r)/24),floori((p.x+r)/24)+1): for b in range(floori((p.y-r)/24),floori((p.y+r)/24)+1): var k := Vector2i(a,b); if not W.ccells.has(k): W.ccells[k] = []
+	for a in range(floori((p.x-r)/24),floori((p.x+r)/24)+1): for b in range(floori((p.y-r)/24),floori((p.y+r)/24)+1): W.ccells[Vector2i(a,b)].append([null,Vector4(p.x,p.y,r,y)])
+static func _river() -> void: # the Rhumel along its real course
+	var J: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GeoWorld.DIR[W.id]+"places.json")); var R: Array = J.get("river",[]); var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.30,0.42,0.38); mt.roughness = 0.12; mt.metallic_specular = 0.7; mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var k0 := 0
+	while k0 < R.size()-1:
+		var k1 := mini(k0+60,R.size()-1); var b := ML.MB.new(); var o := Vector3(R[k0][0],0,R[k0][1]); var pl := []
+		for k in range(k0,k1+1):
+			var a: Array = R[maxi(k-1,0)]; var c: Array = R[mini(k+1,R.size()-1)]; var d := Vector2(c[0]-a[0],c[1]-a[1]).normalized(); var r := Vector2(-d.y,d.x)*7.0; var y := float(R[k][2]); for u in [-1.0,-0.5,0.0,0.5,1.0]: for v in [-10.0,0.0,10.0]: y = maxf(y,minf(hgt(R[k][0]+r.x*u+d.x*v,R[k][1]+r.y*u+d.y*v),float(R[k][2])+5.0))
+			y += 0.4; pl.append([Vector3(R[k][0]-r.x,y,R[k][1]-r.y)-o,Vector3(R[k][0]+r.x,y,R[k][1]+r.y)-o])
+			if k > k0: b.quad(pl[-2][0],pl[-2][1],pl[-1][1],pl[-1][0],Color.WHITE)
+		var m := MeshInstance3D.new(); m.mesh = b.commit(ArrayMesh.new(),mt); m.position = o; m.visibility_range_end = 3500; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; W.add_child(m); k0 = k1
 static func _plane(b: ML.MB) -> void:
 	var w := Color(0.96,0.96,0.97); var g := Color(0.08,0.45,0.24); b.loft(Transform3D(Basis(Vector3.RIGHT,PI/2),Vector3(0,3.6,0)),[[-19,0.2,0.2],[-17,1.2,1.2],[-13,1.95,1.95],[10,1.95,1.95],[17,0.9,1.1],[20,0.2,0.3]],16,w)
 	for s in [-1,1]: b.box(Transform3D(Basis(Vector3.UP,s*0.42)*Basis(Vector3.BACK,s*0.07),Vector3(s*8.6,3.2,2.6)),Vector3(17,0.35,4.2),w*0.95); b.box(Transform3D(Basis(Vector3.UP,s*0.4),Vector3(s*3,4.4,17.6)),Vector3(6.4,0.2,2.2),w*0.95); b.loft(Transform3D(Basis(Vector3.RIGHT,PI/2),Vector3(s*5.6,1.9,0.0)),[[-2.4,0.9,0.9],[1.6,0.8,0.8],[2.4,0.4,0.4]],10,Color(0.7,0.7,0.72))

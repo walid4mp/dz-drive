@@ -1,6 +1,6 @@
 class_name GeoWorld extends World
 # Streamed world built from real map data (dz-tools/geo). "oran": 1:1 Oran. "dz": inter-wilaya highways, distances 1:10.
-const DIR := {"oran":"res://oran/","algiers":"res://alger/","dz":"res://dz/"}
+const DIR := {"oran":"res://oran/","algiers":"res://alger/","constantine":"res://constantine/","dz":"res://dz/"}
 var M: Dictionary; var HB: PackedByteArray; var CV: PackedByteArray; var X0 := 0.0; var Z0 := 0.0; var CE := 16.0; var NX := 0; var NZ := 0; var NCX := 0; var NCZ := 0; var CH := 256.0; var HI := 0.01
 var BB: PackedByteArray; var bo := 0; var pofs: PackedInt32Array; var pcs: PackedInt32Array
 var chunks := {}; var jobs := {}; var ccells := {}; var segs := {}; var R := 3; var cc := Vector2i(9999,9999); var far: MeshInstance3D; var farb: MultiMeshInstance3D; var farc := Vector2(1e9,1e9); var farjob := -1; var fres := []; var sea: MeshInstance3D
@@ -43,22 +43,23 @@ func build(rid: String) -> void:
 	tiles = rd(D+"tiles.bin"); tnx = tiles.decode_s32(0); tnz = tiles.decode_s32(4); tix = tiles.slice(8,8+tnx*tnz*8).to_int32_array(); tmpx = 2048.0 if M.scale == 1 else 8192.0; over = load(D+"map.webp"); local = Image.create(1024,1024,false,Image.FORMAT_RGB8); map_tex = ImageTexture.create_from_image(local); progress.emit(0.42); await get_tree().process_frame
 	_mats(); _spawnpt(); progress.emit(0.48); await get_tree().process_frame
 	sea = _mi(PlaneMesh.new(),false); sea.mesh.size = Vector2(60000,60000); sea.mesh.subdivide_depth = 8; sea.mesh.subdivide_width = 8; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/sea2.gdshader"); sea.material_override = sm; sea.position = Vector3(0,0,0)
+	if M.get("dry",0): var lm := StandardMaterial3D.new(); lm.albedo_color = Color(0.52,0.53,0.38); lm.roughness = 1.0; sea.material_override = lm; sea.position.y = 40.0; P.sea = false # inland: hazy land at the horizon
 	far = MeshInstance3D.new(); far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far); farb = MultiMeshInstance3D.new(); farb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(farb)
 	Landmarks.build(self); await warm(spawn); progress.emit(1.0)
 func warm(p: Vector3) -> void: # finish everything around a point before showing it
 	tick(p); var n := maxi(1,jobs.size())
 	while jobs.size() > 0 or done.size() > 0 or farjob >= 0: progress.emit(0.5+0.48*(1.0-float(jobs.size())/n)); tick(p,8); await get_tree().process_frame
 func _spawnpt() -> void:
-	var p := Vector3(990,0,-280) if id == "oran" else Landmarks.at2(M,3.06118,36.77494) if id == "algiers" else Vector3.ZERO
+	var p := Vector3(990,0,-280) if id == "oran" else Landmarks.at2(M,3.06118,36.77494) if id == "algiers" else Landmarks.at2(M,6.6100,36.3640) if id == "constantine" else Vector3.ZERO
 	if id == "dz":
 		for q in places: if q[2] == "gate" and int(q[5]) == G.from: p = Vector3(q[3],0,q[4])
 	if scale_km == 1 and G.from == 7: for q in gates(): p = q[0]; break
 	var e := near_edge(p,400.0); spawn = p; if e.is_empty(): return
-	var d: Vector2 = e.dir; var w: float = ew(e.e); var r := Vector2(-d.y,d.x)*(w*0.25 if eone(e.e) == 0 else 0.0); spawn = Vector3(e.p.x+r.x,0,e.p.y+r.y); spawn.y = ground(spawn.x,spawn.z); spawn_yaw = atan2(-d.x,-d.y); hill = Vector3(-1450,0,-400) if id == "oran" else Vector3(970,0,3000)
+	var d: Vector2 = e.dir; var w: float = ew(e.e); var r := Vector2(-d.y,d.x)*(w*0.25 if eone(e.e) == 0 else 0.0); spawn = Vector3(e.p.x+r.x,0,e.p.y+r.y); spawn.y = ground(spawn.x,spawn.z); spawn_yaw = atan2(-d.x,-d.y); hill = Vector3(-1450,0,-400) if id == "oran" else Vector3(970,0,3000) if id == "algiers" else Vector3(-90,0,-1130)
 func gates() -> Array: # [position, region index, name]
 	if id == "dz": return places.filter(func(q): return q[2] == "gate").map(func(q): return [Vector3(q[3],terr(q[3],q[4]),q[4]),int(q[5]),[q[0],q[1],q[1]]])
 	if gt.is_empty():
-		for t in ([[Vector2(6500,11200)],[Vector2(-9000,11000)],[Vector2(12400,0)]] if id == "oran" else [[Vector2(18200,7600)],[Vector2(-10300,9500)],[Vector2(-10300,1500)]]):
+		for t in ([[Vector2(6500,11200)],[Vector2(-9000,11000)],[Vector2(12400,0)]] if id == "oran" else [[Vector2(18200,7600)],[Vector2(-10300,9500)],[Vector2(-10300,1500)]] if id == "algiers" else [[Vector2(-9800,9300)],[Vector2(4300,-5900)],[Vector2(8900,11600)]]):
 			var best := -1; var bd := 1e12
 			for e in ecount(): if ecls(e) <= 1: var i := eof[e]; var d := Vector2(ept[2*i],ept[2*i+1]).distance_squared_to(t[0]); if d < bd: bd = d; best = i
 			gt.append([Vector3(ept[2*best],terr(ept[2*best],ept[2*best+1]),ept[2*best+1]),7,["الطريق السريع نحو الولايات","Autoroute vers les wilayas","Highway to the wilayas"]])
@@ -184,12 +185,11 @@ func _strip(b: RB2, o: Vector3, P2: PackedVector2Array, hw: float, col: Color, y
 		if q > 0 and q < n-1: var d1 := (P2[q]-P2[q-1]).normalized(); w = hw/maxf(0.6,absf(d.dot(d1)))
 		var rr := Vector2(-d.y,d.x); if q > 0: s += P2[q].distance_to(P2[q-1])
 		var mk := clampf(minf((s-m0)/3.0 if m0 > 0 else 1.0,(L-m1-s)/3.0 if m1 > 0 else 1.0),0,1)
-		var dy := y+(dks.off(de,s) if de >= 0 else 0.0)
-		for e in st: var f := lerpf(1.0,-1.0,float(e)/(st-1)); var p := P2[q]+rr*w*f; b.v.append(Vector3(p.x-o.x,terr(p.x,p.y)+dy,p.y-o.z)); b.n.append(Vector3.UP); b.u.append(Vector2(hw*f,fmod(s,4000.0))); b.u2.append(Vector2(hw,0)); b.c.append(Color(col.r*mk,col.g,col.b))
+		for e in st: var f := lerpf(1.0,-1.0,float(e)/(st-1)); var p := P2[q]+rr*w*f; b.v.append(Vector3(p.x-o.x,terr(p.x,p.y)+y+(dks.off(de,s,p) if de >= 0 else 0.0),p.y-o.z)); b.n.append(Vector3.UP); b.u.append(Vector2(hw*f,fmod(s,4000.0))); b.u2.append(Vector2(hw,0)); b.c.append(Color(col.r*mk,col.g,col.b))
 	for q in n-1: for e in st-1: var a := k0+q*st+e; b.i.append_array([a,a+1,a+st,a+1,a+st+1,a+st])
-func _disc(b: RB2, o: Vector3, p: Vector2, r: float, col: Color, y: float) -> void:
-	var k := b.v.size(); b.v.append(Vector3(p.x-o.x,terr(p.x,p.y)+y,p.y-o.z)); b.u.append(Vector2.ZERO)
-	for q in 12: var a := TAU*q/12.0; var c := p+Vector2(cos(a),sin(a))*r; b.v.append(Vector3(c.x-o.x,terr(c.x,c.y)+y,c.y-o.z)); b.u.append(Vector2(cos(a),sin(a))*r)
+func _disc(b: RB2, o: Vector3, p: Vector2, r: float, col: Color, y: float, ab := 0.0) -> void: # ab: real altitude of a bridge
+	var k := b.v.size(); b.v.append(Vector3(p.x-o.x,(ab if ab > 0.0 else terr(p.x,p.y))+y,p.y-o.z)); b.u.append(Vector2.ZERO)
+	for q in 12: var a := TAU*q/12.0; var c := p+Vector2(cos(a),sin(a))*r; b.v.append(Vector3(c.x-o.x,(maxf(ab,terr(c.x,c.y)) if ab > 0.0 else terr(c.x,c.y))+y,c.y-o.z)); b.u.append(Vector2(cos(a),sin(a))*r)
 	for q in 13: b.n.append(Vector3.UP); b.u2.append(Vector2(99,0)); b.c.append(col)
 	for q in 12: b.i.append_array([k,k+1+q,k+1+(q+1)%12])
 func _rds(k: Vector2i, o: Vector3, out: Dictionary) -> void:
@@ -211,20 +211,20 @@ func _rds(k: Vector2i, o: Vector3, out: Dictionary) -> void:
 		for q in [A,B]:
 			if seen.has(q): continue
 			var p := Vector2(nodes[2*q],nodes[2*q+1]); if ck(p.x,p.y) != k: continue
-			var dn: float = dks.nd[q] if dks.nd.size() else 0.0
-			seen[q] = 1; if deg[q] > 1 and cl != 7: _disc(b,o,p,jr[q],Color(0,0,0.95),0.062+dn); if sd > 0.7: _disc(b,o,p,jr[q]+sd,Color(0,0.75,0.0),0.02+dn)
+			var ab: float = dks.nh.get(q,0.0); var dn: float = dks.nd[q] if dks.nd.size() and ab <= 0.0 else 0.0
+			seen[q] = 1; if deg[q] > 1 and cl != 7: _disc(b,o,p,jr[q],Color(0,0,0.95),0.062+dn,ab); if sd > 0.7: _disc(b,o,p,jr[q]+sd,Color(0,0.75,0.0),0.02+dn,ab)
 			if sig[q] == 1: out.sigs.append(q)
 		# zebra near junctions, lamps, palms, parked cars
 		var town := cl >= 1 and cl <= 5 and sd > 0.7; var s := l0
 		for q in P2.size()-1:
 			var p := P2[q]; var d := P2[q+1]-p; var dl := d.length(); if dl < 0.01: continue
-			d /= dl; var rr := Vector2(-d.y,d.x); var m := s+dl; var du := dks.off(e,s) if de >= 0 else 0.0
+			d /= dl; var rr := Vector2(-d.y,d.x); var m := s+dl; var du := dks.off(e,s,p) if de >= 0 else 0.0
 			if town and cl <= 4 and s <= j0+1.0 and m > j0+1.0 and j0 > 0 and L > 40: var c0 := p+d*(j0+1.0-s); var kk := b.v.size(); _strip(b,o,PackedVector2Array([c0,c0+d*2.6]),hw,Color(1,0,1.0),0.066,0,0,L,j0+1.0,de); for t in range(kk,b.v.size()): b.u2[t].y = 1.0
 			if s > j0+4 and s < L-j1-6:
 				var pitch := 32.0 if cl != 9 else 60.0
 				if (cl <= 3 or cl == 9) and floori(s/pitch) != floori(m/pitch):
 					var sgs := [1.0,-1.0] if hw > 5.5 or cl == 9 else [1.0 if floori(m/pitch)%2 else -1.0]
-					for sg in sgs: var c0: Vector2 = p+rr*(hw+minf(maxf(sd-0.4,0.6),1.4))*sg; var ax: Vector2 = -rr*sg; if dks.at(c0.x,c0.y,9999.0) < du+0.8: row.append(["lamp",Transform3D(Basis(Vector3.UP,atan2(ax.x,ax.y)),Vector3(c0.x-o.x,terr(c0.x,c0.y)+du,c0.y-o.z)),c0,0.18 if du < 0.5 else 0.0,e])
+					for sg in sgs: var c0: Vector2 = p+rr*(hw+minf(maxf(sd-0.4,0.6),1.4))*sg; var ax: Vector2 = -rr*sg; var dl0 := dks.off(e,s,c0) if de >= 0 else 0.0; if dks.at(c0.x,c0.y,9999.0) < dl0+0.8: row.append(["lamp",Transform3D(Basis(Vector3.UP,atan2(ax.x,ax.y)),Vector3(c0.x-o.x,terr(c0.x,c0.y)+dl0,c0.y-o.z)),c0,0.18 if du < 0.5 else 0.0,e])
 				elif du < 0.3 and town and cl <= 4 and floori((s+14)/18.0) != floori((m+14)/18.0) and _h(p.x,p.y) < (0.75 if cl < 4 else 0.35):
 					for sg in ([1.0,-1.0] if sd >= 1.6 else []): var c0: Vector2 = p+rr*(hw+sd-0.5)*sg; if dks.at(c0.x,c0.y,9999.0) < 0.3: row.append(["palm" if cl < 4 else "tree",Transform3D(Basis(Vector3.UP,p.x).scaled(Vector3.ONE*(0.75+0.3*_h(p.y,p.x))),Vector3(c0.x-o.x,terr(c0.x,c0.y),c0.y-o.z)),c0,0.3,e])
 				if du < 0.3 and town and cl <= 5 and sd >= 1.2 and floori((s+5)/23.0) != floori((m+5)/23.0): out.cand.append([p+rr*(hw+sd-0.75)*(1.0 if _h(p.y*1.7,p.x) < 0.5 else -1.0),atan2(d.x,d.y)+PI*0.5,_h(p.x*1.3,p.y*0.7),cl])
@@ -448,9 +448,10 @@ func race_path() -> PackedVector3Array:
 
 const OD := [["قلعة سانتا كروز","Fort Santa Cruz",-0.6654,35.7070],["ساحة أول نوفمبر","Place du 1er Novembre",-0.6494,35.7033],["واجهة البحر","Front de Mer",-0.6384,35.7058],["أبراج الباهية","Bahia Center",-0.6250,35.7113],["مسجد عبد الحميد بن باديس","Mosquée Ibn Badis",-0.6062,35.6977],["محطة القطار","Gare d'Oran",-0.6366,35.6964],["ملعب وهران الجديد","Stade d'Oran",-0.5495,35.7285],["ملعب أحمد زبانة","Stade Zabana",-0.6365,35.6833],["مطار أحمد بن بلة","Aéroport Ahmed Ben Bella",-0.6193,35.6221],["المرسى الكبير","Mers El Kébir",-0.7085,35.7277],["عين الترك","Aïn El Turk",-0.7539,35.7400],["كاب فالكون","Cap Falcon",-0.7992,35.7689],["الأندلسيات","Les Andalouses",-0.8969,35.7051],["بوسفر","Bousfer",-0.8104,35.7012],["المدينة الجديدة","Medina Jdida",-0.6473,35.6955],["السانيا","Es Sénia",-0.6242,35.6501],["بئر الجير","Bir El Djir",-0.5675,35.7199],["العقيد لطفي","Akid Lotfi",-0.5898,35.7238],["الياسمين","El Yasmine",-0.5634,35.6989],["بلقايد","Belgaïd",-0.5382,35.7560],["كناستال","Canastel",-0.5598,35.7433],["مرافال","Maraval",-0.6528,35.6731],["الحمري","El Hamri",-0.6375,35.6877],["سيدي الهواري","Sidi El Houari",-0.6535,35.7038]]
 const AD := [["مقام الشهيد","Maqam Echahid",3.0699,36.7457],["البريد المركزي","Grande Poste",3.0596,36.7731],["جامع الجزائر","Djamaa El Djazaïr",3.1407,36.7349],["كنيسة السيدة الإفريقية","Notre-Dame d'Afrique",3.0426,36.8011],["ساحة الشهداء","Place des Martyrs",3.0623,36.7847],["القصبة","La Casbah",3.0600,36.7855],["حديقة التجارب الحامة","Jardin d'Essai du Hamma",3.0757,36.7482],["محطة الجزائر","Gare d'Alger",3.0618,36.7792],["مطار هواري بومدين","Aéroport Houari Boumediene",3.2068,36.6989],["ملعب 5 جويلية","Stade du 5 Juillet",2.9950,36.7598],["ملعب نيلسون مانديلا","Stade Nelson Mandela",3.1220,36.6939],["باب الوادي","Bab El Oued",3.0535,36.7918],["بولوغين","Bologhine",3.0360,36.8031],["الرايس حميدو","Raïs Hamidou",3.0046,36.8070],["بوزريعة","Bouzaréah",3.0173,36.7903],["الأبيار","El Biar",3.0301,36.7672],["حيدرة","Hydra",3.0402,36.7474],["بن عكنون","Ben Aknoun",3.0118,36.7572],["دالي إبراهيم","Dely Brahim",2.9826,36.7516],["الشراقة","Chéraga",2.9603,36.7669],["بئر مراد رايس","Bir Mourad Raïs",3.0501,36.7394],["بئر خادم","Birkhadem",3.0467,36.7140],["القبة","Kouba",3.0875,36.7324],["حسين داي","Hussein Dey",3.0943,36.7428],["الحراش","El Harrach",3.1374,36.7208],["المحمدية","Mohammadia",3.1538,36.7348],["باب الزوار","Bab Ezzouar",3.1856,36.7220],["برج الكيفان","Bordj El Kiffan",3.1909,36.7473],["الدار البيضاء","Dar El Beïda",3.2266,36.7030],["براقي","Baraki",3.0961,36.6680]]
+const CD := [["جسر سيدي مسيد","Pont Sidi M'Cid",6.6162,36.3718],["جسر سيدي راشد","Pont Sidi Rached",6.6125,36.3628],["جسر صالح باي","Pont Salah Bey",6.6138,36.3560],["جسر باب القنطرة","Pont El Kantara",6.6181,36.3690],["جسر ملاح سليمان","Passerelle Mellah Slimane",6.6140,36.3663],["نصب الأموات","Monument aux morts",6.6134,36.3750],["ساحة أول نوفمبر","Place du 1er Novembre",6.6102,36.3655],["قصر أحمد باي","Palais Ahmed Bey",6.6117,36.3677],["القصبة","La Casbah",6.6106,36.3700],["متحف سيرتا","Musée Cirta",6.6071,36.3629],["جامع الأمير عبد القادر","Mosquée Emir Abdelkader",6.6033,36.3469],["محطة قسنطينة","Gare de Constantine",6.6187,36.3673],["ملعب الشهيد حملاوي","Stade Hamlaoui",6.6260,36.3494],["مطار محمد بوضياف","Aéroport Mohamed Boudiaf",6.6219,36.2834],["سيدي مبروك","Sidi Mabrouk",6.6306,36.3577],["المنظر الجميل","Belle Vue",6.6043,36.3540],["بوصوف","Boussouf",6.5759,36.3336],["علي منجلي","Ali Mendjeli",6.5759,36.2539],["عين سمارة","Aïn Smara",6.4990,36.2665],["الخروب","El Khroub",6.6970,36.2604],["حامة بوزيان","Hamma Bouziane",6.6009,36.4180]]
 func dests() -> Array: # real places, moved onto the nearest road
 	if _ds.is_empty():
-		var L := []; if scale_km == 1: for q in (OD if id == "oran" else AD): L.append([[q[0],q[1],q[1]],Landmarks.at(q[2],q[3])])
+		var L := []; if scale_km == 1: for q in {"oran":OD,"algiers":AD}.get(id,CD): L.append([[q[0],q[1],q[1]],Landmarks.at(q[2],q[3])])
 		else: for q in places: if q[2] in ["city","town"]: L.append([[q[0],q[1],q[1]],Vector3(q[3],0,q[4])])
 		for d in L: var e := near_edge(d[1],500.0); if not e.is_empty(): _ds.append([d[0],Vector3(e.p.x,terr(e.p.x,e.p.y),e.p.y)])
 	return _ds
