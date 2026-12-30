@@ -46,7 +46,7 @@ static func upgrade(k: String) -> bool:
 	G.s.co[k] = int(G.s.co[k])+1; G.save(); return true
 # ------------------------------------------------------------ trips of the hired drivers: they last real time, also while the game is closed
 static func trip_offer(f: Dictionary, sd: int) -> Dictionary: # a contract between two real towns
-	var r := RandomNumberGenerator.new(); r.seed = sd; var K: Dictionary = Jobs.KM; var home: int = K.n.find({"algiers":"Alger","oran":"Oran","constantine":"Constantine"}.get(f.get("at",""),"")); var a: int = home if home >= 0 else r.randi()%K.n.size(); var b: int = r.randi()%K.n.size(); var t := 0; while (b == a or K.d[a][b] < 40 or K.d[a][b] > 700) and t < 60: b = r.randi()%K.n.size(); t += 1
+	var r := RandomNumberGenerator.new(); r.seed = sd; var K: Dictionary = Jobs.KM; var home: int = K.n.find({"algiers":"Alger","oran":"Oran","constantine":"Constantine","annaba":"Annaba"}.get(f.get("at",""),"")); var a: int = home if home >= 0 else r.randi()%K.n.size(); var b: int = r.randi()%K.n.size(); var t := 0; while (b == a or K.d[a][b] < 40 or K.d[a][b] > 700) and t < 60: b = r.randi()%K.n.size(); t += 1
 	var km := float(K.d[a][b]); if km <= 0: return {}
 	if int(G.car(f.id).k) == 7: return {"t":"bus","a":a,"b":b,"km":km,"pay":int(BusLine.fee("int",km,0)+km*14)}
 	var gs := Cargo.GOODS.keys().filter(func(g): return Cargo.GOODS[g].veh.any(func(v): return v == f.id or Trailer.SPEC.has(v) and CarVis.SPEC[f.id].get("kind","") == "tractor")); if gs.is_empty(): return {}

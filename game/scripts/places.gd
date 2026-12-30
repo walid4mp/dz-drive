@@ -28,8 +28,9 @@ func build(w: World) -> Places:
 		elif f.begins_with("Port ") or f.contains("Port d"): s = "port"
 		elif f.contains("Stade"): s = "stadium"
 		elif f.contains("Mosqu") or f.contains("Djamaa"): s = "mosque"
+		elif f == "Gare maritime": s = "ferry_terminal"
 		elif f.contains("Gare"): s = "train"
-		elif W is GeoWorld and not (f.contains("Fort") or f.contains("Place") or f.contains("Pont") or f.contains("Front") or f.contains("Center") or f.contains("Route") or f.contains("Mont ") or f.contains("Monument") or f.contains("Notre") or f.contains("Maqam") or f.contains("Poste") or f.contains("Jardin") or f.contains("Passerelle") or f.contains("Musée") or f.contains("Palais")): s = "hood"
+		elif W is GeoWorld and not (f.contains("Fort") or f.contains("Place") or f.contains("Pont") or f.contains("Front") or f.contains("Center") or f.contains("Route") or f.contains("Mont ") or f.contains("Monument") or f.contains("Notre") or f.contains("Maqam") or f.contains("Poste") or f.contains("Jardin") or f.contains("Passerelle") or f.contains("Musée") or f.contains("Palais") or f.contains("Basilique") or f.contains("Phare") or f.contains("Complexe") or f.contains("Cours")): s = "hood"
 		var e := make(r,d[0],s,d[1]); e.top = 1; L.append(e); seen.append(Vector2(d[1].x,d[1].z))
 	if W is GeoWorld:
 		for q in W.places:

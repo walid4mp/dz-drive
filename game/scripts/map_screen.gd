@@ -83,7 +83,7 @@ static func pic(e: Dictionary) -> String: # a picture taken in the game at that 
 	var f := pname(e.r,str(e.n[1])); return f if ResourceLoader.exists(f) else ""
 func picture(e: Dictionary) -> Control:
 	var t := TextureRect.new(); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.custom_minimum_size = Vector2(230,150); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; t.clip_contents = true; var f := pic(e)
-	if f == "" and e.s == "city": f = pic({"r":e.r,"n":["","city",""]})
+	if e.s == "city": f = pic({"r":e.r,"n":["",{0:"Maqam Echahid",1:"Front de Mer",2:"Pont Sidi M'Cid",3:"Cours de la Révolution"}.get(e.r,""),""]})
 	if f != "": t.texture = load(f)
 	elif e.r == G.region and M.W is GeoWorld: # otherwise the map itself around the place
 		var g: GeoWorld = M.W; var i := floori((e.p.x-g.X0)/g.tmpx); var j := floori((e.p.z-g.Z0)/g.tmpx); var im := g.tile_img(i,j)

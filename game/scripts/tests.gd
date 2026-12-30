@@ -709,8 +709,8 @@ func t_prev() -> void: # N=part/parts: the pictures of the place cards, taken in
 			var sc := free-absf(free-44.0)*0.6+(8.0 if absf(d.dot(f)) > 0.9 else 0.0)+(30.0*d.dot((e.p-P.pos).normalized()) if e.k != "hood" and e.p.distance_to(P.pos) > 30 else 0.0); if sc > bd: bd = sc; best = d
 		if e.k == "hood": best = (best+f*signf(best.dot(f)+0.001)).normalized()
 		var tgt: Vector3 = eye+best*30.0-Vector3.UP*(4.0 if e.k == "hood" else 7.0); var from: Vector3 = eye-best*3.0; var fr: String = str(e.n[1])
-		if e.k != "hood" and not ("Corniche" in fr or "Front" in fr or "Place" in fr): # landmarks: from the air, with the sun behind
-			var sd: Vector3 = P.W.sun.global_transform.basis.z; sd.y = 0.0; sd = sd.normalized().rotated(Vector3.UP,0.6); var g: float = P.W.terr(e.p.x,e.p.z); var D := 170.0; for w in [["Aéro",260.0],["Port",420.0],["Stade d",330.0],["Gare",90.0],["Bahia",190.0],["Mosqu",210.0],["Fort",110.0]]: if str(w[0]) in fr: D = w[1]
+		if e.k != "hood" and not ("Corniche" in fr or "Front" in fr or "Place" in fr or "Cours" in fr): # landmarks: from the air, with the sun behind
+			var sd: Vector3 = P.W.sun.global_transform.basis.z; sd.y = 0.0; sd = sd.normalized().rotated(Vector3.UP,0.6); var g: float = P.W.terr(e.p.x,e.p.z); var D := 170.0; for w in [["Aéro",260.0],["Port",420.0],["Stade d",330.0],["Gare",90.0],["Bahia",190.0],["Mosqu",210.0],["Fort",110.0],["Basil",120.0],["Phare",90.0],["Complexe",300.0]]: if str(w[0]) in fr: D = w[1]
 			if "Mont" in fr: sd = Vector3(-0.8,0,0.6).normalized(); D = 260.0
 			from = Vector3(e.p.x,g,e.p.z)+sd*D; from.y = maxf(P.W.terr(from.x,from.z),g)+D*0.33; tgt = Vector3(e.p.x,g+D*0.05,e.p.z)-(sd*2500.0+Vector3.UP*380.0 if "Mont" in fr else Vector3.ZERO)
 		var cam := Camera3D.new(); cam.fov = 62; add_child(cam); cam.far = 9000; cam.look_at_from_position(from,tgt); cam.make_current(); RenderingServer.render_loop_enabled = true; for q in 3: await RenderingServer.frame_post_draw

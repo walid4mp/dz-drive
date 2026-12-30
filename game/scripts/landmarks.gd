@@ -18,6 +18,7 @@ static func build(w: GeoWorld) -> void:
 	W = w
 	if w.id == "algiers": _alger(); return
 	if w.id == "constantine": _cst(); return
+	if w.id == "annaba": _ann(); return
 	if w.id != "oran": _dz(); return
 	var st := Color(0.80,0.66,0.48); var st2 := st*0.88; var wh := Color(0.96,0.95,0.92); var dk := Color(0.24,0.22,0.22); st2.a = 1
 	# Fort Santa Cruz
@@ -103,6 +104,32 @@ static func _alger() -> void: # own simplified models at the real coordinates
 	for q in 5: var x := -170.0+q*85.0; var c := Color(0.12,0.36,0.66) if q%2 else Color(0.86,0.36,0.08); for s in [-1,1]: for t in [-1,1]: b.bx(Vector3(x+s*7,13,t*8),Vector3(1.1,27,1.1),c); if s == 1 and t == 1: b.bx(Vector3(x,27,0),Vector3(16,2,18),c); b.bx(Vector3(x,29,-14),Vector3(2.2,2,64),c); b.bx(Vector3(x,34,2),Vector3(1.4,14,1.4),c)
 	put(b,o,-0.75,6000); o = at(3.2097,36.6990); W.skipb.append(Vector3(o.x,o.z,14)); b = ML.MB.new(); b.loft(Transform3D(),[[0,3.6,3.6],[48,2.8,2.8],[50,6,6],[55,6.8,6.8],[56,4,4],[57,0.1,0.1]],14,wh); b.loft(Transform3D(),[[50.6,6.3,6.3],[54.4,6.9,6.9]],14,Color(0.16,0.26,0.32)); put(b,o,0,9000); circ(o,4)
 	for q in 4: var p := at(3.2120+q*0.0012,36.6975); b = ML.MB.new(); _plane(b); put(b,p,2.9,2500); circ(p,2.4)
+	_runway()
+	for q in W.places: if q[2] == "fuel": _fuel(Vector3(q[3],0,q[4]))
+static func _ann() -> void: # own simplified models at the real coordinates
+	var wh := Color(0.95,0.93,0.87); var st := Color(0.86,0.76,0.60); var gold := Color(0.80,0.68,0.38); var rust := Color(0.42,0.27,0.20); var dk := Color(0.24,0.25,0.27)
+	# Saint Augustine: basilica on its hill, two square towers in front, dome over the crossing
+	var o := at(7.7447,36.8819); var b := ML.MB.new(); W.skipb.append(Vector3(o.x,o.z,46)); b.bx(Vector3(0,-1,0),Vector3(52,4,78),st*0.86); b.bx(Vector3(0,9,4),Vector3(20,18,58),wh); b.bx(Vector3(0,7,10),Vector3(40,14,16),wh); for s in [-1,1]: b.bx(Vector3(s*13,5,6),Vector3(7,10,52),wh*0.96)
+	b.box(Transform3D(Basis(Vector3.BACK,PI/4),Vector3(0,18,4)),Vector3(14.2,14.2,57),Color(0.66,0.36,0.24)); b.loft(Transform3D(Basis(),Vector3(0,20,10)),[[0,8.4,8.4],[8,8.4,8.4],[8.4,9.0,9.0],[13,7.8,7.8],[17,4.6,4.6],[19,1.2,1.2],[23,0.1,0.1]],24,gold*0.92); b.loft(Transform3D(Basis(),Vector3(0,5,34)),[[0,8,8],[8,8,8],[13,4,4],[14,0.1,0.1]],18,wh)
+	for s in [-1,1]:
+		b.bx(Vector3(s*10,15,-26),Vector3(8,34,8),wh); for y in [12.0,22.0,31.0]: b.bx(Vector3(s*10,y,-26),Vector3(8.6,1.0,8.6),st)
+		b.loft(Transform3D(Basis(),Vector3(s*10,32,-26)),[[0,3.6,3.6],[3,3.5,3.5],[6,2.2,2.2],[8,0.6,0.6],[11,0.1,0.1]],14,gold*0.92); for y in [15.0,25.0]: b.bx(Vector3(s*10,y,-30.05),Vector3(2.0,4.4,0.2),dk)
+	for q in 3: b.bx(Vector3(-5.4+q*5.4,4.6,-25.2),Vector3(3.2,7.6,0.6),dk*1.2)
+	b.loft(Transform3D(Basis(Vector3.RIGHT,PI/2),Vector3(0,14,-25.4)),[[-0.3,3.0,3.0],[0.4,3.0,3.0]],20,Color(0.26,0.40,0.52)); put(b,o,0.5,9000); for q in 4: circ(o+Vector3(0,0,-24+q*16).rotated(Vector3.UP,0.5),14)
+	_stadium(at(7.7331,36.8859),124,98,20,false); _stadium(at(7.7575,36.9078),76,52,9,false)
+	# lighthouse of Cap de Garde
+	o = at(7.7829,36.9661); b = ML.MB.new(); b.bx(Vector3(0,3,0),Vector3(16,8,10),wh); b.loft(Transform3D(),[[-2,3.0,3.0],[17,2.4,2.4],[17.4,3.2,3.2],[18,3.2,3.2],[18,1.8,1.8],[21,1.8,1.8],[22.6,0.1,0.1]],14,wh); put(b,o,0,9000); circ(o,6)
+	# steelworks of El Hadjar: two blast furnaces, stoves, chimneys
+	o = at(7.7022,36.7948); W.skipb.append(Vector3(o.x,o.z,95)); b = ML.MB.new(); b.bx(Vector3(0,0.2,0),Vector3(180,1,110),Color(0.36,0.33,0.30)); b.bx(Vector3(0,9,38),Vector3(150,18,26),Color(0.48,0.50,0.52))
+	for s in [-1,1]:
+		var c := Vector3(s*42,0,-8); b.loft(Transform3D(Basis(),c),[[0,9,9],[14,8,8],[22,9.5,9.5],[46,6,6],[52,3,3],[62,2.4,2.4],[63,0.1,0.1]],18,rust); for q in 3: b.loft(Transform3D(Basis(),c+Vector3(s*(16+q*9.5),0,4)),[[0,3.8,3.8],[34,3.8,3.8],[38,1.6,1.6],[39,0.1,0.1]],14,rust*1.25)
+		_bar(b,c+Vector3(0,60,0),c+Vector3(s*30,8,22),2.2,dk); b.loft(Transform3D(Basis(),Vector3(s*78,0,-34)),[[0,4.2,4.2],[88,2.2,2.2],[88.4,0.1,0.1]],14,Color(0.72,0.30,0.22)); circ(o+c,11); circ(o+Vector3(s*78,0,-34),5); circ(o+c+Vector3(s*25,0,4),14)
+	put(b,o,0.0,9000); for q in 7: circ(o+Vector3(-66+q*22,0,38),14)
+	# port cranes, control tower, airliners
+	b = ML.MB.new(); o = at(7.7672,36.8925); o.y = maxf(o.y,1.6)
+	for q in 3: var x := -90.0+q*85.0; var c := Color(0.12,0.36,0.66) if q%2 else Color(0.86,0.36,0.08); for s in [-1,1]: for t in [-1,1]: b.bx(Vector3(x+s*7,13,t*8),Vector3(1.1,27,1.1),c); if s == 1 and t == 1: b.bx(Vector3(x,27,0),Vector3(16,2,18),c); b.bx(Vector3(x,29,-14),Vector3(2.2,2,64),c); b.bx(Vector3(x,34,2),Vector3(1.4,14,1.4),c)
+	put(b,o,1.2,6000); o = at(7.8112,36.8236); W.skipb.append(Vector3(o.x,o.z,10)); b = ML.MB.new(); b.loft(Transform3D(),[[0,3.0,3.0],[24,2.4,2.4],[25,5,5],[29,5.6,5.6],[30,4,4],[31,0.1,0.1]],12,wh); b.loft(Transform3D(),[[25.6,5.2,5.2],[28.4,5.7,5.7]],12,Color(0.16,0.26,0.32)); put(b,o); circ(o,3.6)
+	for l in W.J_line: if l[0] == "apron": for q in 2: var c := Vector2.ZERO; for v in l[1]: c += Vector2(v[0],v[1])/l[1].size(); if q == 1: var p := Vector3(c.x,W.terr(c.x,c.y),c.y); b = ML.MB.new(); _plane(b); put(b,p,0.9,2500); circ(p,2.4)
 	_runway()
 	for q in W.places: if q[2] == "fuel": _fuel(Vector3(q[3],0,q[4]))
 static func top(x: float, z: float) -> float: return W.ground(x,z) # surface of the bridge here

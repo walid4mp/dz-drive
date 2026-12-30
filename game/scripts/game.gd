@@ -115,7 +115,7 @@ const REG := [
  {"id":"algiers","n":["الجزائر العاصمة","Alger","Algiers"],"ll":[3.06,36.75],"d":["خريطة العاصمة الحقيقية بحجمها الكامل","Le vrai plan d'Alger, taille réelle","The real map of Algiers at full size"]},
  {"id":"oran","n":["وهران","Oran","Oran"],"ll":[-0.64,35.70],"d":["خريطة وهران الحقيقية بحجمها الكامل","Le vrai plan d'Oran, taille réelle","The real map of Oran at full size"]},
  {"id":"constantine","n":["قسنطينة","Constantine","Constantine"],"ll":[6.61,36.36],"d":["خريطة قسنطينة الحقيقية وجسورها فوق وادي الرمال","Le vrai plan et les ponts sur le Rhumel","The real map and the bridges over the Rhumel"]},
- {"id":"annaba","n":["عنابة","Annaba","Annaba"],"ll":[7.77,36.90],"d":["الساحل والبازيليك","Plages et basilique","Beaches and the basilica"]},
+ {"id":"annaba","n":["عنابة","Annaba","Annaba"],"ll":[7.77,36.90],"d":["خريطة عنابة الحقيقية: الكور والميناء والكورنيش والحجار","Le vrai plan : Cours, port, corniche, El Hadjar","The real map: Cours, port, corniche, El Hadjar"]},
  {"id":"tlemcen","n":["تلمسان","Tlemcen","Tlemcen"],"ll":[-1.32,34.88],"d":["المنصورة والجبال الخضراء","Mansourah et montagnes","Mansourah and green hills"]},
  {"id":"ghardaia","n":["غرداية","Ghardaïa","Ghardaia"],"ll":[3.67,32.49],"d":["وادي مزاب والواحة","Vallée du M'Zab","The M'Zab valley"]},
  {"id":"sahara","n":["تمنراست والصحراء","Tamanrasset, Sahara","Tamanrasset, Sahara"],"ll":[5.53,22.79],"d":["الكثبان والهقار والواحات","Dunes, Hoggar et oasis","Dunes, Hoggar and oases"]},
