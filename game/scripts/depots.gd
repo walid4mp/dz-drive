@@ -13,11 +13,12 @@ func build(w: World) -> void:
 	if W.scale_km == 1: for q in AT.get(W.id,[]): _place(q[0],q[1],[q[2],q[3],q[4]],Landmarks.at(q[5],q[6]),q[7])
 	else:
 		for q in W.places: if q[2] in ["city","town"]: for k in ["cargo","bus"]: _place(k[0]+"_"+str(q[1]),k,[q[0],q[1],q[1]],Vector3(q[3],0,q[4]),1500.0)
+		var i := 0; if FileAccess.file_exists("res://dz/rest.json"): for q in JSON.parse_string(FileAccess.get_file_as_string("res://dz/rest.json")): i += 1; var k: int = Jobs.KM.n.find(q[2]); _place("r_%d"%i,"rest",[Jobs.KM.ar[k],q[2],q[2]],Vector3(q[0],0,q[1]),900.0)
 	ms = Time.get_ticks_msec()-t0
 func find(id: String) -> Dictionary:
 	for s in L: if s.id == id: return s
 	return {}
-func size_of(k: String) -> Vector2: return Vector2(BX,BZ) if k == "bus" else Vector2(HX,HZ)
+func size_of(k: String) -> Vector2: return Vector2(BX,BZ) if k in ["bus","rest"] else Vector2(HX,HZ)
 func clear(c: Vector2, ax: Vector2, h: Vector2, slope: float) -> bool:
 	var nz := Vector2(-ax.y,ax.x); var lo := 1e9; var hi := -1e9
 	for a in 9:

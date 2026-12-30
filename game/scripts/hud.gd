@@ -43,7 +43,7 @@ func layout() -> void:
 		if not ped.is_empty(): B.talk = [Vector2(s.x*0.5,s.y-180),36.0,"chat"]
 		if play.near_friend() > 0: B.ride = [Vector2(s.x*0.5-92,s.y-180),36.0,"seat"]
 		if play.near_down() > 0: B.help = [Vector2(s.x*0.5+92,s.y-180),36.0,"cross"]
-	if play.seat < 0 and play.vel.length() < 2.0 and not depot.is_empty() and play.jobs.wk.is_empty() and play.jobs.bus.phase == 0 and not B.has("assist") and (not play.driving or not play.jobs.in_yard()): B.site = [Vector2(s.x*0.5+(0.0 if not B.has("talk") else 110.0),s.y-96),38.0,"box" if depot.k != "bus" else "bus"]
+	if play.seat < 0 and play.vel.length() < 2.0 and not depot.is_empty() and play.jobs.wk.is_empty() and play.jobs.bus.phase == 0 and not B.has("assist") and (not play.driving or not play.jobs.in_yard()): B.site = [Vector2(s.x*0.5+(0.0 if not B.has("talk") else 110.0),s.y-96),38.0,{"bus":"bus","rest":"clock"}.get(depot.k,"box")]
 	if not gate.is_empty() and play.ms != "race": B.gate = [Vector2(ins+88,292),36.0,"road"]
 	for k in B: if G.s.hud.has(k): var o: Array = G.s.hud[k]; B[k][0] = Vector2(clampf(B[k][0].x+o[0],30,s.x-30),clampf(B[k][0].y+o[1],30,s.y-30)); B[k][1] *= o[2]
 func _hit(p: Vector2) -> String:
@@ -94,7 +94,9 @@ func _tap(k: String) -> void:
 			elif play.rig.candidate(): play.rig.couple(play.rig.candidate())
 		"bdoor": play.jobs.doors()
 		"assist": play.jobs.help_park()
-		"site": site.emit()
+		"site":
+			if depot.get("k","") == "rest": play.jobs.road.rest()
+			else: site.emit()
 		"map": mapreq.emit()
 		"mis": jobs.emit()
 		"phone": phone.emit()
@@ -170,7 +172,7 @@ func _paint() -> void:
 		var bg := Color(0.03,0.06,0.12,0.55); if k in ["door","talk","inv","ride","help","gate","lid","shop","fuel","hook","assist","site"]: bg = Color(0.05,0.55,0.25,0.85)
 		if on: bg = Color(1,0.76,0.1,0.8) if k in h else Color(0.70,0.50,0.05,0.75)
 		o.draw_circle(b[0],b[1],bg); o.draw_arc(b[0],b[1],0,TAU,40,Color(1,1,1,0.5),2,true); UI.ico(o,b[2],b[0],b[1]*0.56,Color.WHITE)
-		var cap: String = {"inv":G.t("dg_ride"),"talk":G.t("talk"),"ride":G.t("askride"),"help":G.t("help"),"lid":G.t("hood" if play.lid() == 5 else "boot"),"gate":G.tr3(gate[2]) if k == "gate" else "","shop":G.tr3(play.shopat.n) if k == "shop" else "","fuel":G.t("refuel"),"assist":G.t("j_help"),"site":G.t("j_office"),"hook":G.t("unhook" if play.rig.tl else "hook"),"i_kit":str(int(G.s.items.kit)),"i_paint":str(int(G.s.items.paint)),"i_smoke":str(int(G.s.items.smoke)),"i_cone":str(int(G.s.items.cone))}.get(k,""); if cap != "": _txt(cap,b[0]+Vector2(0,b[1]+20),17,Color.WHITE,1,360)
+		var cap: String = {"inv":G.t("dg_ride"),"talk":G.t("talk"),"ride":G.t("askride"),"help":G.t("help"),"lid":G.t("hood" if play.lid() == 5 else "boot"),"gate":G.tr3(gate[2]) if k == "gate" else "","shop":G.tr3(play.shopat.n) if k == "shop" else "","fuel":G.t("refuel"),"assist":G.t("j_help"),"site":G.t("r_rest" if depot.get("k","") == "rest" else "j_office"),"hook":G.t("unhook" if play.rig.tl else "hook"),"i_kit":str(int(G.s.items.kit)),"i_paint":str(int(G.s.items.paint)),"i_smoke":str(int(G.s.items.smoke)),"i_cone":str(int(G.s.items.cone))}.get(k,""); if cap != "": _txt(cap,b[0]+Vector2(0,b[1]+20),17,Color.WHITE,1,360)
 	# minimap overlay
 	var c: Vector2 = B.map[0]; var R: float = B.map[1]; var p := play.me_pos(); var a := _ang(); var sc := 2*R/_zm(); var X := func(q: Vector2) -> Vector2: return c+((q-Vector2(p.x,p.z)).rotated(a))*sc
 	if play.route.size() > 1:

@@ -22,10 +22,11 @@ func man(p: Vector3, yaw: float, top := 18, mode := 0, f := 0) -> Human: var h :
 func build(w: World, q: Dictionary) -> Yard:
 	W = w; s = q; position = s.p; rotation.y = s.yaw; w.depots.add_child(self); var h: Vector2 = w.depots.size_of(s.k); var b := ML.MB.new(); var nx := int(h.x); var nz := int(h.y)+1; var P := []; var U := []; var C := []
 	for a in nz+1: # paved ground that follows the land
-		var row := PackedVector3Array(); var ur := PackedVector2Array(); for e in nx+1: var x := lerpf(-h.x,h.x,float(e)/nx); var z := lerpf(-h.y-2.4,h.y,float(a)/nz); row.append(Vector3(x,gy(x,z)+0.035,z)); ur.append(Vector2(x,z)/5.0)
+		var row := PackedVector3Array(); var ur := PackedVector2Array(); for e in nx+1: var x := lerpf(-h.x,h.x,float(e)/nx); var z := lerpf(-h.y-3.6,h.y,float(a)/nz); row.append(Vector3(x,gy(x,z)+0.035,z)); ur.append(Vector2(x,z)/5.0)
 		P.append(row); U.append(ur)
 	b.grid(P,1.0,Color(1.25,1.24,1.2) if s.k != "bus" else Color(1.1,1.1,1.1),U); var gm := add(b,mat("ph_yard"),1500.0); gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if s.k == "bus": _bus()
+	elif s.k == "rest": _rest()
 	else: _depot()
 	s.solid = true; return self
 func line(b: ML.MB, a: Vector2, c: Vector2, w: float, col: Color) -> void: # paint on the ground, laid over the relief
@@ -70,8 +71,8 @@ func _depot() -> void:
 	for x in [-23.0,8.6,23.0]: var y := gy(x,-15); b.bx(Vector3(x,y+4.0,-15),Vector3(0.16,8.0,0.16),Color(0.4,0.41,0.43)); b.bx(Vector3(x-signf(x)*0.5,y+8.0,-15),Vector3(1.4,0.12,0.4),Color(0.4,0.41,0.43)); b.bx(Vector3(x-signf(x)*0.6,y+7.92,-15),Vector3(1.0,0.05,0.3),Color(3,3,2.7)); circ(x,-15,0.2)
 	var sy := gy(20.5,-19); for e in [-1,1]: b.bx(Vector3(20.5+e*2.0,sy+1.2,-19),Vector3(0.16,2.6,0.16),Color(0.4,0.41,0.43))
 	b.bx(Vector3(20.5,sy+3.3,-19),Vector3(5.6,2.5,0.24),NAVY); b.bx(Vector3(20.5,sy+2.1,-19),Vector3(5.6,0.12,0.28),GOLD); circ(18.5,-19,0.2); circ(22.5,-19,0.2)
-	for e in [0,PI]: var N := Node3D.new(); N.position = Vector3(20.5,sy+3.3,-19); N.rotation.y = e; add_child(N); txt("WHSTO LOGISTICS",Vector3(0,0.72,-0.14),0.52,GOLD,300,PI,N); txt(str(W.depots.KN[s.k][0])+" · "+str(s.n[0]),Vector3(0,0.02,-0.14),0.50,Color.WHITE,220,PI,N); txt(str(W.depots.KN[s.k][1])+" · "+str(s.n[1]),Vector3(0,-0.62,-0.14),0.40,Color(0.85,0.9,1),220,PI,N)
-	add(b,ML.std("shop",Color.WHITE,0.7),1400); logo(Vector3(-7,H+1.4,Z0-0.3),5.0); txt("WHSTO LOGISTICS",Vector3(2.0,H-0.55,Z0-0.26),0.95,Color.WHITE,420); txt(str(W.depots.KN[s.k][0])+" · "+str(s.n[0]),Vector3(-15.0,H-0.55,Z0-0.26),0.85,GOLD,420); txt("مكتب العقود  ·  CONTRATS",Vector3(ox,OH-0.02+0.55,12.85),0.62,Color.WHITE,200)
+	for e in [0,PI]: var N := Node3D.new(); N.position = Vector3(20.5,sy+3.3,-19); N.rotation.y = e; add_child(N); txt("WHSTO LOGISTICS",Vector3(0,0.72,-0.14),0.52,GOLD,300,PI,N); txt(str(W.depots.KN[s.k][0])+" · "+str(s.n[0]),Vector3(0,0.02,-0.14),0.40,Color.WHITE,220,PI,N); txt(str(W.depots.KN[s.k][1])+" · "+str(s.n[1]),Vector3(0,-0.62,-0.14),0.40,Color(0.85,0.9,1),220,PI,N)
+	add(b,ML.std("shop",Color.WHITE,0.7),1400); logo(Vector3(-7,H+1.4,Z0-0.3),5.0); txt("WHSTO LOGISTICS",Vector3(2.0,H-0.55,Z0-0.26),0.95,Color.WHITE,420); txt(str(W.depots.KN[s.k][0])+" · "+str(s.n[0]),Vector3(-15.0,H-0.55,Z0-0.26),0.85,GOLD,420); b.bx(Vector3(ox,OH+0.95,12.9),Vector3(8.6,1.1,0.12),NAVY) if false else null; txt("مكتب العقود  ·  CONTRATS",Vector3(ox,OH-0.62,13.45),0.55,Color.WHITE,200)
 	for k in 4: txt(str(k+1),Vector3(BAYS[k],fl+5.3,Z0-0.12),0.95,NAVY,200)
 	_racks(X0,X1,Z1); man(Vector3(ox+3.4,gy(ox+3.4,11.8)+0.03,11.8),0.4,2,0,1); man(Vector3(8.6,gy(8.6,8.5)+0.03,8.5),-0.6)
 	var fk := Forklift.new().setup(false); fk.position = Vector3(9.6,gy(9.6,4.5)+0.03,4.5); fk.rotation.y = 0.5; add_child(fk); circ(9.6,4.5,1.0); s.fk = fk
@@ -105,4 +106,20 @@ func _bus() -> void:
 	for e in [-1,1]: txt("BUS",Vector3(x+e*0.32,sy+5.3,-13),0.85,Color.WHITE,300,e*PI*0.5); txt(str(s.n[0]),Vector3(x+e*0.32,sy+4.4,-13),0.42,GOLD,200,e*PI*0.5)
 	add(b,ML.std("shop",Color.WHITE,0.7),1400); logo(Vector3(-11.5,H+1.2,4.6),3.4); txt("محطة الحافلات · "+str(s.n[0]),Vector3(6.0,H-0.55,4.9),0.80,NAVY,420); txt("GARE ROUTIÈRE · "+str(s.n[1]).to_upper(),Vector3(-6.0,H-0.55,4.9),0.62,NAVY,420)
 	man(Vector3(3.0,fl+0.03,4.4),0.2,2,0,1); man(Vector3(-14.0,gy(-14,-0.4)+0.19,-0.4),0.3)
+func _rest() -> void: # rest area: truck park, cafe and restaurant, prayer room, picnic tables
+	fl = -1e9; for x in [-15.0,0.0,15.0]: for z in [5.0,13.0]: fl = maxf(fl,gy(x,z))
+	fl += 0.1; var b := ML.MB.new(); var ln := ML.MB.new(); var H := fl+3.8; for q in 6: line(ln,Vector2(-16.5+q*4.2,-12.5),Vector2(-14.5+q*4.2,-1.5),0.13,Color.WHITE)
+	add(ln,ML.std("yline",Color.WHITE,0.9),260).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b.bx(Vector3(-3,(fl+H)*0.5-1.0,10.0),Vector3(22,H-fl+2.0,7.6),Color(0.95,0.93,0.87)); b.bx(Vector3(-3,H+0.12,9.6),Vector3(23,0.3,9.4),Color(0.50,0.20,0.10)); b.bx(Vector3(-3,H-0.55,6.12),Vector3(22.1,0.9,0.12),NAVY); b.bx(Vector3(-3,fl+2.75,4.7),Vector3(22,0.09,3.0),Color(0.55,0.13,0.10),true); for x in [-13.6,-6.6,0.6,7.6]: b.bx(Vector3(x,fl+1.2,3.4),Vector3(0.09,3.2,0.09),Color(0.3,0.3,0.32)); circ(x,3.4,0.12)
+	for q in 6: if q != 2: b.bx(Vector3(-12.2+q*3.6,fl+1.4,6.17),Vector3(2.8,1.7,0.06),Color(0.12,0.19,0.27))
+	b.bx(Vector3(-5,fl+1.15,6.16),Vector3(1.6,2.3,0.08),Color(0.30,0.18,0.10)); b.bx(Vector3(-3,fl-0.6,4.7),Vector3(22,1.18,3.0),Color(0.70,0.68,0.62)); for q in 23: circ(-14+q,6.6,0.6)
+	for q in 5: # tables with stools under the awning
+		var x := -12.0+q*4.4; if absf(x+5) < 1.2: x += 1.6
+		b.bx(Vector3(x,fl+0.72,4.5),Vector3(0.9,0.05,0.9),Color(0.93,0.93,0.92)); b.bx(Vector3(x,fl+0.35,4.5),Vector3(0.08,0.7,0.08),Color(0.35,0.35,0.37)); for e in [-1,1]: b.bx(Vector3(x+e*0.85,fl+0.42,4.5),Vector3(0.42,0.05,0.42),Color(0.72,0.12,0.10)); b.bx(Vector3(x+e*0.85,fl+0.2,4.5),Vector3(0.06,0.42,0.06),Color(0.35,0.35,0.37))
+		if q%2 == 0: var h := man(Vector3(x-0.85,fl+0.42-0.44,4.5),-PI*0.5,18+q,1); h.position.y = fl+0.02
+	var mx := 12.6; b.bx(Vector3(mx,(fl+H)*0.5-0.9,10.5),Vector3(6.2,H-fl+1.4,6.0),Color(0.97,0.97,0.95)); b.loft(Transform3D(Basis(),Vector3(mx,H-0.2,10.5)),[[0,1.7,1.7],[0.7,1.6,1.6],[1.3,1.1,1.1],[1.7,0.4,0.4],[1.8,0.02,0.02]],14,Color(0.10,0.42,0.28)); b.bx(Vector3(mx+2.6,fl+3.6,8.0),Vector3(1.1,7.4,1.1),Color(0.97,0.97,0.95)); b.bx(Vector3(mx+2.6,fl+7.5,8.0),Vector3(1.4,0.25,1.4),Color(0.10,0.42,0.28)); b.bx(Vector3(mx-0.6,fl+1.1,7.46),Vector3(1.3,2.2,0.08),Color(0.30,0.18,0.10)); for q in 7: circ(mx-3+q,7.8,0.6)
+	for q in 2: var x := -10.3+q*8.4; var t := CarVis.new().setup(["actros","fh"][q],G.PAINT[[3,6][q]],0,0,q+2); add_child(t); t.light(); t.position = Vector3(x,gy(x,-7)+0.04,-7); t.rotation.y = PI-0.18; for e in 5: circ(x-(e-2)*0.25,-7+(e-2)*1.4,1.35)
+	var sy := gy(15.5,-13.5); for e in [-1,1]: b.bx(Vector3(15.5+e*1.6,sy+1.2,-13.5),Vector3(0.14,2.6,0.14),Color(0.4,0.41,0.43)); circ(15.5+e*1.6,-13.5,0.2)
+	b.bx(Vector3(15.5,sy+3.2,-13.5),Vector3(4.6,2.3,0.2),Color(0.03,0.28,0.66)); add(b,ML.std("shop",Color.WHITE,0.7),1400); for e in [0,PI]: var N := Node3D.new(); N.position = Vector3(15.5,sy+3.2,-13.5); N.rotation.y = e; add_child(N); txt("استراحة "+str(s.n[0]),Vector3(0,0.55,-0.12),0.62,Color.WHITE,260,PI,N); txt("AIRE DE REPOS",Vector3(0,-0.15,-0.12),0.42,Color.WHITE,220,PI,N); txt("P  PL · CAFÉ",Vector3(0,-0.72,-0.12),0.40,GOLD,200,PI,N)
+	txt("مقهى ومطعم المسافر  ·  CAFÉ RESTAURANT",Vector3(-3,H-0.55,6.04),0.6,GOLD,320); man(Vector3(-3.6,fl+0.03,4.0),0.1,2,0,1)
 func tick(dt: float) -> void: for q in staff: q[0].animate(dt,0.0,q[1])

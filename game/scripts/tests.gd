@@ -591,3 +591,36 @@ func t_inter() -> void: # IDS = cargo or bus: a job that leaves the city, crosse
 		if k == "bus": P.jobs.doors(); await wait(0.6)
 		else: await wait(3.0); await shot("unload"); var t2 := 0; while P.jobs.on() and t2 < 80: await wait(1.0); t2 += 1
 	ok(not P.jobs.on() and M.scr == "result","job finished and paid"); await shot("end")
+func t_dump() -> void: # road network for the sign planner in Python
+	await M.play(); var W = P.W; var E := []
+	for e in W.ecount():
+		var pts := []; for q in W.edge_pts(e): pts.append(snappedf(q.x,0.1)); pts.append(snappedf(q.y,0.1))
+		E.append([W.eab[2*e],W.eab[2*e+1],W.ecls(e),W.eone(e),snappedf(W.ew(e),0.1),snappedf(W.eside(e),0.1),1 if W.edual(e) else 0,W.enm[e],pts])
+	var g := []; for q in W.gates(): g.append([q[0].x,q[0].z,q[1],q[2]])
+	var f := FileAccess.open("/tmp/dump_%s.json"%W.id,FileAccess.WRITE); f.store_string(JSON.stringify({"n":Array(W.nodes),"e":E,"names":W.names,"gates":g,"sites":W.depots.L.map(func(s): return [s.id,s.k,s.p.x,s.p.z,s.road.x,s.road.z,s.n]),"sig":Array(W.sig),"pumps":W.pumps().map(func(q): return [q.x,q.z])}))
+	print(W.id," edges ",W.ecount()," gates ",g," sig ",W.sig.size())
+func t_signart() -> void: # draws the sign atlas
+	var v := SubViewport.new(); v.size = Vector2i(1536,1024); v.transparent_bg = true; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; v.msaa_2d = Viewport.MSAA_4X; var a := SignArt.new(); a.size = Vector2(1536,1024); v.add_child(a); add_child(v); RenderingServer.render_loop_enabled = true; for q in 6: await RenderingServer.frame_post_draw
+	var i := v.get_texture().get_image(); i.save_png(ProjectSettings.globalize_path("res://tex/signs.png")); i.save_png(D+pre+"atlas.png"); print("saved ",i.get_size())
+func _signshot(k: String, nm: String, i := 0) -> bool: # stand on the road 14 m before a sign of this kind, the way a driver sees it
+	var L := []; for c in P.jobs.road.G2: for q in P.jobs.road.G2[c]: if q[0] == k: L.append(q)
+	L.sort_custom(func(a,b): return absf(a[1])+absf(a[2]) < absf(b[1])+absf(b[2])); if L.size() <= i: print("no ",k); return false
+	var q: Array = L[i]; var yaw: float = q[3]; var p := Vector3(q[1],0,q[2])+Vector3(sin(yaw),0,cos(yaw))*13.0-Vector3(cos(yaw),0,-sin(yaw))*3.2; p.y = P.W.ground(p.x,p.z); P.driving = true; P.place_car(p,yaw); await P.W.warm(p); await wait(1.6)
+	print(k," ",q[4]," on the road ",P.W.near_edge(p,30).get("d",99) if P.W.near_edge(p,30) else "?"); await shot(nm); return true
+func t_road() -> void: # signs of a real city; IDS lists kinds
+	await M.play(); for e in OS.get_environment("IDS").split(","): var a := e.split(":"); await _signshot(a[0],a[0],int(a[1]) if a.size() > 1 else 0)
+	print("END road")
+func t_toll() -> void: # stops at a toll plaza, pays, the barrier opens; then drives through a second one without paying
+	await M.play(); var R: RoadLife = P.jobs.road; var g: Dictionary = R.gates.filter(func(x): return x.k == "toll")[0]; var f := Vector3(sin(g.yaw),0,cos(g.yaw)); var r := Vector3(cos(g.yaw),0,-sin(g.yaw)); var ok := true
+	var put := func(d: float) -> void: var p: Vector3 = g.p+f*d+r*g.w*0.27; p.y = P.W.ground(p.x,p.z); P.driving = true; P.place_car(p,g.yaw)
+	put.call(60.0); await P.W.warm(P.pos); await wait(1.5); await shot("plaza"); G.s.coins = 5000; put.call(7.0); await wait(1.4); var c1 := int(G.s.coins); print("PASS paid " if c1 == 5000-R.price() else "FAIL paid ",5000-c1); print("PASS barrier open" if g.arm[0] > 0.9 else "FAIL barrier %.2f"%g.arm[0]); await shot("open")
+	P.vel = P.fwd(P.yaw)*8; for q in 30: P.hud.inp.gas = 1.0; await wait(0.1)
+	print("PASS no fine after paying" if int(G.s.coins) == c1 else "FAIL fine %d"%(c1-int(G.s.coins))); await wait(14.0); put.call(30.0); P.vel = P.fwd(P.yaw)*18; for q in 25: P.hud.inp.gas = 1.0; P.vel = P.fwd(P.yaw)*18; await wait(0.1)
+	print("PASS fined for passing " if c1-int(G.s.coins) == R.price()*6 else "FAIL fined ",c1-int(G.s.coins)); print("END toll")
+func t_check() -> void: # police checkpoint: slow is waved through, fast is fined; fatigue and rest area
+	await M.play(); var R: RoadLife = P.jobs.road; var g: Dictionary = R.gates.filter(func(x): return x.k == "police")[0]; var f := Vector3(sin(g.yaw),0,cos(g.yaw)); var r := Vector3(cos(g.yaw),0,-sin(g.yaw)); G.s.coins = 5000
+	for sp in [7.0,20.0]:
+		var p: Vector3 = g.p+f*24+r*g.w*0.22; p.y = P.W.ground(p.x,p.z); P.driving = true; P.place_car(p,g.yaw); await P.W.warm(p); await wait(1.2); if sp < 10: await shot("post")
+		for q in int(55.0/sp*10): P.vel = P.fwd(P.yaw)*sp; P.hud.inp.gas = 0.4; await wait(0.1); if q == 20 and sp < 10: await shot("pass")
+		print(("PASS " if (int(G.s.coins) == 5000) == (sp < 10) else "FAIL "),"speed %d km/h -> coins %d"%[int(sp*3.6),int(G.s.coins)])
+	var s: Dictionary = P.W.depots.L.filter(func(x): return x.k == "rest")[0]; print("rest areas ",P.W.depots.L.filter(func(x): return x.k == "rest").size()); var yp: Vector3 = P.W.depots.yard(s).to_g(Vector3(4,0,-11)) if P.W.depots.yard(s) else s.p; P.place_car(yp,s.yaw+PI*0.5); await P.W.warm(s.p); await wait(1.5); R.tired = 0.9; await shot("rest"); print("PASS rest button" if P.hud.depot.get("k","") == "rest" else "FAIL depot %s"%[P.hud.depot]); P.hud._tap("site"); await wait(0.5); print("PASS rested" if R.tired == 0 else "FAIL tired %.2f"%R.tired); print("END check")
