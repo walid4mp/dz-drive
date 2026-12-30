@@ -125,7 +125,14 @@ if __name__=='__main__':
            
             i0,i1,j0,j1=max(b-2,0),min(b+3,NZ),max(a-2,0),min(a+3,NX); xx=np.arange(j0,j1)*CELL+X0-x; zz=np.arange(i0,i1)*CELL+Z0-z; r=np.hypot(xx[None],zz[:,None]); k=(60 if big_ else wt)/(1+(r/7)**4); num[i0:i1,j0:j1]+=k*y; den[i0:i1,j0:j1]+=k; near[i0:i1,j0:j1]=np.minimum(near[i0:i1,j0:j1],r-hw)
     rd=np.where(den>0,num/np.maximum(den,1e-9),H); k=1-np.clip((near-12)/16,0,1); H=np.where(sea&(near>10),H,H*(1-k)+rd*k); m=near<14; H=np.where(m,gaussian_filter(H,.7),H)
-    H=np.where(near>7,np.minimum(H,CV_),H); np.save('H.npy',H); np.save('river.npy',np.c_[q_r,bed]); json.dump({'x0':X0,'z0':Z0,'cell':CELL,'nx':NX,'nz':NZ,'ncx':NCX,'ncz':NCZ,'hs':HS,'scale':1,'lon':LON0,'lat':LAT0,'dry':1,'base':BASE},open(O+'meta.json','w')); np.save('sea.npy',sea); assert (H+50).max()*HS<65535; u=np.clip((H+50)*HS,0,65535).astype('<u2'); open(O+'h.bin','wb').write(zlib.compress(u.tobytes(),9)); print('h',H.min(),H.max(),os.path.getsize(O+'h.bin'))
+    H=np.where(near>7,np.minimum(H,CV_),H)
+    for _ in range(3): # no rock teeth of the 16 m grid across the water
+        for (x_,z_),y_ in zip(q_r,bed):
+            a_,b_=int((x_-X0)/16),int((z_-Z0)/16)
+            for v_ in(b_,b_+1):
+                for u_ in(a_,a_+1):
+                    if 0<=v_<H.shape[0] and 0<=u_<H.shape[1] and near[v_,u_]>12: H[v_,u_]=min(H[v_,u_],y_+4)
+    np.save('H.npy',H); np.save('river.npy',np.c_[q_r,bed]); json.dump({'x0':X0,'z0':Z0,'cell':CELL,'nx':NX,'nz':NZ,'ncx':NCX,'ncz':NCZ,'hs':HS,'scale':1,'lon':LON0,'lat':LAT0,'dry':1,'base':BASE},open(O+'meta.json','w')); np.save('sea.npy',sea); assert (H+50).max()*HS<65535; u=np.clip((H+50)*HS,0,65535).astype('<u2'); open(O+'h.bin','wb').write(zlib.compress(u.tobytes(),9)); print('h',H.min(),H.max(),os.path.getsize(O+'h.bin'))
     # ---- write road graph (renumber nodes)
     rn={}; NP=[]
     for e in E:

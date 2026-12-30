@@ -91,7 +91,7 @@ func tick(p: Vector3, maxn := 1) -> void:
 		mtx.lock(); var r = done.pop_front() if done.size() > 0 else null; mtx.unlock(); if r == null: break
 		if r.has("far"): WorkerThreadPool.wait_for_task_completion(farjob); farjob = -1; _farset(r); continue
 		WorkerThreadPool.wait_for_task_completion(jobs[r.k]); jobs.erase(r.k); if maxi(absi(r.k.x-cc.x),absi(r.k.y-cc.y)) <= R+1: _attach(r)
-	if farjob < 0 and Vector2(p.x,p.z).distance_to(farc) > CH*2.5: farc = Vector2(p.x,p.z); farjob = WorkerThreadPool.add_task(_farwork.bind(farc))
+	if farjob < 0 and Vector2(p.x,p.z).distance_to(farc) > CH*(1.25 if scale_km == 1 else 2.5): farc = Vector2(p.x,p.z); farjob = WorkerThreadPool.add_task(_farwork.bind(farc))
 	var h := Vector2i(roundi((p.x-X0)/tmpx),roundi((p.z-Z0)/tmpx))
 	if h != lo: lo = h; for a in 2: for b in 2: _tile(h.x-1+a,h.y-1+b,a,b)
 	if h == lo and dirty: dirty = false; map_tex.update(local)
@@ -304,7 +304,9 @@ func _farwork(c: Vector2) -> void:
 	for j in n+1:
 		for i in n+1:
 			var a := (ci+i)*S; var e := (cj+j)*S; var h := hv(a,e); if a < 0 or e < 0 or a >= NX or e >= NZ: h = -14.0 if h < 1 else h
-			var x := X0+a*CE; var z := Z0+e*CE; var d := maxf(absf(x-c.x),absf(z-c.y)); var y := h-2.0 if h > 0 else -16.0; if d < nr: y = h-25.0-CE
+			var x := X0+a*CE; var z := Z0+e*CE; var d := maxf(absf(x-c.x),absf(z-c.y)); var y := h-2.0 if h > 0 else -16.0; 
+			if d < nr: # below everything the near pieces show, also below a gorge
+				y = h-25.0-CE; if scale_km == 1: for u in range(-S,S+1,2): for v in range(-S,S+1,2): y = minf(y,hv(a+u,e+v)-6.0)
 			b.v.append(Vector3(x-o.x,y,z-o.z)); b.n.append(Vector3(hv(a-S,e)-hv(a+S,e),2*S*CE,hv(a,e-S)-hv(a,e+S)).normalized()); var q: Color = LC[CV[clampi(e,0,NZ-1)*NX+clampi(a,0,NX-1)]]; b.c.append(q)
 	for j in n: for i in n: var a := j*(n+1)+i; b.i.append_array([a,a+1,a+n+1,a+1,a+n+2,a+n+1])
 	var xf := []; var cl := []; var k0 := ck(c.x,c.y); var fr := 11 if scale_km == 1 else 5

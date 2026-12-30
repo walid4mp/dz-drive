@@ -335,3 +335,10 @@ func t_cst3() -> void: # what stops a car here
 			var e: int = W.pcs[3*k]; if seen.has(e): continue
 			seen[e] = 1; var p: PackedVector2Array = W.edge_pts(e); var b := 1e9; for i in range(1,p.size()): b = minf(b,c.distance_to(Geometry2D.get_closest_point_to_segment(c,p[i-1],p[i])))
 			if b < 14: print("   e",e," cls ",W.ecls(e)," w ",W.ew(e)," d %.1f h %.1f"%[b,W.eground(e,c.x,c.y)])
+func t_riv() -> void: # the water lies above the bed all along the gorge
+	await M.play(); P.set_physics_process(false); H.visible = false; var J: Array = JSON.parse_string(FileAccess.get_file_as_string("res://constantine/places.json")).river; var n := 0; var low := 0; var hidden := []
+	var ms := []; for c in P.W.get_children(): if c is MeshInstance3D and c.visibility_range_end == 3500.0: ms.append(c)
+	var pts := []; for m in ms: for v in m.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: pts.append(v+m.position)
+	for i in range(0,pts.size()-1,6): var q: Vector3 = (pts[i]+pts[i+2])*0.5; n += 1; if q.y < P.W.terr(q.x,q.z): low += 1; if absf(q.x) < 700 and absf(q.z) < 1200: hidden.append([Vector2(q.x,q.z).round(),"%.1f/%.1f"%[q.y,P.W.terr(q.x,q.z)]])
+	print("ribbon meshes ",ms.size()," points ",n," under the ground ",low," in the gorge ",hidden.size()," ",hidden.slice(0,6))
+	for q in [["r1",Vector3(25,0,-138)],["r2",Vector3(-7,0,-743)]]: var o: Vector3 = q[1]; await P.W.warm(o); o.y = 262; P.cam.look_at_from_position(o+Vector3(3,70,3),o); P.sky.tick(0.1); await shot(q[0])
