@@ -188,6 +188,8 @@ var cusid := ""
 func custom() -> void:
 	scr = "custom"; if cusid != G.CARS[sel].id: inside = false; cusid = G.CARS[sel].id
 	dopen = false; var id: String = G.CARS[sel].id; var o: Dictionary = G.s.own[id]; var c := frame(G.t("custom"),"gear",func(): G.save(); P.refresh(); garage() if G.s.car == id else _garage()); _pad(c); show_car(id,o); var set1 := func(k: String, i: int, n: int): _do(G.pay(n if i != int(o[k]) else 0),func(): o[k] = i; custom())
+	if not o.has("t"): o.t = []
+	while o.t.size() < 10: o.t.append(0) # hired vehicles start without settings
 	var tn := func(k: int, i: int, n: int): _do(G.pay(n if i != int(o.t[k]) and i > 0 else 0),func(): o.t[k] = i; custom())
 	P.cam.h_offset = 0.35 if inside and not showcar.bike else 1.5; var p := UI.panel(); var v := UI.vb(7); p.add_child(v); head(v,"paint",800); swatches(v,G.PAINT,int(o.c),func(i): set1.call("c",i,800)); var S := G.t("stock"); var bike: bool = CarVis.SPEC[id].has("bike")
 	if CarVis.SPEC[id].has("heavy"): head(v,"wheels",2500); opts(v,["1","2","3","4"],int(o.w)%4,func(i): set1.call("w",i,2500),4,72); head(v,"stripes",600); opts(v,["0","1","2","3"],int(o.s),func(i): set1.call("s",i,600)) # no wings or lowered springs on trucks and buses

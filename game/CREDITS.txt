@@ -1,5 +1,6 @@
 DZ DRIVE - WHSTO
 Map data: (c) OpenStreetMap contributors, Overture Maps Foundation. Available under the Open Database License (ODbL), openstreetmap.org/copyright. Processed into game tiles for this game.
+Building footprints and heights: Google Open Buildings v3 and Open Buildings 2.5D Temporal, CC BY 4.0 (creativecommons.org/licenses/by/4.0). Footprints missing from the map data were added and simplified; heights are estimates.
 Terrain: Mapzen / AWS Terrain Tiles, built from SRTM, GMTED2010, ETOPO1 and other public elevation sources.
 People, clothes and hair: MakeHuman community assets, released under CC0 (packed by the vrm-avatar-maker project). Modified for this game.
 Street furniture: Kenney (kenney.nl), City Kit Commercial / Roads / Suburban and Furniture Kit, CC0. Recoloured and combined.
@@ -9,5 +10,5 @@ Ground textures from Poly Haven (polyhaven.com), all CC0: Asphalt 04 by Jenelle 
 Cargo goods from Poly Haven (polyhaven.com), all CC0: Cardboard Box 01 by Rahul Chaudhary, Wooden Crate 02 by James Ray Cock and Jurita Burger, Cement Bag by PierreB3D, Barrel 03 by Serhii Khromov, Plastic Crate 02 by Fabi_G, Old Tyre by MP, Sofa 02 by Kirill Sannikov, Hand Truck by Mutanzom3D, Worn Metal Rack by Luca B, Modern Wooden Cabinet by Patrik Pangerl. Yard textures Factory Wall, Concrete Floor Worn 001 and Container Side, CC0.
 Font: Cairo, SIL Open Font License 1.1 (fonts/Cairo-OFL.txt).
 Engine: Godot Engine 4.5, MIT license.
-Vehicles, buildings, city, police livery, engine sounds, remaining effects and interface: made for this game. Police markings are invented and are not official emblems.
+Vehicles, buildings, city, stickers, trailer designs, police livery, engine sounds, remaining effects and interface: made for this game. Police markings are invented and are not official emblems.
 Vehicle model names (Golf, GTI, Symbol, Clio, M3, F8, Huracan, Qashqai, Ranger, Ninja, Panigale, Duke, Actros, FH, Scania, TGX, XF, T, S-Way, Isuzu, Hino, Boxer, Crafter and others) belong to their trademark owners; this game is not affiliated with or endorsed by them and shows no maker logos.

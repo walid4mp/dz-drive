@@ -98,6 +98,11 @@ func _t(i: int, p: Vector2, on: bool) -> void: var e := InputEventScreenTouch.ne
 func t_ui() -> void:
 	M.home(); await shot("home"); M.garage(); M.sel = 13; M._garage(); await shot("garage"); G.s.own.corniche.t = [2,1,3,3,1]; M.custom(); M.spin = 0.6; M.showcar.rotation.y = 0.6; await shot("custom"); M.algeria(); await shot("alg"); await M.play(); M.phone(); await shot("phone"); M.ptab = 1; M.phone(); await shot("phone1"); M.ptab = 0; M.resume(); M.citymap(); await shot("map"); M._ingame = false; M.resume(); M.settings(true); await shot("set0"); M.stab = 1; M.settings(true); await shot("set1"); M.stab = 2; M.settings(true); await shot("set2"); M.missions(true); await shot("mis"); M.pause(); await shot("pause")
 func t_sky() -> void: await M.play(); G.s.tod = 2; P.sky.reset(); H.inp.gas = 0.6; await wait(3.0); await shot("night"); G.s.wx = 2; P.sky.reset(); G.s.tod = 1; P.sky.reset(); await wait(2.0); await shot("rain"); G.s.tod = 0; P.sky.reset(); P.sky.t = 18.3; await wait(0.2); await shot("dusk"); print("night %.2f rain %.2f"%[P.sky.night,P.sky.rain])
+func t_hot() -> void: # which part of a frame is slow
+	await M.play(); H.inp.gas = 1.0; RenderingServer.render_loop_enabled = false; P.set_physics_process(false); var N := {"crowd":func(): P.crowd.tick(1.0/60),"traffic":func(): P.tr.tick(1.0/60),"park":func(): P._parkvis(),"plc":func(): P.plc.tick(1.0/60,P),"pulse":func(): P.pulse.t = 0.0; P.pulse.at = Vector3(1e9,0,0); P.pulse.tick(0.1),"all":func(): P._physics_process(1.0/60)}
+	for k in N: 
+		var a := []; for q in 400: P.pos += P.fwd(P.yaw)*0.25; await get_tree().physics_frame; var t0 := Time.get_ticks_usec(); N[k].call(); a.append((Time.get_ticks_usec()-t0)/1000.0)
+		a.sort(); print("%s median %.2f p95 %.2f max %.2f"%[k,a[200],a[380],a[-1]])
 func t_perf() -> void:
 	if OS.has_environment("Q"): G.s.q = OS.get_environment("Q").to_int(); G.apply_q()
 	await M.play(); H.inp.gas = 1.0; RenderingServer.render_loop_enabled = false; var a := []; var mx := 0
@@ -569,9 +574,12 @@ func t_fleet() -> void: # hired drivers on the real roads: at the right place, d
 		if not F.E.has(i): F.t = 0; F.tick(0.1)
 		ok(F.E.has(i),"visible near the player"); if not F.E.has(i): continue
 		var t: Dictionary = F.E[i]
-		var s0: Vector3 = t.p; var mx := 0.0; P.hud.visible = false
-		var tt := 0.0; while tt < 14.0 and F.E.has(i) and t.on: await wait(0.25); tt += 0.25; P.place_car(t.p-t.d*22.0,atan2(-t.d.x,-t.d.z)); mx = maxf(mx,t.v); if absf(tt-6.0) < 0.05: P.set_physics_process(false); P.cam.fov = 62; var sd := Vector3(-t.d.z,0,t.d.x); P.cam.look_at_from_position(t.p+t.d*9.0+sd*9.0+Vector3(0,3.4,0),t.p-t.d*3.0+Vector3(0,1.6,0)); await shot(t.n.id); P.set_physics_process(true)
-		ok(mx > 5.0 and s0.distance_to(t.p) > 40.0,"%s drives: %.0f m, %.0f km/h, trailer %s"%[t.n.id,s0.distance_to(t.p),mx*3.6,str(t.has("tl") and t.tl.visible)])
+		var s0: Vector3 = t.p; var mx := 0.0; P.hud.visible = false; var nid: String = t.n.id; var lp := s0; var tw: bool = t.has("tl")
+		var tt := 0.0
+		while tt < 14.0 and F.E.has(i) and t.on:
+			lp = t.p; await wait(0.25); tt += 0.25; if not F.E.has(i) or not t.on: break
+			P.place_car(t.p-t.d*22.0,atan2(-t.d.x,-t.d.z)); mx = maxf(mx,t.v); if absf(tt-6.0) < 0.05: P.set_physics_process(false); P.cam.fov = 62; var sd := Vector3(-t.d.z,0,t.d.x); P.cam.look_at_from_position(t.p+t.d*9.0+sd*9.0+Vector3(0,3.4,0),t.p-t.d*3.0+Vector3(0,1.6,0)); await shot(t.n.id); P.set_physics_process(true)
+		ok(mx > 5.0 and s0.distance_to(lp) > 40.0,"%s drives: %.0f m, %.0f km/h, trailer %s"%[nid,s0.distance_to(lp),mx*3.6,str(tw)])
 	M.citymap(); M.maps.V.z = 0.05 if P.W.scale_km == 1 else 0.02; await wait(0.3); await shot("map"); M._ingame = false; M.resume()
 	for i in 3: var j: Dictionary = G.s.co.fleet[i].job; j.t1 = Company.now()-1.0; j.t0 = j.t1-FleetTrucks.span(j)
 	var n := Company.update(); ok(n == 3 and G.s.co.fleet.all(func(f): return f.has("at")),"trips settled, next one starts where the last ended: "+str(G.s.co.fleet.map(func(f): return str(f.at)+" > "+str(K[int(f.job.b)]))))
@@ -593,6 +601,21 @@ func t_rental() -> void: # the hire office: personal hire to the end, return, co
 	G.s.co = {}; Company.create("Atlas Trans",0,3); var c0: int = G.s.co.cash; ok(Rental.fleet("isuzu",3) == 0 and G.s.co.cash == c0-Rental.daily("isuzu",3),"company hire paid from its cash: %d"%(c0-G.s.co.cash)); M.freeze(); M.gback = func(): M.resume()
 	M.rental.tab = 1; M.rental.pick = "isuzu"; M.rental._draw(); await shot("company"); Company.sell(0); ok(G.s.co.fleet.size() == 1,"a hired vehicle cannot be sold"); Company.hire(Company.people()[0]); Company.update(); ok(not G.s.co.fleet[0].job.is_empty(),"a driver works with it"); M.work.ctab = 1; M.work.desk(true,3); await shot("fleet")
 	G.s.co.fleet[0].till = Company.now()-10.0; Company.update(); ok(G.s.co.fleet.size() == 1,"stays until the trip ends"); G.s.co.fleet[0].job.t1 = Company.now()-1.0; Company.update(); ok(G.s.co.fleet.is_empty() and int(G.s.co.drv[0].v) == -1,"given back after the last day")
+func t_pulse() -> void: # V="name:lon,lat;..." how full the streets are by place and hour
+	G.s.q = 3; await M.play(); H.visible = false; var R := {}
+	for v in OS.get_environment("V").split(";"):
+		var n := v.get_slice(":",0); var a := v.get_slice(":",1).split(","); var p := Landmarks.at2(P.W.M,float(a[0]),float(a[1])); var e: Dictionary = P.W.near_edge(p,500.0); P.driving = true; P.place_car(Vector3(e.p.x,0,e.p.y),atan2(-e.dir.x,-e.dir.y)); await P.W.warm(P.pos); R[n] = []
+		for h in [11.0,17.5,21.0,2.5]:
+			G.s.tod = 0; P.sky.t = h; P.sky._apply(); P.pulse.t = 0.0; P.pulse.tick(0.1); for q in P.crowd.peds: q.st = "off"
+			for q in P.traffic: P.tr.hide_car(q)
+			P.tr.scan(true); for q in P.traffic.slice(0,P.pulse.traffic(P.traffic.size())): P.tr.spawn(q,true)
+			P.crowd.scan(true); for q in P.crowd.peds.slice(0,P.pulse.people(P.crowd.peds.size())): P.crowd.spawn(q,true)
+			await wait(1.5); var m: int = P.crowd.peds.filter(func(q): return q.st != "off").size(); var c: int = P.traffic.filter(func(q): return q.on).size(); R[n].append([P.pulse.kind,m,c])
+			if h in [17.5,21.0]: P.set_physics_process(false); var f := Vector3(e.dir.x,0,e.dir.y); print(n,int(h)," in front: ",P.crowd.peds.filter(func(q): return q.st != "off" and (q.p-P.pos).normalized().dot(f) > 0.85).map(func(q): return [int(q.p.distance_to(P.pos)),q.n.visible,q.st,snappedf(q.p.y-P.W.ground(q.p.x,q.p.z,q.p.y),0.1)])," cars ",P.traffic.filter(func(q): return q.on and (q.p-P.pos).normalized().dot(f) > 0.85).map(func(q): return int(q.p.distance_to(P.pos)))); P.car.visible = false; await _cam(P.pos+Vector3.UP*2.6,P.pos+f*20.0+Vector3.UP*2.6,n+str(int(h))); P.car.visible = true; P.set_physics_process(true)
+		print(n," ",R[n])
+		print("people m ",P.crowd.peds.map(func(q): return int(q.p.distance_to(P.pos)))," cars m ",P.traffic.map(func(q): return int(q.p.distance_to(P.pos)))," parked ",P.parks.filter(func(q): return q[3] != null).size(),"/",P.parks.size()," edge class %d half %.1f side %.1f"%[P.W.ecls(e.e),P.W.ew(e.e)*0.5,P.W.eside(e.e)] if e.has("e") else e.keys()); var hc := {}; for q in P.W.edges_near(P.pos,130.0): var kk := "%d/%.1f/%.1f/%d"%[P.W.ecls(q),P.W.ew(q)*0.5,P.W.eside(q),int(P.W.eone(q))]; hc[kk] = hc.get(kk,0)+1
+		print(hc)
+	for n in R: ok(R[n][0][1] > R[n][3][1] and R[n][0][2] > R[n][3][2],"quieter at night: "+n)
 func t_btime() -> void: # the timetable: same for everybody, stops in order, early and late departures counted
 	await M.play(); var A: Dictionary = P.W.depots.L.filter(func(s): return s.k == "bus")[0]; var B: BusLine = P.jobs.bus; var o: Array = B.offers(A); ok(str(o) == str(B.offers(A)),"same lines every time: %d"%o.size())
 	for c in o:
@@ -743,7 +766,7 @@ func _cam(from: Vector3, to: Vector3, nm: String, t := {}) -> void: # an extra c
 		if t.has("tl"): t.tl.visible = v
 		for q in 3: await RenderingServer.frame_post_draw
 		n.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
-	print(nm," tris with/without ",n); get_viewport().get_texture().get_image().save_jpg(D+pre+nm+".jpg",0.9); c.queue_free(); P.cam.make_current(); P.set_physics_process(true)
+	print(nm," tris with/without ",n); get_viewport().get_texture().get_image().save_jpg(D+pre+nm+".jpg",0.9); c.queue_free(); P.cam.make_current(); P.set_physics_process(true); RenderingServer.render_loop_enabled = false
 func t_view() -> void: # V="name:lon,lat,yaw,height;..." pictures of real places from above and from the street
 	G.s.q = 3; await M.play(); clear_road(); H.visible = false
 	for v in OS.get_environment("V").split(";"):

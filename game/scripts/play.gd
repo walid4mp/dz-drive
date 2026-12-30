@@ -4,7 +4,7 @@ var car: CarVis; var me: Human; var spec: Dictionary; var driving := true; var a
 var pos := Vector3.ZERO; var vel := Vector3.ZERO; var yaw := 0.0; var st := 0.0; var up := Vector3.UP; var vy := 0.0; var cy := 0.0; var bump := 0.0
 var hp := Vector3.ZERO; var hyaw := 0.0; var hspd := 0.0; var emote := 0; var emo_t := 0.0
 var look := Vector2.ZERO; var look_t := 0.0; var camd := 6.6; var cammode := 0; var cpos := Vector3.ZERO; var caim := Vector3.ZERO; var shake := 0.0
-var traffic := []; var netR := 0; var remotes := {}; var parks := []; var tr: Traffic; var plc: Places; var meet := {}; var crowd: Crowd; var police: Police; var fx: Fx; var sky: Weather
+var traffic := []; var netR := 0; var remotes := {}; var parks := []; var tr: Traffic; var plc: Places; var meet := {}; var crowd: Crowd; var police: Police; var fx: Fx; var sky: Weather; var pulse: Pulse
 var eng: EngineSnd; var plk := {}; var yr := 0.0; var near := []; var nearT := 0.0; var skid: AudioStreamPlayer; var netT := 0.0; var saveT := 0.0
 # mission
 var ms := ""; var stage := 0; var target := Vector3.ZERO; var tleft := 0.0; var telap := 0.0; var cps := []; var beacon: MeshInstance3D; var route := PackedVector2Array(); var rtT := 0.0; var fare: Human; var dname := []
@@ -26,7 +26,7 @@ func setup(w: World) -> void:
 	car = CarVis.new(); add_child(car); me = Human.new(); add_child(me); eng = EngineSnd.new(); add_child(eng); rig = Rig.new(); add_child(rig); rig.setup(self); refresh(); skid = _loop("skid")
 	head = SpotLight3D.new(); head.spot_range = 42; head.spot_angle = 34; head.light_energy = 0.0; head.light_color = Color(1,0.95,0.84); add_child(head); torch = SpotLight3D.new(); torch.spot_range = 22; torch.spot_angle = 24; torch.light_energy = 0.0; add_child(torch)
 	beacon = MeshInstance3D.new(); var b := ML.MB.new(); b.loft(Transform3D(),[[0,3,3],[14,3,3]],28,Color.WHITE,[Color(1,0.78,0.1,0.75),Color(1,0.78,0.1,0.0)]); b.loft(Transform3D(),[[0.15,3.2,3.2],[0.15,2.6,2.6]],28,Color(1,0.8,0.1,0.95)); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true; beacon.mesh = b.commit(ArrayMesh.new(),m); beacon.visible = false; add_child(beacon)
-	place_car(W.spawn,W.spawn_yaw); fx = Fx.new(); add_child(fx); fx.setup(self); police = Police.new(); add_child(police); police.setup(self); crowd = Crowd.new(); add_child(crowd); crowd.setup(self); tr = Traffic.new(); add_child(tr); tr.setup(self); sky = Weather.new(); add_child(sky); sky.setup(self); gear = Gear.new(); add_child(gear); gear.setup(self); shops = W.shops; jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
+	place_car(W.spawn,W.spawn_yaw); fx = Fx.new(); add_child(fx); fx.setup(self); police = Police.new(); add_child(police); police.setup(self); pulse = Pulse.new(); pulse.setup(self); crowd = Crowd.new(); add_child(crowd); crowd.setup(self); tr = Traffic.new(); add_child(tr); tr.setup(self); sky = Weather.new(); add_child(sky); sky.setup(self); gear = Gear.new(); add_child(gear); gear.setup(self); shops = W.shops; jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	var r2 := RandomNumberGenerator.new(); r2.seed = 11
 	if W is GeoWorld: W.streamed.connect(_streamed); for k in W.chunks: _streamed(k,W.chunks[k].park)
 	for p in W.parked:
@@ -37,7 +37,7 @@ func setup(w: World) -> void:
 func _park(p: Array, r: RandomNumberGenerator, key) -> void: var q: String = ["nour","atlas","golf","djurdjura","symbol","wahrani","logan","scooter","clio","p208","p301","ibiza","accent","hilux","picanto","doblo","cclass","f500","vespa","symbol","logan","clio4","golf7","fiesta","qashqai","ranger","liberty","cb"][r.randi()%28]; parks.append([p,q,G.PAINT[r.randi()%8],null,key])
 func _streamed(k: Vector2i, park: Array) -> void:
 	for i in range(parks.size()-1,-1,-1):
-		var q = parks[i][4]; if q == null or q == k or not W.chunks.has(q): if parks[i][3] != null: parks[i][3].queue_free()
+		var q = parks[i][4]; if q == null or q == k or not W.chunks.has(q): if parks[i][3] != null: _unpark(parks[i])
 		if q == null or q == k or not W.chunks.has(q): parks.remove_at(i)
 	var r := RandomNumberGenerator.new(); r.seed = hash(k); for p in park: _park(p,r,k)
 func _loop(n: String) -> AudioStreamPlayer:
@@ -401,10 +401,16 @@ func _camera(dt: float) -> void:
 		var want := p+dv*d+Vector3(cos(look.x),0,-sin(look.x))*0.42; want.y = maxf(want.y,W.ground(want.x,want.z,want.y)+0.35); cpos = want; cam.look_at_from_position(want,p+Vector3(cos(look.x),0,-sin(look.x))*0.42); cam.fov = lerpf(cam.fov,62,0.2)
 func _parkvis(force := false) -> void:
 	if not force and Engine.get_physics_frames()%20: return
-	var c := me_pos(); var made := 0
+	var c := me_pos(); var made := 0; var live := 0; var top: int = [7,11,16,22][int(G.s.q)]; for k in parks: if k[3] != null: live += 1
 	for k in parks:
-		var d: float = k[0][0].distance_to(c); if d < 95 and k[3] == null and made < (99 if force else 1): made += 1; var n := CarVis.new().setup(k[1],k[2],[0,5,3,1,2,5][randi()%6],0,randi()%8); n.position = k[0][0]; n.rotation.y = k[0][1]; add_child(n); k[3] = n
-		elif d > 125 and k[3] != null: k[3].queue_free(); k[3] = null
+		var d: float = k[0][0].distance_to(c)
+		if d < 95 and k[3] == null and made < (99 if force else 1) and (live+made < top or d < 40 and live+made < top+6):
+			made += 1; var n: CarVis = pool.pop_back() if pool.size() > 0 else _pcar(k[1],k[2]); n.position = k[0][0]; n.rotation.y = k[0][1]; n.visible = true; k[3] = n
+		elif d > 125 and k[3] != null: _unpark(k)
+	while force and W.geo and live+made+pool.size() < top+6: var m: Array = parks[randi()%parks.size()] if parks.size() > 0 else [null,"symbol",G.PAINT[0]]; pool.append(_pcar(m[1],m[2])); pool[-1].visible = false # built while loading: making one takes longer than a frame
+var pool := [] # parked cars out of sight, used again further on
+func _pcar(id: String, c: Color) -> CarVis: var n := CarVis.new().setup(id,c,[0,5,3,1,2,5][randi()%6],0,randi()%8); add_child(n); return n
+func _unpark(k: Array) -> void: k[3].visible = false; pool.insert(randi()%(pool.size()+1),k[3]); k[3] = null
 # ------------------------------------------------------------ remote players
 func _remote(dt: float) -> void:
 	for id in remotes.keys():

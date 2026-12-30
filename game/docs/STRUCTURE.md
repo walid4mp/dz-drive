@@ -7,9 +7,11 @@
 | npcs | `scripts/crowd.gd`, `scripts/traffic.gd`, `scripts/police.gd`, `scripts/dialect.gd` |
 | vehicles / motorcycles | `veh/`, `scripts/car_vis.gd`, `scripts/car_open.gd` (الأبواب) |
 | characters / clothing / animations | `human/`, `scripts/human.gd` |
-| maps / roads / buildings / cities | `oran/`, `alger/`, `constantine/`, `dz/`, `scripts/geo.gd`, `scripts/decks.gd` (الجسور), `scripts/world.gd`, `scripts/landmarks.gd` |
+| maps / roads / buildings / cities | `oran/`, `alger/`, `constantine/`, `annaba/`, `dz/`, `scripts/geo.gd`, `scripts/decks.gd` (الجسور), `scripts/world.gd`, `scripts/landmarks.gd` |
 | ui | `scripts/main.gd`, `scripts/hud.gd`, `scripts/ui.gd`, `scripts/map_view.gd` |
-| النقل المهني | `scripts/heavy.gd`, `rig.gd`, `trailer.gd`, `jobs.gd`, `bus_line.gd`, `depots.gd`, `yard.gd`, `work.gd`, `company.gd`, `road_life.gd`, `claims.gd`, `rig_net.gd` |
+| النقل المهني | `scripts/heavy.gd`, `rig.gd`, `trailer.gd`, `jobs.gd`, `bus_line.gd`, `depots.gd`, `yard.gd`, `work.gd`, `company.gd`, `road_life.gd`, `claims.gd`, `rig_net.gd`, `timetable.gd` (مواعيد الحافلات), `fleet_trucks.gd` (شاحنات الشركة على الطرق), `rental.gd` (الكراء) |
+| الخريطة والانتقال | `scripts/map_screen.gd`, `places.gd`, `teleport.gd`, `prev/` (صور الأماكن من اللعبة) |
+| ازدحام الشوارع | `scripts/pulse.gd` |
 | missions | `scripts/play.gd` |
 | audio / shaders / resources | `snd/`, `shaders/`, `data/`, `fonts/`, `tex/` |
 | tests / docs | `tests.tscn`, `scripts/tests.gd`, `docs/` |

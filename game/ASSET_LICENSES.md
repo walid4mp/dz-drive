@@ -71,6 +71,8 @@
 |---|---|---|---|
 | أثاث الشوارع: City Kit Commercial / Roads / Suburban, Furniture Kit | Kenney | CC0 | https://kenney.nl/assets |
 | الطرق والمباني والأماكن | OpenStreetMap contributors، عبر Overture Maps | **ODbL**: النسبة إلزامية داخل اللعبة والمتجر | https://openstreetmap.org/copyright |
+| مساقط مبانٍ ناقصة وارتفاعات تقديرية | Google Open Buildings v3 وOpen Buildings 2.5D Temporal | **CC BY 4.0**: النسبة إلزامية | https://sites.research.google/gr/open-buildings/ |
+| الملصقات الستة عشر وتصاميم المقطورات (`tex/stickers.png`) | من صنع هذا المشروع (`tools/stickers.py`) | عمل أصلي | — |
 | الارتفاعات | Mapzen / AWS Terrain Tiles | بيانات عامة مع ذكر المصدر | https://registry.opendata.aws/terrain-tiles/ |
 | خط Cairo | The Cairo Project Authors | OFL 1.1 (`fonts/Cairo-OFL.txt`) | https://fonts.google.com/specimen/Cairo |
 | محرك Godot 4.5 | Godot contributors | MIT | https://godotengine.org/license |

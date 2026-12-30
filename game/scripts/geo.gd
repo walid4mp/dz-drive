@@ -241,7 +241,7 @@ func _rds(k: Vector2i, o: Vector3, out: Dictionary) -> void:
 				elif du < 0.3 and town and cl <= 4 and floori((s+14)/18.0) != floori((m+14)/18.0) and _h(p.x,p.y) < (0.75 if cl < 4 else 0.35):
 					for sg in ([1.0,-1.0] if sd >= 1.6 else []): var c0: Vector2 = p+rr*(hw+sd-0.5)*sg; if dks.at(c0.x,c0.y,9999.0) < 0.3: row.append(["palm" if cl < 4 else "tree",Transform3D(Basis(Vector3.UP,p.x).scaled(Vector3.ONE*(0.75+0.3*_h(p.y,p.x))),Vector3(c0.x-o.x,terr(c0.x,c0.y),c0.y-o.z)),c0,0.3,e])
 				if du < 0.3 and town and cl <= 5 and sd >= 1.2 and floori((s+5)/23.0) != floori((m+5)/23.0): out.cand.append([p+rr*(hw+sd-0.75)*(1.0 if _h(p.y*1.7,p.x) < 0.5 else -1.0),atan2(d.x,d.y)+PI*0.5,_h(p.x*1.3,p.y*0.7),cl])
-				if du < 0.3 and cl >= 4 and cl <= 5 and hw > 2.9 and one == 0 and floori(s/9.0) != floori(m/9.0) and _h(p.y,p.x) < 0.10: var c0 := p+rr*(hw-1.0); out.park.append([Vector3(c0.x,terr(c0.x,c0.y)+0.03,c0.y),atan2(-d.x,-d.y)])
+				if du < 0.3 and cl >= 4 and cl <= 5 and hw > 2.9 and one == 0 and floori(s/9.0) != floori(m/9.0) and _h(p.y,p.x) < (0.26 if sd >= 1.6 else 0.08): var c0 := p+rr*(hw+0.4 if sd >= 1.6 else hw-1.0); out.park.append([Vector3(c0.x,terr(c0.x,c0.y)+0.03,c0.y),atan2(-d.x,-d.y)])
 			s = m
 	for q in row:
 		if q[0] != "lamp" and clr.has(_c4(q[2].x,q[2].y)): continue

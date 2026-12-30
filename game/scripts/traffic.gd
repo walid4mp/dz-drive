@@ -20,6 +20,7 @@ static func cheap(n: Node3D, size: Vector3, at: Vector3) -> void: # long vehicle
 func scan(force := false) -> void:
 	var c := P.me_pos(); if not force and c.distance_to(np) < 40: return
 	np = c; near = PackedInt32Array(); for e in W.edges_near(c,240.0 if W.scale_km == 1 else 700.0): var k := W.ecls(e); if (k <= 5 or k == 9) and W.elen[e] > 14: near.append(e)
+	if W.geo and W.scale_km == 1: for e in W.edges_near(c,110.0): if near.has(e) and W.ecls(e) <= 5: near.append(e); near.append(e) # more of them on the streets around the player
 static func offs(w: World, e: int, l: int) -> float:
 	var hw := w.ew(e)*0.5
 	if w.edual(e): var s := (hw-1.4)/3.0; return 1.4+s*(0.5+l%3)
@@ -87,9 +88,13 @@ func tick(dt: float) -> void:
 	for k in P.remotes: if P.remotes[k].car.visible: obs.append([P.remotes[k].car.position,-P.remotes[k].car.basis.z,1.9,false])
 	for q in P.crowd.peds: if q.p.distance_squared_to(me) < 6400: obs.append([q.p,q.f,0.5,false])
 	for c in P.police.cars: if c.on: obs.append([c.p,c.d,1.9,false])
+	var cap := P.pulse.traffic(P.traffic.size()); var no := 0
 	for t in P.traffic:
 		if P.ms == "race": hide_car(t); continue
-		if not t.on or t.p.distance_to(me) > lim or t.has("end"): t.erase("end"); spawn(t); if not t.on: continue
+		no += 1
+		if not t.on or t.p.distance_to(me) > lim or t.has("end"):
+			t.erase("end"); if no > cap and not t.has("co"): hide_car(t); continue # the hour and the district decide how full the road is
+			spawn(t); if not t.on: continue
 		_drive(t,dt,obs,me)
 func _drive(t: Dictionary, dt: float, obs: Array, me: Vector3) -> void:
 	var pts: PackedVector2Array = t.pts; var p2: Vector2 = Vector2(t.p.x,t.p.z)-Vector2(t.d.z,-t.d.x)*t.sh; var k := W.ecls(t.e); var top: float = {0:25.0,1:20.0,2:14.5,3:13.0,4:11.5,9:29.0}.get(k,8.5); if W.scale_km > 1 and k < 4: top = 24.0

@@ -3,31 +3,38 @@ class_name Crowd extends Node3D
 var P: Play; var W: World; var rng := RandomNumberGenerator.new(); var peds := []; var near := PackedInt32Array(); var np := Vector3(1e9,0,0)
 func setup(p: Play) -> void:
 	P = p; W = p.W; rng.randomize()
-	for k in [8,14,20,28][int(G.s.q)]: var lk := G.rand_look(rng); var h := Human.new().setup(G.look(lk),true); add_child(h); peds.append({"n":h,"p":Vector3(0,-500,0),"f":Vector3.FORWARD,"st":"off","t":0.0,"v":rng.randf_range(1.05,1.65),"cool":0.0,"lk":lk,"id":k,"like":0})
+	for k in [8,16,24,34][int(G.s.q)]: var lk := G.rand_look(rng); var h := Human.new().setup(G.look(lk),true); add_child(h); peds.append({"n":h,"p":Vector3(0,-500,0),"f":Vector3.FORWARD,"st":"off","t":0.0,"v":rng.randf_range(1.05,1.65),"cool":0.0,"lk":lk,"id":k,"like":0})
 	scan(true); for q in peds: spawn(q,true)
 func scan(force := false) -> void:
 	var c := P.me_pos(); if not force and c.distance_to(np) < 30: return
-	np = c; near = PackedInt32Array(); for e in W.edges_near(c,130.0): if W.ecls(e) in [2,3,4,5,8,1] and W.eside(e) > 0.5 and W.elen[e] > 12: near.append(e)
-func so(e: int) -> float: return W.ew(e)*0.5+clampf(W.eside(e)*0.55,0.5,1.4)
+	np = c; near = PackedInt32Array(); for e in W.edges_near(c,130.0): if W.ecls(e) in [2,3,4,5,8,1] and (W.eside(e) > 0.5 or W.geo and W.scale_km == 1 and W.ecls(e) == 5) and W.elen[e] > 12: near.append(e)
+	if W.geo: for e in W.edges_near(c,45.0): if near.has(e): near.append(e); near.append(e); near.append(e) # most people where the player can see them
+func so(e: int) -> float: # where people walk; in small streets on the inner side, past the parked cars
+	if W.geo and W.ecls(e) in [4,5] and W.eside(e) >= 1.6: return W.ew(e)*0.5+clampf(W.eside(e)*0.8,1.6,2.2)
+	if W.geo and W.ecls(e) == 5 and W.eside(e) <= 0.5: return maxf(0.6,W.ew(e)*0.5-0.45) # alleys without a pavement
+	return W.ew(e)*0.5+clampf(W.eside(e)*0.55,0.5,1.4)
 func spawn(q: Dictionary, any := false) -> void:
 	q.st = "off"; q.p = Vector3(0,-500,0); q.n.visible = false; if near.is_empty(): return
-	var c := P.me_pos()
+	var c := P.me_pos(); var far := 72.0 if P.pulse.hood > 0.7 else 120.0 # in a busy street they stay where they can be seen
 	for k in 10:
 		var e := near[rng.randi()%near.size()]; var dir := 1 if rng.randf() < 0.5 else -1; var pts := W.lane(e,dir,so(e)); if pts.size() < 2: continue
-		var i := rng.randi()%(pts.size()-1); var g := pts[i].lerp(pts[i+1],rng.randf()); var p := Vector3(g.x,W.eground(e,g.x,g.y),g.y); var d := p.distance_to(c); if d > 120 or d < (6.0 if any else 34.0) or W.resolve(g.x,g.y,0.3).length() > 0.05: continue
+		var i := rng.randi()%(pts.size()-1); var g := pts[i].lerp(pts[i+1],rng.randf()); var p := Vector3(g.x,W.eground(e,g.x,g.y),g.y); var d := p.distance_to(c); if d > far or d < (6.0 if any else 34.0) or W.resolve(g.x,g.y,0.3).length() > 0.05: continue
 		var r := rng.randf(); q.merge({"e":e,"dir":dir,"pts":pts,"i":i+1,"p":p,"st":"walk" if r < 0.68 else "stand" if r < 0.78 else "phone" if r < 0.87 else "hitch" if r < 0.94 else "talk","t":rng.randf_range(12,40)},true); var dd := (pts[i+1]-pts[i]).normalized(); q.f = Vector3(dd.x,0,dd.y); var rr := Vector3(-q.f.z,0,q.f.x)
 		if q.st == "hitch" and W.ecls(e) == 5: q.st = "walk"
 		if q.st in ["stand","phone","hitch"]: q.f = -rr
 		if q.st == "talk": for o in peds: if o != q and o.st == "walk" and o.p.distance_to(c) > 34: o.p = p+q.f*1.1; o.p.y = W.ground(o.p.x,o.p.z,p.y); o.f = -q.f; o.st = "talk"; o.t = q.t; o.e = e; o.dir = dir; o.pts = pts; o.i = i+1; break
 		q.n.visible = true; return
+func _next(q: Dictionary, lim: int) -> void: # fewer people at night and in empty places
+	if q.id < lim: spawn(q)
+	elif q.st != "off": q.st = "off"; q.p = Vector3(0,-500,0); q.n.visible = false
 func nearest(p: Vector3, r: float) -> Dictionary:
 	var b := {}; for q in peds: if not q.st in ["off","ride","fall","flee"]: var d: float = q.p.distance_to(p); if d < r: r = d; b = q
 	return b
 func tick(dt: float) -> void:
-	scan(); var c := P.me_pos()
+	scan(); P.pulse.tick(dt); var c := P.me_pos(); var lim := P.pulse.people(peds.size())
 	for q in peds:
 		if q.st == "ride": continue
-		var d2: float = q.p.distance_squared_to(c); if d2 > 19600 or q.st == "off": spawn(q); if q.st == "off": continue
+		var d2: float = q.p.distance_squared_to(c); if d2 > (9600.0 if P.pulse.hood > 0.7 else 19600.0) or q.st == "off" or q.id >= lim and d2 > 2500 and q.st in ["walk","stand","phone"]: _next(q,lim); if q.st == "off": continue
 		q.t -= dt; q.cool -= dt; var mode := 0; var sp := 0.0; _cars(q,dt)
 		match q.st:
 			"walk":
