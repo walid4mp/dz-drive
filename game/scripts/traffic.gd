@@ -23,7 +23,7 @@ func spawn(t: Dictionary, any := false) -> void:
 	for k in 14:
 		var e := near[rng.randi()%near.size()]; if W.ecls(e) == 5 and rng.randf() < 0.45: continue
 		var dir := 1 if W.eone(e) or rng.randf() < 0.5 else -1; var ln := rng.randi()%3; var pts := W.lane(e,dir,offs(W,e,ln)); if pts.size() < 2: continue
-		var i := rng.randi()%(pts.size()-1); var q := pts[i].lerp(pts[i+1],rng.randf()); var p := Vector3(q.x,W.ground(q.x,q.y),q.y); var d := p.distance_to(c)
+		var i := rng.randi()%(pts.size()-1); var q := pts[i].lerp(pts[i+1],rng.randf()); var p := Vector3(q.x,W.eground(e,q.x,q.y),q.y); var d := p.distance_to(c)
 		if d > far or d < (22.0 if any else 85.0): continue
 		if not any and P.vel.length() > 14 and (p-c).dot(P.vel) < 0 and rng.randf() < 0.8: continue
 		var free := true; for o in P.traffic: if o.on and o.p.distance_to(p) < 13: free = false
@@ -94,7 +94,7 @@ func _drive(t: Dictionary, dt: float, obs: Array, me: Vector3) -> void:
 		else: p2 += dd/l*mv; mv = 0
 	if t.i >= pts.size(): spawn(t); return
 	var hd: Vector2 = pts[t.i]-p2; if hd.length() > 0.6: t.d = t.d.lerp(Vector3(hd.x,0,hd.y).normalized(),minf(1.0,dt*(3.0+t.v*0.7))).normalized()
-	p2 += Vector2(t.d.z,-t.d.x)*t.sh; t.p = Vector3(p2.x,W.ground(p2.x,p2.y),p2.y); var n: CarVis = t.n; n.position = t.p; var pit := 0.0; if W.geo: var f := p2+Vector2(t.d.x,t.d.z)*2.0; pit = atan2(W.ground(f.x,f.y)-t.p.y,2.0)
+	p2 += Vector2(t.d.z,-t.d.x)*t.sh; t.p = Vector3(p2.x,W.ground(p2.x,p2.y,t.p.y),p2.y); var n: CarVis = t.n; n.position = t.p; var pit := 0.0; if W.geo: var f := p2+Vector2(t.d.x,t.d.z)*2.0; pit = atan2(W.ground(f.x,f.y,t.p.y)-t.p.y,2.0)
 	n.rotation = Vector3(pit,atan2(-t.d.x,-t.d.z),0); if pp.distance_squared_to(me) < 10000: n.animate(dt,t.v,0,want < t.v-0.5)
 	if t.i > 40: t.pts = pts.slice(t.i-2); t.stop -= t.i-2; t.i = 2
 func horn(p: Vector3, f: Vector3) -> void: # the player honked: drivers in front speed up and move over

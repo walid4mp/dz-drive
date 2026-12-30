@@ -178,3 +178,67 @@ func t_props() -> void: # street furniture stands on pavements, off the roads
 		var b = null; for q in L: if q[0] == k and (b == null or q[1].distance_to(P.pos) < b[1].distance_to(P.pos)): b = q
 		if b == null: continue
 		var e: Dictionary = W.near_edge(b[1],20.0); var d := Vector3(e.p.x-b[1].x,0,e.p.y-b[1].z).normalized(); var sd := Vector3(-d.z,0,d.x); P.cam.look_at_from_position(b[1]+d*4.5+sd*3+Vector3(0,2.2,0),b[1]+Vector3(0,0.8,0)); await shot("p_"+k)
+func t_doors() -> void: # doors, bonnet and boot of several bodies
+	await M.play(); await wait(0.5); G.s.hour = 11
+	for id in ["golf","corniche","bahdja","djurdjura","sahra"]:
+		hot(id); await wait(0.3); if P.driving: P.toggle_car()
+		await wait(1.2); ok(P.car.op != null and not P.car.op.on,id+" all shut after getting out")
+		var want := 0
+		for k in range(1,7): if P.car.op.has(k): want += 1; P.car.op.swing(k)
+		await wait(1.0); var n := 0; for k in range(1,7): if P.car.op.amt[k] > 0.99: n += 1
+		ok(n == want,"%s opens %d of %d" % [id,n,want]); P.me.visible = false; H.visible = false
+		var c := Camera3D.new(); add_child(c); c.fov = 50; c.make_current(); var f: Vector3 = P.fwd(P.yaw); var r := Vector3(-f.z,0,f.x)
+		c.global_position = P.pos+f*4.2-r*3.2+Vector3(0,2.3,0); c.look_at(P.pos+Vector3(0,0.6,0)); await wait(0.1); await shot(id+"_f")
+		c.global_position = P.pos-f*4.2+r*3.0+Vector3(0,2.2,0); c.look_at(P.pos+Vector3(0,0.6,0)); await wait(0.1); await shot(id+"_r")
+		c.queue_free(); P.cam.make_current(); P.me.visible = true; H.visible = true; P.car.op.shut_all(); await wait(1.2); ok(not P.car.op.on,id+" shuts")
+	hot("golf"); await wait(0.3); if P.driving: P.toggle_car()
+	await wait(1.2); var f: Vector3 = P.fwd(P.yaw); P.hp = P.pos-f*2.7; await wait(0.2); ok(P.lid() == 6,"boot button behind the car"); P.locked = true; P.use_lid(); ok(not P.car.op.is_open(6),"locked boot stays shut"); P.locked = false; P.use_lid(); await wait(1.0); ok(P.car.op.amt[6] > 0.99,"boot opens"); await shot("boot"); P.use_lid(); await wait(1.0); ok(not P.car.op.on,"boot closes")
+	P.hp = P.pos+f*2.7; await wait(0.2); ok(P.lid() == 5,"bonnet button in front"); P.use_lid(); await wait(1.0); P.hp = P.pos+Vector3(f.z,0,-f.x)*1.9; P.toggle_car(); await wait(0.35); ok(P.car.op.amt[1] > 0.5,"driver door swings on entry"); H.inp.gas = 1.0; await wait(3.0); ok(not P.car.op.on,"everything shuts when driving off")
+func t_deck() -> void: # every road near a bridge is walked metre by metre: right level, nothing in the way
+	await M.play(); var W = P.W; var D = W.dks; var near := {}; ok(D.ad.size() > 500,"raised roads %d" % D.ad.size())
+	for e in W.ecount(): for i in range(W.eof[e],W.eof[e+1]): if D.cells.has(Vector2i(floori(W.ept[2*i]/32),floori(W.ept[2*i+1]/32))): near[e] = 1; break
+	var n := 0; var lev := {}; var blk := {}; var jump := {}; var under := 0
+	for e in near:
+		if W.ecls(e) >= 6: continue
+		var p: PackedVector2Array = W.edge_pts(e); var y: float = W.eground(e,p[0].x,p[0].y); var s := 0.0
+		for k in range(1,p.size()):
+			var l := p[k].distance_to(p[k-1]); var m := maxi(1,ceili(l/2.0))
+			for t in range(1,m+1):
+				var q := p[k-1].lerp(p[k],float(t)/m); var y1: float = W.ground(q.x,q.y,y); n += 1; if absf(y1-y) > 1.0: jump[e] = q
+				y = y1; if absf(y-W.eground(e,q.x,q.y)) > 0.6: lev[e] = q
+				if W.ground(q.x,q.y)-y > 3.5: under += 1
+				if D.push(q,0.95,y,W.terr(q.x,q.y)).length() > 0.02: blk[e] = q
+	print("points ",n," under a deck ",under," roads ",near.size()); print("wrong level ",lev.size()," blocked ",blk.size()," jumps ",jump.size()," ",lev.values().slice(0,4),blk.values().slice(0,6)); ok(lev.size() <= 12 and blk.size() <= 16 and jump.size() <= 12,"roads over and under the bridges are passable")
+	await deckview(Vector2(2878,5092),"a"); await deckview(Vector2(6780,11293),"b"); await deckview(Vector2(-4300,-1093),"c")
+func deckview(c: Vector2, n: String) -> void:
+	var W = P.W; var e: Dictionary = {}; var h := 0.0; P.set_physics_process(false); H.visible = false; await W.warm(Vector3(c.x,0,c.y))
+	for q in W.dks.cells.get(Vector2i(floori(c.x/32),floori(c.y/32)),[]): var o: Vector2 = Decks.on(q,c); if o.x < 6 and o.y > h and q.e >= 0: h = o.y; e = {"d":(q.b-q.a).normalized()}
+	print(n," deck ",h); if e.is_empty(): return
+	var d := Vector3(e.d.x,0,e.d.y); var r := Vector3(-d.z,0,d.x); var g: Vector3 = Vector3(c.x,W.terr(c.x,c.y),c.y); P.sky.tick(0.1)
+	P.cam.look_at_from_position(g+r*34+d*14+Vector3(0,7,0),g+Vector3(0,3,0)); await shot(n+"_side"); P.cam.look_at_from_position(g+r*62+d*60+Vector3(0,34,0),g); await shot(n+"_top"); P.cam.look_at_from_position(g-d*45+Vector3(0,h+1.0,0),g+d*30+Vector3(0,h-1,0)); await shot(n+"_on")
+func t_over() -> void: # drives a real car over a bridge and then under it
+	await M.play(); clear_road(); var W = P.W; var Sh = load("res://scripts/shots.gd").new(); var D = W.dks
+	for up in [true,false]:
+		var c := Vector2(2878,5092); var d := Vector2.ZERO; var be := -1
+		if up: for z in D.cells[Vector2i(floori(c.x/32),floori(c.y/32))]: if z.e >= 0 and Decks.on(z,c).x < 3 and Decks.on(z,c).y > 5: be = z.e
+		if not up: for i in range(W.pofs[W.ck(c.x,c.y).y*W.NCX+W.ck(c.x,c.y).x],W.pofs[W.ck(c.x,c.y).y*W.NCX+W.ck(c.x,c.y).x+1]): var e: int = W.pcs[3*i]; if D.on_edge(e,c) < 0.5: for q in range(W.eof[e]+1,W.eof[e+1]): if c.distance_to(Geometry2D.get_closest_point_to_segment(c,D.pt(q-1),D.pt(q))) < 4: be = e
+		ok(be >= 0,"road found"); var pts: PackedVector2Array = W.edge_pts(be); if pts.size() < 2: return
+		var node: int = W.eab[2*be+1]; for k in 6: # extend forward
+			var nx := -1; var da := (pts[-1]-pts[-2]).normalized(); var bs := 0.3
+			for e in W.adj[node]: if W.eab[2*e] == node: var p: PackedVector2Array = W.edge_pts(e); var v := (p[1]-p[0]).normalized().dot(da); if v > bs: bs = v; nx = e
+			if nx < 0: break
+			var p: PackedVector2Array = W.edge_pts(nx); pts.append_array(p.slice(1)); node = W.eab[2*nx+1]
+		var s := 0.0; var best := 0; for k in pts.size(): if pts[k].distance_to(c) < pts[best].distance_to(c): best = k
+		var path := PackedVector3Array(); var st := 0; var back := 0.0; for k in range(best,0,-1): back += pts[k].distance_to(pts[k-1]); st = k-1; if back > 110: break
+		for k in range(st+1,pts.size()):
+			var l := pts[k].distance_to(pts[k-1]); for t in ceili(l/4.0): var q := pts[k-1].lerp(pts[k],t/ceilf(l/4.0)); path.append(Vector3(q.x,0,q.y)); s += 4
+			if s > 260: break
+		var a := path[0]; var dv := path[1]-path[0]; P.place_car(a,atan2(-dv.x,-dv.z)); await W.warm(P.pos); P.pos.y = W.eground(be,a.x,a.z); var ym := -99.0; var yb := 999.0; var bump := 0.0; var gap := 0.0; var py: float = P.pos.y; var got := false; var i := 0; var lf: float = P.life
+		for t in 60*40:
+			while i < path.size()-2 and Vector2(path[i].x-P.pos.x,path[i].z-P.pos.z).length() < 9 or i < path.size()-2 and Vector2(path[i+1].x-P.pos.x,path[i+1].z-P.pos.z).length() < Vector2(path[i].x-P.pos.x,path[i].z-P.pos.z).length(): i += 1
+			if i >= path.size()-3: break
+			path[i] = path[i]; Sh._pilot(P,path,i); if P.vel.length() > 20: P.hud.inp.gas = 0.0
+			await get_tree().physics_frame; bump = maxf(bump,absf(P.pos.y-py)); py = P.pos.y; if P.life < lf-0.5: print('  hurt at ',P.pos,' v ',P.vel.length(),' h ',P.pos.y-W.terr(P.pos.x,P.pos.z),' road ',W.near_edge(P.pos).d,' push ',D.push(Vector2(P.pos.x,P.pos.z),0.95,P.pos.y,W.terr(P.pos.x,P.pos.z)),' on ',P._others().size()); lf = P.life
+			if t%300 == 299: print('  t',t/60,' ',P.pos,' v ',P.vel.length(),' i ',i,' tgt ',path[i])
+			var dc := Vector2(P.pos.x-c.x,P.pos.z-c.y).length(); if dc < 9: got = true; gap = P.pos.y-W.terr(P.pos.x,P.pos.z); if t%8 == 0: await shot("up" if up else "dn")
+		print("up ",up," reached ",got," height ",gap," largest step ",bump," end ",i,"/",path.size()," life ",P.life); ok(got and i >= path.size()-3 and (gap > 4.6 if up else gap < 0.3) and bump < 0.6,"drives over" if up else "drives under")

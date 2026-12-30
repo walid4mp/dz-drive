@@ -14,7 +14,7 @@ func setup(w: World, q: int, o: Vector3) -> void:
 		var into: bool = w.eab[2*e+1] == q; if not into and w.eone(e): continue
 		if w.ecls(e) > 5: continue
 		var p := w.edge_pts(e); if not into: p.reverse()
-		var d := (p[-1]-p[-2]).normalized(); var r := Vector2(-d.y,d.x); var a := c-d*(w.jr[q]+2.2)+r*(w.ew(e)*0.5+0.6); var n := Node3D.new(); n.position = Vector3(a.x-o.x,w.terr(a.x,a.y),a.y-o.z); n.rotation.y = atan2(-d.x,-d.y); add_child(n)
+		var d := (p[-1]-p[-2]).normalized(); var r := Vector2(-d.y,d.x); var a := c-d*(w.jr[q]+2.2)+r*(w.ew(e)*0.5+0.6); var n := Node3D.new(); n.position = Vector3(a.x-o.x,w.eground(e,a.x,a.y)-0.03,a.y-o.z); n.rotation.y = atan2(-d.x,-d.y); add_child(n)
 		var b := ML.MB.new(); b.bx(Vector3(0,1.6,0),Vector3(0.12,3.2,0.12),Color(0.2,0.2,0.22)); b.bx(Vector3(0,3.4,0),Vector3(0.34,1.0,0.26),Color(0.05,0.05,0.06)); var m := MeshInstance3D.new(); m.mesh = b.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9)); m.visibility_range_end = 250; n.add_child(m); var bl := []
 		for k in 3: var s := MeshInstance3D.new(); var g := SphereMesh.new(); g.radius = 0.11; g.height = 0.22; g.radial_segments = 8; g.rings = 4; s.mesh = g; s.position = Vector3(0,3.08+0.31*k,0.12); s.visibility_range_end = 250; n.add_child(s); bl.append(s)
 		L.append([d,bl,q])

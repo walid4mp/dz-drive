@@ -14,11 +14,11 @@ func spawn(q: Dictionary, any := false) -> void:
 	var c := P.me_pos()
 	for k in 10:
 		var e := near[rng.randi()%near.size()]; var dir := 1 if rng.randf() < 0.5 else -1; var pts := W.lane(e,dir,so(e)); if pts.size() < 2: continue
-		var i := rng.randi()%(pts.size()-1); var g := pts[i].lerp(pts[i+1],rng.randf()); var p := Vector3(g.x,W.ground(g.x,g.y),g.y); var d := p.distance_to(c); if d > 120 or d < (6.0 if any else 34.0) or W.resolve(g.x,g.y,0.3).length() > 0.05: continue
+		var i := rng.randi()%(pts.size()-1); var g := pts[i].lerp(pts[i+1],rng.randf()); var p := Vector3(g.x,W.eground(e,g.x,g.y),g.y); var d := p.distance_to(c); if d > 120 or d < (6.0 if any else 34.0) or W.resolve(g.x,g.y,0.3).length() > 0.05: continue
 		var r := rng.randf(); q.merge({"e":e,"dir":dir,"pts":pts,"i":i+1,"p":p,"st":"walk" if r < 0.68 else "stand" if r < 0.78 else "phone" if r < 0.87 else "hitch" if r < 0.94 else "talk","t":rng.randf_range(12,40)},true); var dd := (pts[i+1]-pts[i]).normalized(); q.f = Vector3(dd.x,0,dd.y); var rr := Vector3(-q.f.z,0,q.f.x)
 		if q.st == "hitch" and W.ecls(e) == 5: q.st = "walk"
 		if q.st in ["stand","phone","hitch"]: q.f = -rr
-		if q.st == "talk": for o in peds: if o != q and o.st == "walk" and o.p.distance_to(c) > 34: o.p = p+q.f*1.1; o.p.y = W.ground(o.p.x,o.p.z); o.f = -q.f; o.st = "talk"; o.t = q.t; o.e = e; o.dir = dir; o.pts = pts; o.i = i+1; break
+		if q.st == "talk": for o in peds: if o != q and o.st == "walk" and o.p.distance_to(c) > 34: o.p = p+q.f*1.1; o.p.y = W.ground(o.p.x,o.p.z,p.y); o.f = -q.f; o.st = "talk"; o.t = q.t; o.e = e; o.dir = dir; o.pts = pts; o.i = i+1; break
 		q.n.visible = true; return
 func nearest(p: Vector3, r: float) -> Dictionary:
 	var b := {}; for q in peds: if not q.st in ["off","ride","fall","flee"]: var d: float = q.p.distance_to(p); if d < r: r = d; b = q
@@ -51,8 +51,8 @@ func tick(dt: float) -> void:
 				if P.vel.length() > 5 or q.t < 0: q.st = "walk"; q.t = 20.0
 		if q.st == "look" and q.t < 0: q.st = "walk"; q.t = 30.0
 		if sp > 0:
-			q.p += q.f*sp*dt; if d2 < 3600 and not (q.st == "walk"): var r := W.resolve(q.p.x,q.p.z,0.3); q.p.x += r.x; q.p.z += r.y
-		q.p.y = W.ground(q.p.x,q.p.z); if q.st == "walk" and not W.geo: q.p.y = 0.17
+			q.p += q.f*sp*dt; if d2 < 3600 and not (q.st == "walk"): var r := W.resolve(q.p.x,q.p.z,0.3,q.p.y); q.p.x += r.x; q.p.z += r.y
+		q.p.y = W.ground(q.p.x,q.p.z,q.p.y); if q.st == "walk" and not W.geo: q.p.y = 0.17
 		q.n.position = q.p; q.n.rotation.y = lerp_angle(q.n.rotation.y,atan2(-q.f.x,-q.f.z),minf(1,dt*8)); q.n.visible = d2 < 14400; if d2 < 6400 or Engine.get_physics_frames()%3 == q.id%3: q.n.animate(dt if d2 < 6400 else dt*3,sp,mode)
 func _turn(q: Dictionary) -> void:
 	var node: int = W.eab[2*q.e+1] if q.dir > 0 else W.eab[2*q.e]; var op := []

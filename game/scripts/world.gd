@@ -121,7 +121,8 @@ func add_circ(x: float, z: float, r: float) -> void:
 			var k := Vector2i(a,b); if not cells.has(k): cells[k] = []
 			cells[k].append(Vector3(x,z,r))
 # push a circle out of obstacles; returns the push vector (xz)
-func resolve(x: float, z: float, r: float) -> Vector2:
+func eground(_e: int, x: float, z: float) -> float: return ground(x,z)
+func resolve(x: float, z: float, r: float, _y := -9999.0) -> Vector2:
 	var p := Vector2(x,z); var o := p; var seen := []
 	for a in range(floori((x-r)/24),floori((x+r)/24)+1):
 		for b in range(floori((z-r)/24),floori((z+r)/24)+1):

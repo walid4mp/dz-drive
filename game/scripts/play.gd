@@ -81,6 +81,7 @@ func _physics_process(dt: float) -> void:
 		me.animate(dt,0,0); sky.tick(dt); return
 	dt = minf(dt,0.05); var frozen := count > 0.0
 	car.set_rider(plk if driving else null); _nearsnd(dt); _status(dt)
+	if driving and car.op and car.op.on and vel.length() > 1.5: car.op.shut_all()
 	if out > 0: _camera(dt)
 	elif seat >= 0: _passenger(dt)
 	elif driving: _drive(dt,frozen)
@@ -99,14 +100,14 @@ func _status(dt: float) -> void:
 		if out <= 0: respawn()
 	if fall > 0:
 		fall -= dt; if fall <= 0: me.rotation = Vector3(0,hyaw,0)
-	head.global_transform = car.global_transform*Transform3D(Basis(Vector3.RIGHT,-0.17),Vector3(0,1.0,-1.2)); torch.global_transform = me.global_transform*Transform3D(Basis(Vector3.RIGHT,-0.05),Vector3(0.2,1.3,-0.35)); chatT -= dt
+	head.global_transform = car.global_transform*Transform3D(Basis(Vector3.RIGHT,-0.17),Vector3(0,1.0,-1.2)); torch.global_transform = me.global_transform*Transform3D(Basis(Vector3.RIGHT,-0.05),Vector3(0.2,1.3,-0.35)); chatT -= dt; if driving and car.op and car.op.on and vel.length() > 1.5: car.op.shut_all()
 	if chatT < 0:
 		chatT = rng.randf_range(11,19); var c := seats.filter(func(s): return s != null and s.k == "npc"); if c.size() > 0 and driving: var s: Dictionary = c[rng.randi()%c.size()]; say({"seat":s,"p":pos},"chat",2.3)
 func hurt(a: float) -> void: # races are never lost by fainting
 	if out > 0 or a <= 0: return
 	life = maxf(0.0 if ms != "race" else 10.0,life-a*(1.0 if ms != "race" else 0.4)); hurtT = 6.0; hud.flash = minf(1.0,a/30.0); if a > 12: limp = 8.0
 	if life <= 0:
-		out = 12.0; G.snd("thud",0.8); police.clear(); clear_mission(); if driving: driving = false; var f := fwd(yaw); hp = pos+Vector3(f.z,0,-f.x)*1.8; hp.y = W.ground(hp.x,hp.z); vel = Vector3.ZERO; eon = false; eng.mute()
+		out = 12.0; G.snd("thud",0.8); police.clear(); clear_mission(); if driving: driving = false; var f := fwd(yaw); hp = pos+Vector3(f.z,0,-f.x)*1.8; hp.y = W.ground(hp.x,hp.z,pos.y+0.5); vel = Vector3.ZERO; eon = false; eng.mute()
 		me.visible = true; me.position = hp; me.animate(0.016,0,6); toast(G.t("fainted")); look = Vector2(yaw,0.2)
 func revive() -> void: if out > 0: out = 0; life = 45; me.rotation.x = 0; toast(G.t("revived"))
 func respawn() -> void:
@@ -158,7 +159,7 @@ func _drive(dt: float, frozen: bool) -> void:
 	var o := pos; pos += vel*dt
 	# obstacles: two circles + moving cars
 	var CR := 0.48 if car.bike else 0.95; var push := Vector2.ZERO; var hl: float = car.spec.L*0.5-CR; var hitc = null
-	for s in [1.0,-1.0]: var q: Vector3 = pos+f*hl*s; push += W.resolve(q.x,q.z,CR)
+	for s in [1.0,-1.0]: var q: Vector3 = pos+f*hl*s; push += W.resolve(q.x,q.z,CR,pos.y)
 	for c in _others(): 
 		for s in [1.0,-1.0]:
 			for s2 in [1.0,-1.0]:
@@ -203,7 +204,7 @@ func _wheelie(dt: float, hold: bool, thr: float, brk: float, vf: float, air: boo
 	if wh <= 0.35: dtot = 0.0
 	if wh > 1.22 and not air: tumble(); hurt(12)
 func tumble() -> void: # thrown off the bike
-	driving = false; var f := fwd(yaw); hp = pos+f*1.6+Vector3(f.z,0,-f.x)*0.7; hp.y = W.ground(hp.x,hp.z); hyaw = yaw; hspd = 0; fall = 2.6; wh = 0; vel = Vector3.ZERO; me.visible = true; look = Vector2(yaw,0.1); G.snd("thud",1.0); emote = 0; for k in range(1,4): if seats[k] != null: unboard(k)
+	driving = false; var f := fwd(yaw); hp = pos+f*1.6+Vector3(f.z,0,-f.x)*0.7; hp.y = W.ground(hp.x,hp.z,pos.y+0.5); hyaw = yaw; hspd = 0; fall = 2.6; wh = 0; vel = Vector3.ZERO; me.visible = true; look = Vector2(yaw,0.1); G.snd("thud",1.0); emote = 0; for k in range(1,4): if seats[k] != null: unboard(k)
 func jump() -> void:
 	if driving and hop <= 0 and pos.y <= W.ground(pos.x,pos.z,pos.y)+0.1: hop = 1.6; vy = 6.2; pos.y += 0.06; G.snd("shift",0.6,0.7)
 func _apply_car(dt: float) -> void:
@@ -218,7 +219,7 @@ func _others() -> Array:
 	for c in police.cars: if c.on and c.p.distance_squared_to(pos) < 100: o.append([c.p,c.d,c])
 	for v in rivals: if v.p.distance_squared_to(pos) < 100: o.append([v.p,v.d])
 	for k in remotes: var q: Dictionary = remotes[k]; if q.car.visible and q.car.position.distance_squared_to(pos) < 100: o.append([q.car.position,-q.car.basis.z])
-	return o
+	return o.filter(func(q): return absf(q[0].y-pos.y) < 3.0)
 func _walk(dt: float) -> void:
 	eng.mute(); skid.volume_db = -80; car.animate(dt,0,0,false); if car.bike: car.body.position = Vector3.ZERO; car.body.rotation = Vector3(0,0,0.14 if fall <= 0 else 1.35)
 	if fall > 0: me.position = hp; me.rotation = Vector3(0,hyaw,0); me.animate(dt,0,6 if fall > 0.8 else 9); return
@@ -227,7 +228,7 @@ func _walk(dt: float) -> void:
 	if mv.length() > 0.15:
 		emote = 0; var ca := look.x; var want := Vector3(mv.x*cos(ca)+mv.y*sin(ca),0,-mv.x*sin(ca)+mv.y*cos(ca)); hyaw = lerp_angle(hyaw,atan2(-want.x,-want.z),1-exp(-11*dt)); hspd = move_toward(hspd,(5.6 if run else (2.0 if limp <= 0 else 1.2))*clampf(mv.length(),0.4,1),dt*12)
 	else: hspd = move_toward(hspd,0,dt*14)
-	hp += fwd(hyaw)*hspd*dt; var p := W.resolve(hp.x,hp.z,0.34); hp.x += p.x; hp.z += p.y; var cf := fwd(yaw)
+	hp += fwd(hyaw)*hspd*dt; var p := W.resolve(hp.x,hp.z,0.34,hp.y); hp.x += p.x; hp.z += p.y; var cf := fwd(yaw)
 	for s in [-1.2,0.0,1.2]: var q: Vector3 = pos+cf*s; var d := Vector2(hp.x-q.x,hp.z-q.z); if d.length() < 1.2 and d.length() > 0.01: d = d.normalized()*(1.2-d.length()); hp.x += d.x; hp.z += d.y
 	for t in traffic: if t.on and t.p.distance_squared_to(hp) < 9: var d: Vector3 = hp-t.p; d.y = 0; if d.length() < 1.5 and t.v > 3 and hurtT < 5: hurt(t.v*3.0); hp += t.d*1.5+d.normalized(); fall = 2.0; t.halt = 4.0; G.snd("thud",1.0)
 	var h := W.ground(hp.x,hp.z,hp.y); if hp.y-h > 4.5 and hp.y-h < 40: hurt((hp.y-h-4.0)*9.0)
@@ -242,10 +243,22 @@ func toggle_car() -> void:
 	if driving:
 		if vel.length() > 3: return
 		if ms == "race": return
-		driving = false; vel = Vector3.ZERO; var f := fwd(yaw); hp = pos+Vector3(f.z,0,-f.x)*(1.05 if car.bike else 1.75); var p := W.resolve(hp.x,hp.z,0.34); hp.x += p.x; hp.z += p.y; hp.y = W.ground(hp.x,hp.z,hp.y); hyaw = yaw; hspd = 0; me.visible = true; emote = 0; look = Vector2(yaw,0.0); eon = false; G.snd("door",0.9)
+		driving = false; vel = Vector3.ZERO; var f := fwd(yaw); hp = pos+Vector3(f.z,0,-f.x)*(1.05 if car.bike else 1.75); var p := W.resolve(hp.x,hp.z,0.34,hp.y); hp.x += p.x; hp.z += p.y; hp.y = W.ground(hp.x,hp.z,hp.y); hyaw = yaw; hspd = 0; me.visible = true; emote = 0; look = Vector2(yaw,0.0); eon = false; G.snd("door",0.9); _door(0)
 	elif can_enter():
 		if locked: G.snd("alarm",0.8); flash = 1.2; toast(G.t("carlocked")); return
-		driving = true; me.visible = false; look = Vector2.ZERO; G.snd("door",0.9); if G.s.autoeng: _ignite()
+		driving = true; me.visible = false; look = Vector2.ZERO; G.snd("door",0.9); _door(0); if G.s.autoeng: _ignite()
+func _door(k: int) -> void: # the door of seat k opens and closes behind the person
+	if car.op: car.op.swing([1,2,3,4][k] if car.op.has([1,2,3,4][k]) else [1,2,1,2][k],0.75)
+func lid() -> int: # bonnet or boot within reach on foot: 5, 6 or 0
+	if driving or seat >= 0 or car.op == null or out > 0 or fall > 0: return 0
+	var l: Vector3 = car.body.global_transform.affine_inverse()*hp; var hl: float = car.spec.L*0.5
+	if absf(l.x) > 1.6 or absf(l.z) < hl-0.9 or absf(l.z) > hl+1.5: return 0
+	var k := 5 if l.z < 0 else 6; return k if car.op.has(k) else 0
+func use_lid() -> void:
+	var k := lid(); if k == 0: return
+	if locked: G.snd("alarm",0.8); flash = 1.2; toast(G.t("carlocked")); return
+	if car.op.is_open(k): car.op.shut(k); G.snd("thud",0.7,1.2)
+	else: car.op.swing(k); G.snd("trunk",0.9)
 func key() -> void: # remote control: works within 30 m
 	if hp.distance_to(pos) > 30: toast(G.t("keyfar")); return
 	locked = not locked; flash = 0.6 if locked else 1.2; G.snd("chirp",0.8,1.0 if locked else 1.25); toast(G.t("locked" if locked else "unlocked"))
@@ -262,13 +275,13 @@ func sit(c: CarVis, k: int, lk: Dictionary) -> Human:
 	return h
 func board(q: Dictionary) -> void: # an NPC takes a seat
 	var k := free_seat(); if k < 0: q.st = "walk"; q.t = 20.0; return
-	q.st = "ride"; q.n.visible = false; seats[k] = {"k":"npc","q":q,"h":null}; G.snd("door",0.9); trip(q); say({"seat":seats[k],"p":pos},"greet",2.3)
+	q.st = "ride"; q.n.visible = false; seats[k] = {"k":"npc","q":q,"h":null}; G.snd("door",0.9); _door(k); trip(q); say({"seat":seats[k],"p":pos},"greet",2.3)
 func unboard(k: int) -> void:
 	var s = seats[k]; if s == null: return
 	seats[k] = null; if s.k == "peer": Net.send(s.id,"off",0); return
 	if s.h: s.h.queue_free()
-	var f := fwd(yaw); var q: Dictionary = s.q; q.p = pos+Vector3(-f.z,0,f.x)*2.2; q.p.y = W.ground(q.p.x,q.p.z); q.st = "stand"; q.t = 5.0; q.f = Vector3(-f.z,0,f.x); q.n.visible = true; var e := W.near_edge(q.p,60.0); if not e.is_empty() and e.e >= 0: q.e = e.e; q.dir = 1; q.pts = W.lane(e.e,1,crowd.so(e.e)); q.i = 0
-	say(q,"bye",1.95); G.snd("door",0.9)
+	var f := fwd(yaw); var q: Dictionary = s.q; q.p = pos+Vector3(-f.z,0,f.x)*2.2; q.p.y = W.ground(q.p.x,q.p.z,pos.y+0.5); q.st = "stand"; q.t = 5.0; q.f = Vector3(-f.z,0,f.x); q.n.visible = true; var e := W.near_edge(q.p,60.0); if not e.is_empty() and e.e >= 0: q.e = e.e; q.dir = 1; q.pts = W.lane(e.e,1,crowd.so(e.e)); q.i = 0
+	say(q,"bye",1.95); G.snd("door",0.9); _door(k)
 func _seatvis() -> void:
 	for k in range(1,4): var s = seats[k]; if s != null and s.k == "npc" and s.h == null: s.h = sit(car,k,G.look(s.q.lk))
 	if driving and not car.bike and drv == null: drv = sit(car,0,plk)
@@ -276,7 +289,7 @@ func _seatvis() -> void:
 func leave_ride() -> void:
 	if seat < 0: return
 	if remotes.has(ride_id): var c: CarVis = remotes[ride_id].car; hp = c.position+c.basis.x*2.0
-	Net.send(ride_id,"left",0); seat = -1; ride_id = 0; hp.y = W.ground(hp.x,hp.z); me.visible = true; look = Vector2(hyaw,0); G.snd("door",0.9)
+	Net.send(ride_id,"left",0); seat = -1; ride_id = 0; hp.y = W.ground(hp.x,hp.z,pos.y+0.5); me.visible = true; look = Vector2(hyaw,0); G.snd("door",0.9)
 func _passenger(_dt: float) -> void:
 	eng.mute(); skid.volume_db = -80; if not remotes.has(ride_id) or not remotes[ride_id].car.visible: leave_ride(); return
 	var c: CarVis = remotes[ride_id].car; hp = c.position; hyaw = c.rotation.y; me.visible = false
