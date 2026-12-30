@@ -16,6 +16,7 @@ func _ready() -> void:
 			cam.look_at_from_position(v[0],v[1]); for q in 3: await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out+v[2]+".png")
 	if w == "cars": await cars(cam,out)
+	if w == "hv": await hv(cam,out)
 	get_tree().quit()
 func cars(cam: Camera3D, out: String) -> void:
 	var ids := OS.get_environment("IDS").split(","); var cols := [Color(0.72,0.015,0.02),Color(0.012,0.012,0.016),Color(0.01,0.12,0.62),Color(0.93,0.93,0.93),Color(0.42,0.45,0.5),Color(0.95,0.55,0.0)]
@@ -25,3 +26,25 @@ func cars(cam: Camera3D, out: String) -> void:
 			cam.fov = 22 if c.bike else 29; cam.look_at_from_position(c.position+v[0],c.position+Vector3(0,0.62,0)); for q in 3: await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out+ids[k]+"_"+v[1]+".png")
 		c.free()
+
+func hv(cam: Camera3D, out: String) -> void: # trucks, buses, trailers
+	var k := 0
+	for id in OS.get_environment("IDS").split(","):
+		var tl := id in Trailer.IDS; var n: Node3D; var L: float
+		if tl:
+			n = Trailer.new().setup(id,G.PAINT[k%8],0); L = 13.6; add_child(n); n.position.z = -5.0
+			if OS.has_environment("OPEN"): n.door(true)
+		else:
+			n = CarVis.new().setup(id,G.PAINT[[8,0,1,4,3,5,2][k%7]],k%4,0,k%8); L = n.spec.L; add_child(n); if OS.has_environment("CAB"): n.cabin()
+			if OS.has_environment("OPEN"): n.op.swing(1); n.op.swing(2); n.op.swing(6)
+		RenderingServer.render_loop_enabled = false # needs --fixed-fps 60
+		k += 1; for q in 90 if OS.has_environment("OPEN") else 2: await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+		var d := L*0.62+4.2; var V := [[Vector3(-d*0.72,2.4,-d*1.12),"f"],[Vector3(d*0.78,3.0,d*1.08),"r"]]
+		if OS.has_environment("EYE"): V = [[n.seat_at(0)+Vector3(0,1.27,-0.12),"f"]]
+		for v in V:
+			cam.fov = 34; cam.near = 0.1; cam.look_at_from_position(v[0],Vector3(0,1.7,0))
+			if OS.has_environment("EYE"): cam.fov = 78; cam.near = 0.15; cam.look_at_from_position(v[0],v[0]+Vector3(0.10,-0.24,-1))
+			for q in 3: await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out+id+"_"+v[1]+".png")
+		n.free()

@@ -10,7 +10,7 @@ var id := ""; var rng := RandomNumberGenerator.new(); var P: Dictionary; var env
 var bridge := Rect2(); var parked := []; var walk_spots := []; var hill := Vector3(0,55,480)
 signal progress(f: float)
 # ---------------------------------------------------------------- road network shared by every world (traffic, people, GPS)
-var shops: Shops; var pmp := []
+var shops: Shops; var depots: Depots; var pmp := []
 func pumps() -> Array: return pmp
 var geo := false; var scale_km := 1.0; var nodes := PackedFloat32Array(); var eab := PackedInt32Array(); var eat := PackedByteArray(); var enm := PackedInt32Array(); var eof := PackedInt32Array(); var ept := PackedFloat32Array(); var sig := PackedByteArray(); var names := [""]
 var adj := []; var deg := PackedInt32Array(); var jr := PackedFloat32Array(); var elen := PackedFloat32Array(); var eby := {}

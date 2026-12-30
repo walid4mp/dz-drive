@@ -46,7 +46,11 @@ func grow(t: Dictionary) -> void: # append a curve and the next road
 func tick(dt: float) -> void:
 	nt -= dt; if nt < 0: nt = 0.7; scan()
 	var me := P.me_pos(); var lim := 270.0 if W.scale_km == 1 else 480.0; var obs := [[P.pos,P.fwd(P.yaw),1.9,true]]; if not P.driving and P.seat < 0: obs.append([P.hp,Vector3.FORWARD,0.5,true])
-	for t in P.traffic: if t.on: obs.append([t.p,t.d,1.9,false,t])
+	obs.append_array(P.rig.points()); if P.jobs: obs.append_array(P.jobs.points())
+	for t in P.traffic:
+		if not t.on: continue
+		var hl: float = t.n.spec.L*0.5-1.6; if hl < 1.6: obs.append([t.p,t.d,1.9,false,t])
+		else: for q in [1.0,0.33,-0.33,-1.0]: obs.append([t.p+t.d*hl*q,t.d,1.9,false,t])
 	for k in P.remotes: if P.remotes[k].car.visible: obs.append([P.remotes[k].car.position,-P.remotes[k].car.basis.z,1.9,false])
 	for q in P.crowd.peds: if q.p.distance_squared_to(me) < 6400: obs.append([q.p,q.f,0.5,false])
 	for c in P.police.cars: if c.on: obs.append([c.p,c.d,1.9,false])

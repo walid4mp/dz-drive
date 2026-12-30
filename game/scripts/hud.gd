@@ -1,8 +1,8 @@
 class_name Hud extends Control
 # Adaptive controls: the buttons follow the state (car, bike, on foot, passenger) and can be moved and resized
 var play: Play; var inp := {"gas":0.0,"brake":0.0,"steer":0.0,"hand":0.0,"drift":0.0,"whe":0.0,"jx":0.0,"jy":0.0,"run":0.0}; var touch := {}; var B := {}; var stick := Vector2.ZERO; var mm: ColorRect; var over: Control
-var msgs := []; var chatopen := false; var runlock := false; var bag := false; var blocked := false; var edit := false; var esel := ""; var eg := Vector2.INF; var wa := 0.0; var wl := {}; var pop := ["",0.0]; var whel := 0.0; var lines := []; var flash := 0.0; var black := 0.0; var toasts := []; var gate := []; var ped := {}; var ct := 0.0; var street := ""; var hint := []; var tilt := 0.0; var tsrc := Callable(); var rev := false
-signal pause; signal mapreq; signal jobs; signal phone; signal edited; signal invreq
+var msgs := []; var chatopen := false; var runlock := false; var bag := false; var blocked := false; var edit := false; var esel := ""; var eg := Vector2.INF; var wa := 0.0; var wl := {}; var pop := ["",0.0]; var whel := 0.0; var lines := []; var flash := 0.0; var black := 0.0; var toasts := []; var gate := []; var depot := {}; var ped := {}; var ct := 0.0; var street := ""; var hint := []; var tilt := 0.0; var tsrc := Callable(); var rev := false
+signal site; signal pause; signal mapreq; signal jobs; signal phone; signal edited; signal invreq
 func _init(p: Play) -> void: play = p; set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; layout_direction = Control.LAYOUT_DIRECTION_LTR
 func _ready() -> void:
 	mm = ColorRect.new(); mm.mouse_filter = MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shaders/minimap.gdshader"); mm.material = m; add_child(mm); over = Control.new(); over.set_anchors_preset(PRESET_FULL_RECT); over.mouse_filter = MOUSE_FILTER_IGNORE; add_child(over); over.draw.connect(_paint); Net.said.connect(_said); play.note.connect(func(t): toasts.append([t,Time.get_ticks_msec()]))
@@ -19,7 +19,13 @@ func layout() -> void:
 		if cm == 1: B.wheel = [Vector2(ins+150*G.s.wsize,s.y-24-138*G.s.wsize),128.0*G.s.wsize,""]
 		elif cm != 2: B.left = [Vector2(ins+74,s.y-92),62.0,"left"]; B.right = [Vector2(ins+222,s.y-92),62.0,"right"]
 		B.gas = [Vector2(s.x-86,s.y-122),66.0,"pedal"]; B.brake = [Vector2(s.x-222,s.y-88),54.0,"pedal"]; B.horn = [Vector2(s.x-236,s.y-196),30.0,"horn"]; B.hand = [Vector2(s.x-330,s.y-60),34.0,"hand"]; B.eng = [Vector2(s.x-420,s.y-50),27.0,"key"]; B.jump = [Vector2(s.x-312,s.y-222),27.0,"jump"]; B.lite = [Vector2(s.x-168,s.y-250),25.0,"light"]
-		if bike: B.whe = [Vector2(s.x-330,s.y-144),38.0,"wheelie"]
+		if play.car.heavy: B.erase("jump"); B.erase("hand"); B.inl = [Vector2(ins+74 if cm != 1 else ins+330*G.s.wsize,s.y-192 if cm != 1 else s.y-60),26.0,"left"]; B.inr = [Vector2(ins+222 if cm != 1 else ins+394*G.s.wsize,s.y-192 if cm != 1 else s.y-60),26.0,"right"]; B.haz = [Vector2(ins+148 if cm != 1 else ins+362*G.s.wsize,s.y-192 if cm != 1 else s.y-122),24.0,"haz"]; B.park = [Vector2(s.x-330,s.y-60),36.0,"parkb"]
+		if play.car.heavy and play.rig.tl and play.vel.length() < 1.0: B.hook = [Vector2(s.x-330,s.y-144),34.0,"unhook"]
+		elif play.car.heavy and play.rig.candidate() != null: B.hook = [Vector2(s.x-330,s.y-144),38.0,"hook"]
+		if play.car.heavy and play.car.spec.kind == "bus": B.bdoor = [Vector2(s.x-330,s.y-144),38.0,"door"]
+		if play.jobs.can_help(): B.assist = [Vector2(s.x*0.5,s.y-96),36.0,"parkb"]
+		if play.car.heavy: pass
+		elif bike: B.whe = [Vector2(s.x-330,s.y-144),38.0,"wheelie"]
 		else: B.drift = [Vector2(s.x-330,s.y-144),38.0,"drift"]
 		if play.man: B.gup = [Vector2(s.x-86,s.y-222),28.0,"up"]; B.gdn = [Vector2(s.x-152,s.y-206),26.0,"down"]; B.lite[0] = Vector2(s.x-222,s.y-262)
 		if play.pumpat: B.fuel = [Vector2(s.x*0.5+96,s.y-96),36.0,"fuel"]
@@ -37,6 +43,7 @@ func layout() -> void:
 		if not ped.is_empty(): B.talk = [Vector2(s.x*0.5,s.y-180),36.0,"chat"]
 		if play.near_friend() > 0: B.ride = [Vector2(s.x*0.5-92,s.y-180),36.0,"seat"]
 		if play.near_down() > 0: B.help = [Vector2(s.x*0.5+92,s.y-180),36.0,"cross"]
+	if play.seat < 0 and play.vel.length() < 2.0 and not depot.is_empty() and play.jobs.wk.is_empty() and play.jobs.bus.phase == 0 and not B.has("assist") and (not play.driving or not play.jobs.in_yard()): B.site = [Vector2(s.x*0.5+(0.0 if not B.has("talk") else 110.0),s.y-96),38.0,"box" if depot.k != "bus" else "bus"]
 	if not gate.is_empty() and play.ms != "race": B.gate = [Vector2(ins+88,292),36.0,"road"]
 	for k in B: if G.s.hud.has(k): var o: Array = G.s.hud[k]; B[k][0] = Vector2(clampf(B[k][0].x+o[0],30,s.x-30),clampf(B[k][0].y+o[1],30,s.y-30)); B[k][1] *= o[2]
 func _hit(p: Vector2) -> String:
@@ -66,7 +73,7 @@ func _input(e: InputEvent) -> void:
 		elif k == "": play.drag(e.relative)
 		elif k in ["left","right"]: var q := _hit(e.position); if q in ["left","right"]: touch[e.index] = q
 	elif e is InputEventKey and e.pressed and not e.echo:
-		var m := {KEY_E:"door",KEY_C:"cam",KEY_ESCAPE:"pause",KEY_H:"horn",KEY_J:"jump",KEY_L:"lite",KEY_K:"eng",KEY_M:"map",KEY_P:"phone",KEY_T:"talk",KEY_F:"fire",KEY_B:"bag",KEY_G:"shop",KEY_R:"fuel",KEY_X:"gup",KEY_Z:"gdn"}; if m.has(e.keycode): _tap(m[e.keycode])
+		var m := {KEY_E:"door",KEY_C:"cam",KEY_ESCAPE:"pause",KEY_H:"horn",KEY_J:"jump",KEY_L:"lite",KEY_K:"eng",KEY_M:"map",KEY_P:"phone",KEY_T:"talk",KEY_F:"fire",KEY_B:"bag",KEY_G:"shop",KEY_R:"fuel",KEY_X:"gup",KEY_Z:"gdn",KEY_COMMA:"inl",KEY_PERIOD:"inr",KEY_N:"haz",KEY_SPACE:"park",KEY_Y:"hook",KEY_O:"bdoor"}; if m.has(e.keycode): _tap(m[e.keycode])
 func _edit(e: InputEvent) -> void:
 	if e is InputEventScreenTouch and e.pressed:
 		var k := _hit(e.position); eg = Vector2.INF; if k != "" and k != "map": esel = k; eg = e.position; edited.emit()
@@ -77,7 +84,17 @@ func _stk(p: Vector2) -> void: stick = ((p-B.stick[0])/B.stick[1]).limit_length(
 func _tap(k: String) -> void:
 	match k:
 		"pause": pause.emit()
-		"cam": play.cammode = (play.cammode+1)%3; G.snd("click")
+		"cam": play.cammode = (play.cammode+1)%6 if play.driving and not play.car.bike else (play.cammode+1)%3; play.look = Vector2(play.yaw if play.cammode == 5 else 0.0,0.0) if play.driving else play.look; G.snd("click"); if play.driving: toasts.append([G.t("cam%d"%play.cammode),Time.get_ticks_msec()])
+		"inl": play.rig.turn(1)
+		"inr": play.rig.turn(2)
+		"haz": play.rig.turn(3)
+		"park": play.rig.brake(not play.rig.park)
+		"hook":
+			if play.rig.tl: play.jobs.unhook()
+			elif play.rig.candidate(): play.rig.couple(play.rig.candidate())
+		"bdoor": play.jobs.doors()
+		"assist": play.jobs.help_park()
+		"site": site.emit()
 		"map": mapreq.emit()
 		"mis": jobs.emit()
 		"phone": phone.emit()
@@ -123,7 +140,7 @@ func calibrate() -> void:
 func _process(d: float) -> void:
 	if not visible: return
 	ct -= d
-	if ct < 0 and play.active: ct = 0.3; play.shopat = play.shops.at(play.me_pos()) if play.shops and play.seat < 0 else {}; play.pumpat = play.at_pump(); gate = play.at_gate(); street = play.W.street(play.me_pos()); hint = play.turn_hint(); ped = play.crowd.nearest(play.me_pos(),3.0 if not play.driving else 7.0) if play.seat < 0 else {}
+	if ct < 0 and play.active: ct = 0.3; play.shopat = play.shops.at(play.me_pos()) if play.shops and play.seat < 0 else {}; play.pumpat = play.at_pump(); gate = play.at_gate(); depot = play.jobs.at_site(); street = play.W.street(play.me_pos()); hint = play.turn_hint(); ped = play.crowd.nearest(play.me_pos(),3.0 if not play.driving else 7.0) if play.seat < 0 else {}
 	layout(); var h := touch.values(); var K := func(a: int) -> float: return 1.0 if Input.is_key_pressed(a) else 0.0
 	if not "wheel" in h: wa = move_toward(wa,0.0,d*7.5)
 	if OS.get_environment("AUTOTEST") == "" and not edit:
@@ -148,12 +165,12 @@ func _paint() -> void:
 		if k == "stick": o.draw_circle(b[0],b[1],Color(0.03,0.06,0.12,0.42)); o.draw_arc(b[0],b[1],0,TAU,48,Color(1,1,1,0.45),3,true); o.draw_circle(b[0]+stick*b[1]*0.62,b[1]*0.42,Color(1,1,1,0.75)); continue
 		if k == "wheel": _wheel(b[0],b[1]); continue
 		if k.length() == 2 and k[0] == "q": o.draw_style_box(UI.box(Color(0.10,0.12,0.24,0.92),10,0.1,UI.PUR,2),Rect2(b[0]-Vector2(150,22),Vector2(300,44))); _txt(G.t("q%d"%(k[1].to_int()+1)),b[0]+Vector2(0,8),21,Color.WHITE,1,280); continue
-		var on: bool = k in h or (k == "run" and runlock) or k == "eng" and play.eon or k == "lite" and play.lights() or k == "bag" and bag or k == "i_"+play.item or k == "lock" and play.locked
+		var on: bool = k in h or (k == "run" and runlock) or k == "eng" and play.eon or k == "lite" and play.lights() or k == "bag" and bag or k == "i_"+play.item or k == "lock" and play.locked or k == "park" and play.rig.park or k in ["inl","inr","haz"] and play.rig.lamp_on() and (play.rig.blink == 3 or play.rig.blink == (1 if k == "inl" else 2)) or k == "bdoor" and play.car.op and play.car.op.any_open()
 		if b[2] == "pedal": UI.ico(o,"pedal",b[0],b[1],Color(1,1,1,0.92) if on else Color(0.82,0.85,0.9,0.62)); continue
-		var bg := Color(0.03,0.06,0.12,0.55); if k in ["door","talk","inv","ride","help","gate","lid","shop","fuel"]: bg = Color(0.05,0.55,0.25,0.85)
+		var bg := Color(0.03,0.06,0.12,0.55); if k in ["door","talk","inv","ride","help","gate","lid","shop","fuel","hook","assist","site"]: bg = Color(0.05,0.55,0.25,0.85)
 		if on: bg = Color(1,0.76,0.1,0.8) if k in h else Color(0.70,0.50,0.05,0.75)
 		o.draw_circle(b[0],b[1],bg); o.draw_arc(b[0],b[1],0,TAU,40,Color(1,1,1,0.5),2,true); UI.ico(o,b[2],b[0],b[1]*0.56,Color.WHITE)
-		var cap: String = {"inv":G.t("dg_ride"),"talk":G.t("talk"),"ride":G.t("askride"),"help":G.t("help"),"lid":G.t("hood" if play.lid() == 5 else "boot"),"gate":G.tr3(gate[2]) if k == "gate" else "","shop":G.tr3(play.shopat.n) if k == "shop" else "","fuel":G.t("refuel"),"i_kit":str(int(G.s.items.kit)),"i_paint":str(int(G.s.items.paint)),"i_smoke":str(int(G.s.items.smoke)),"i_cone":str(int(G.s.items.cone))}.get(k,""); if cap != "": _txt(cap,b[0]+Vector2(0,b[1]+20),17,Color.WHITE,1,360)
+		var cap: String = {"inv":G.t("dg_ride"),"talk":G.t("talk"),"ride":G.t("askride"),"help":G.t("help"),"lid":G.t("hood" if play.lid() == 5 else "boot"),"gate":G.tr3(gate[2]) if k == "gate" else "","shop":G.tr3(play.shopat.n) if k == "shop" else "","fuel":G.t("refuel"),"assist":G.t("j_help"),"site":G.t("j_office"),"hook":G.t("unhook" if play.rig.tl else "hook"),"i_kit":str(int(G.s.items.kit)),"i_paint":str(int(G.s.items.paint)),"i_smoke":str(int(G.s.items.smoke)),"i_cone":str(int(G.s.items.cone))}.get(k,""); if cap != "": _txt(cap,b[0]+Vector2(0,b[1]+20),17,Color.WHITE,1,360)
 	# minimap overlay
 	var c: Vector2 = B.map[0]; var R: float = B.map[1]; var p := play.me_pos(); var a := _ang(); var sc := 2*R/_zm(); var X := func(q: Vector2) -> Vector2: return c+((q-Vector2(p.x,p.z)).rotated(a))*sc
 	if play.route.size() > 1:
@@ -173,7 +190,7 @@ func _paint() -> void:
 	var l := play.police.level(); if l > 0: for k in 4: UI.ico(o,"star",Vector2(size.x/2-54+k*36,104),14,(Color(1,0.25,0.25) if fmod(Time.get_ticks_msec()/350.0,2) < 1 else Color(0.35,0.55,1)) if k < l else Color(0.2,0.24,0.32,0.8))
 	if play.driving:
 		var v := int(absf(play.vel.dot(play.fwd(play.yaw)))*3.6); _txt(str(v),Vector2(size.x-162,72),56,Color.WHITE,2,200); _txt(G.t("kmh"),Vector2(size.x-154,72),18,Color(0.85,0.9,1),0,64); o.draw_rect(Rect2(size.x-316,86,216,7),Color(0,0,0,0.5)); o.draw_rect(Rect2(size.x-316,86,216*clampf(v/float(play.spec.v),0,1),7),UI.YEL if v < play.spec.v*0.85 else UI.RED)
-		_txt(("N" if not play.eon else "R" if play.vel.dot(play.fwd(play.yaw)) < -0.4 else str(play.eng.gear)),Vector2(size.x-300,72),26,UI.YEL,1,40)
+		_txt(play.gear_text(),Vector2(size.x-300,72),26,UI.YEL,1,40)
 	if play.driving and G.s.fuelon: var fr := Rect2(size.x-316,98,216,5); o.draw_rect(fr,Color(0,0,0,0.5)); o.draw_rect(Rect2(fr.position,Vector2(216*play.tank/100.0,5)),Color(0.35,0.75,1.0) if play.tank > 12 else UI.RED); UI.ico(o,"fuel",Vector2(size.x-332,98),10,Color(0.75,0.88,1.0) if play.tank > 12 else UI.RED)
 	if play.gear.zoom: o.draw_arc(size/2,size.y*0.78,0,TAU,64,Color(0,0,0,0.96),size.y*0.66,true)
 	if play.dscore > 40: _txt(G.t("driftpts")+"  %d"%int(play.dscore),Vector2(size.x/2,168),30,UI.YEL,1,600)
@@ -185,6 +202,7 @@ func _paint() -> void:
 		var w := 500.0; var r := Rect2(size.x/2-w/2-10,14,w,66); o.draw_style_box(UI.box(UI.PAN,12,0.12,UI.YEL,2),r); _txt(play.mission_text() if play.ms != "" else play.navn,Vector2(size.x/2+14,42),21,Color.WHITE,1,w-80); var s := ""
 		if play.ms == "race": s = play.fmt(play.telap)
 		elif play.ms == "drift": s = play.fmt(maxf(0,play.tleft))
+		elif play.ms in ["cargo","bus"]: s = play.jobs.sub()
 		else: s = play.dist_text(); if play.ms == "rush" or play.ms in ["delivery","taxi"] and play.stage == 1: s = play.fmt(maxf(0,play.tleft))+"     "+s
 		_txt(s,Vector2(size.x/2+14,70),20,UI.RED.lightened(0.3) if play.tleft < 8 and play.tleft > 0 else UI.YEL,1,w-80)
 		if play.ms not in ["race","drift"]:

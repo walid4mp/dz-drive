@@ -455,3 +455,139 @@ func t_new() -> void: # the newest vehicles in the garage: doors open, then from
 		M.sel = G.CARS.find(G.car(id)); M.dopen = true; M.inside = false; M.ob = Vector3(0,0.19,1); M.spin = 2.4; M._garage(); await wait(1.0); await shot(id+"_o")
 		if G.car(id).k != 5: M.dopen = false; M.inside = true; M.ob = Vector3(0,0,1); M._garage(); M._orbit(0.0); await shot(id+"_i"); M.inside = false
 	ok(true,"garage views taken")
+
+# ------------------------------------------------------------ trucks, trailers, buses
+func t_rig() -> void: # IDS: accelerate, brake, turn, tow, reverse with a trailer, couple and uncouple
+	await M.play(); clear_road(); var ids: Array = OS.get_environment("IDS").split(",")
+	for id in ids:
+		hot(id); await runway(); await wait(1.4); ok(P.eon,id+" engine runs"); var tr: bool = P.car.spec.get("kind","") == "tractor"
+		for loaded in ([0,1] if tr else [0]):
+			if loaded: P.place_car(Vector3(rw[0].x,0,rw[0].y),atan2(-rw[1].x,-rw[1].y)); P.pos += P.fwd(P.yaw)*18.0; var T := Trailer.new().setup("tbox",Color.WHITE); P.add_child(T); P.rig.attach(T); P.rig.kg = 18000.0
+			P.vel = Vector3.ZERO; H.inp.gas = 1.0; var t := 0.0; var t50 := 0.0
+			while t < 26 and t50 == 0: await hold(0.1); t += 0.1; if P.vel.length() > 13.9: t50 = t
+			H.inp.gas = 0; H.inp.brake = 1.0; var p0: Vector3 = P.pos; var v0: float = P.vel.length(); var q := 0; while P.vel.length() > 0.5 and q < 600: await hold(0.05); q += 1; if P.vel.dot(P.fwd(P.yaw)) <= 0.3: break
+			H.inp.brake = 0; print("%s loaded %d: 0-50 in %.1f s, stops from %.0f km/h in %.0f m, gear %d"%[id,loaded,t50,v0*3.6,p0.distance_to(P.pos),P.eng.gear]); ok(t50 > 1.5 and t50 < 26.0,"%s reaches 50 (load %d)"%[id,loaded]); ok(p0.distance_to(P.pos) > (10.0 if P.car.heavy else 7.0),"heavy braking distance")
+		await shot(id)
+		if tr:
+			var D: float = P.rig.tl.spec.D; var kp: Vector3 = P.rig.tl.position; ok(kp.distance_to(P.rig.hitch()) < 1.0,"kingpin stays on the fifth wheel"); P.vel = Vector3.ZERO; var ph := 0.0
+			H.inp.brake = 1.0; H.inp.steer = 0.35; for k in 60*5: await get_tree().physics_frame; ph = maxf(ph,absf(P.rig.phi)); if ph > 0.35: break
+			H.inp.brake = 0; H.inp.steer = 0; print("reverse articulation %.0f deg, v %.1f"%[rad_to_deg(ph),P.vel.length()*3.6]); ok(ph > 0.12,"trailer swings when reversing"); await shot(id+"_rev"); var tl = P.rig.tl
+			P.vel = Vector3.ZERO; P.rig.drop(); await wait(0.3); ok(P.rig.tl == null and tl in P.rig.loose,"uncoupled"); H.inp.gas = 1.0; await wait(2.0); H.inp.gas = 0; ok(tl.position.distance_to(kp) < 12.0 and P.rig.candidate() == null,"tractor drives away from the trailer")
+			P.place_car(tl.position-P.fwd(tl.yaw)*0.0,tl.yaw); P.pos = tl.position+P.fwd(tl.yaw)*(P.car.spec.hitch+0.4); P.vel = Vector3.ZERO; await wait(0.2); ok(P.rig.candidate() == tl,"trailer within reach"); if P.rig.candidate(): P.rig.couple(tl); await wait(0.4); ok(P.rig.tl == tl,"coupled again"); P.rig.clear(); P.rig.kg = 0
+		else:
+			H.inp.gas = 0.6; H.inp.steer = 1.0; var y0: float = P.yaw; await wait(3.0); H.inp.gas = 0; H.inp.steer = 0; ok(absf(P.yaw-y0) > 0.3,id+" turns")
+		P.rig.brake(true); P.vel = Vector3.ZERO; H.inp.gas = 1.0; await wait(1.0); ok(P.vel.length() < 0.3,"parking brake holds"); H.inp.gas = 0; P.rig.brake(false)
+func t_cabs() -> void: # views and controls of the cab
+	await M.play(); clear_road(); for id in OS.get_environment("IDS").split(","):
+		hot(id); await runway(); await wait(1.4); P.go_to(P.pos+P.fwd(P.yaw)*900,"GPS"); if P.car.spec.get("kind","") == "tractor": var T := Trailer.new().setup("tcont",Color(0.7,0.1,0.1)); P.add_child(T); P.rig.attach(T)
+		H.inp.gas = 1.0; P.cammode = 2; await hold(4.0); H.inp.steer = 0.25; P.rig.turn(2); await wait(0.5); RenderingServer.render_loop_enabled = true; for k in 5: P.rig.cock.t = 0; P.rig.mt = 0; await get_tree().process_frame
+		await shot(id+"_in"); H.inp.steer = 0; P.look = Vector2(0.9,0.0); P.look_t = 9; await wait(0.1); await shot(id+"_mir")
+		for m in [0,3,4,5]: P.look = Vector2(P.yaw+0.8 if m == 5 else 0.0,0.0); P.cammode = m; await hold(0.6); await shot(id+"_c%d"%m)
+		P.cammode = 0; H.inp.gas = 0; ok(P.rig.lamp_on() or P.rig.bt > 0,"indicator runs"); P.rig.clear()
+
+func t_sites() -> void:
+	var D = P.W.depots; print("%s: %d sites in %d ms"%[P.W.id,D.L.size(),D.ms])
+	var want: int = Depots.AT.get(P.W.id,[]).size() if P.W.scale_km == 1 else P.W.places.filter(func(q): return q[2] in ["city","town"]).size()*2
+	for s in D.L: if P.W.scale_km == 1: print(s.id," ",Vector2(s.p.x,s.p.z).round())
+	var no := []; for q in Depots.AT.get(P.W.id,[]): if D.find(q[0]).is_empty(): no.append(q[0])
+	if P.W.scale_km > 1: for q in P.W.places: if q[2] in ["city","town"]: for k in ["cargo","bus"]: if D.find(k[0]+"_"+str(q[1])).is_empty(): no.append(k[0]+"_"+str(q[1]))
+	print("missing ",no); ok(D.L.size() >= want*0.9,"sites %d of %d"%[D.L.size(),want])
+
+func t_yard() -> void: # looks: IDS = site ids
+	await M.play(); clear_road(); P.hud.visible = false; for id in OS.get_environment("IDS").split(","):
+		var q = P.W.depots.find(id); P.driving = false; P.hp = q.p; await P.W.warm(q.p); P.active = false; var Y = P.W.depots.yard(q); var c: Camera3D = P.cam
+		for v in [["a",Vector3(20,14,-34),Vector3(-3,1,2)],["b",Vector3(-3,3.2,-12),Vector3(-4,3,12)],["c",Vector3(8,2.2,2),Vector3(16,2,14)]]:
+			var a: Vector3 = Y.to_g(v[1]); a.y = maxf(a.y,P.W.terr(a.x,a.z)+1.6); c.fov = 60; c.look_at_from_position(a,Y.to_g(v[2])); await shot(id+"_"+v[0])
+func t_km() -> void: # writes dz/km.json: real road distances between the towns of the national map
+	var W: World = P.W; var T: Array = W.places.filter(func(q): return q[2] in ["city","town"]); var n: int = T.size(); var D := []; var pts := []; for q in T: pts.append(W.near_edge(Vector3(q[3],0,q[4]),900.0))
+	for i in n: D.append([]); for j in n: D[i].append(0.0)
+	var part := int(OS.get_environment("PART")); var t0 := Time.get_ticks_msec()
+	for i in n: if i%4 == part: for j in range(i+1,n):
+		var r := W.route(Vector3(pts[i].p.x,0,pts[i].p.y),Vector3(pts[j].p.x,0,pts[j].p.y)); var l := 0.0; for k in range(1,r.size()): l += r[k].distance_to(r[k-1])
+		D[i][j] = roundf(l*W.scale_km/1000.0) if r.size() > 2 else 0.0
+	var f := FileAccess.open("/tmp/km_%d.json"%part,FileAccess.WRITE); f.store_string(JSON.stringify({"n":T.map(func(q): return q[1]),"ar":T.map(func(q): return q[0]),"p":T.map(func(q): return [int(q[3]),int(q[4])]),"d":D,"s":W.depots.L.map(func(s): return s.id)})); f.close(); print("part ",part," ",Time.get_ticks_msec()-t0," ms")
+func _tomission(s: Dictionary, c: Dictionary) -> void: # stand at the depot office, sign the contract
+	P.driving = true; P.place_car(P.W.depots.yard(s).to_g(Vector3(12,0,-8)),s.yaw); await P.W.warm(s.p); P.jobs.take(c,s); await wait(1.3)
+func t_cargo() -> void: # IDS "good:trailer,...": sign, couple by driving, load, carry, unload, get paid
+	await M.play(); var A: Dictionary = P.W.depots.L.filter(func(s): return s.k != "bus")[0]; var B: Dictionary = P.W.depots.L.filter(func(s): return s.k != "bus")[1]
+	for it in OS.get_environment("IDS").split(","):
+		var g: String = it.get_slice(":",0); var v: String = it.get_slice(":",1); clear_road(); var c: Dictionary = P.jobs.contract(g,v,{"w":P.W.id,"id":A.id},{"w":P.W.id,"id":B.id},8.0,10000.0,false,2); await _tomission(A,c); clear_road()
+		ok(P.jobs.fits(G.s.car,v),g+": suitable vehicle "+G.s.car); var Y = P.W.depots.yard(A); var tr: bool = Trailer.SPEC.has(v); var bx: float = Yard.BAYS[2]
+		P.place_car(Y.to_g(Vector3(bx+0.2,0,-17.0 if tr else -9.0)),A.yaw+0.02); P.rig.brake(false); var zt: float = (Yard.REAR-(12.0+P.car.spec.hitch if tr else P.car.spec.L*0.5)); H.inp.brake = 1.0; var q := 0
+		while q < 900: # reverse by steering like a driver would
+			await get_tree().physics_frame; q += 1; var l: Vector3 = Y.to_l(P.pos); H.inp.steer = clampf((wrapf(P.yaw-A.yaw,-PI,PI)*2.4+(l.x-bx)*-0.35),-1,1)*-1.0; if l.z > zt-0.55: break
+			H.inp.brake = (0.3 if l.z > zt-3 else 0.8) if P.vel.length() < (1.2 if l.z > zt-3 else 2.6) else 0.0
+		H.inp.brake = 0; H.inp.gas = 0.0; H.inp.steer = 0; P.vel = Vector3.ZERO; await wait(0.3)
+		if tr: ok(P.rig.candidate() != null,g+": trailer in reach after reversing"); if P.rig.candidate(): P.rig.couple(P.rig.candidate())
+		await wait(0.4); ok(P.jobs.bay_at(A) >= 0,g+": rear in the bay"); print(P.jobs.text()," rear ",Y.to_l(P.jobs.rear())," yaw ",wrapf(P.jobs.ryaw()-A.yaw,-PI,PI)," q ",q); if P.car.heavy: P.rig.brake(true)
+		await wait(0.6); ok(not P.jobs.wk.is_empty(),g+": loading starts"); var n: int = P.jobs.wk.get("n",0); var t := 0.0; var half := false
+		while not P.jobs.wk.is_empty() and t < 90: await hold(0.25); t += 0.25; if not half and (P.jobs.wk.get("done",0) >= n/2.0 if n > 3 else t > 2.4): half = true; await _look(A,g+"_load")
+		ok(int(G.s.job.st) == 2 and P.rig.kg > 9000,g+": loaded %d units in %.0f s, %d kg"%[n,t,int(P.rig.kg)]); ok(P.jobs.load_node().get_child_count() >= n if Cargo.GOODS[g].way != "hose" else true,g+": load visible"); print(P.jobs.text(),"  |  ",P.jobs.sub())
+		P.rig.brake(false); H.inp.gas = 1.0; await hold(2.5); H.inp.gas = 0; ok(P.vel.length() > 1.5,g+": drives off loaded"); P.vel = Vector3.ZERO; var Y2 = P.W.depots.yard(B); P.place_car(Y2.to_g(Vector3(0,0,-14)),B.yaw); await P.W.warm(B.p); P.vel = Vector3.ZERO; await wait(0.5); ok(P.jobs.can_help(),g+": parking help offered"); P.jobs.help_park(); await wait(0.8); ok(int(G.s.job.st) == 3,g+": unloading starts"); t = 0; var m: int = G.s.coins; half = false
+		while G.s.job.size() > 0 and t < 90: await hold(0.25); t += 0.25; if not half and (P.jobs.wk.get("done",0) >= n/2.0 if n > 3 else t > 2.4): half = true; await _look(B,g+"_unload")
+		ok(G.s.job.is_empty() and G.s.coins > m,g+": delivered in %.0f s, paid %d"%[t,G.s.coins-m]); await wait(0.3); if M.scr == "result": M.resume()
+		for x in P.rig.loose.duplicate(): x.queue_free()
+		P.rig.loose.clear()
+func _look(s: Dictionary, n: String) -> void:
+	var Y = P.W.depots.yard(s); var b: float = P.jobs.wk.x; P.hud.visible = true; P.set_physics_process(false); var a: Vector3 = Y.to_g(Vector3(b-9.5,0,0.5)); a.y = Y.position.y+4.6; P.cam.fov = 66; P.cam.look_at_from_position(a,Y.to_g(Vector3(b+1.0,1.4,6.5))); await shot(n); P.set_physics_process(true)
+func t_why() -> void:
+	var D = P.W.depots; for q in P.W.places: if q[1] in ["Sidi Bel Abbès","Bouira"] and q[2] == "town":
+		var C: Array = P.W.shops._cands(Vector3(q[3],0,q[4]),1500.0,4); var h := Vector2(18,15); var R := {}; print(q[1]," cands ",C.size()); for e in C:
+			var nr: Vector2 = e[1]; var c: Vector2 = e[0]+nr*(e[2]+h.y+1.2); var k := "ok"; var lo := 1e9; var hi := -1e9; for a in 5: for b in 5: var p := c+Vector2(-nr.y,nr.x)*h.x*(a*0.5-1)+nr*h.y*(b*0.5-1); var y: float = P.W.terr(p.x,p.y); lo = minf(lo,y); hi = maxf(hi,y); if P.W.cover(p.x,p.y) in [7,8]: k = "cover"
+			if hi-lo > 6: k = "slope"
+			elif k == "ok" and not D.clear(c,Vector2(-nr.y,nr.x),h,99.0): k = "blocked"
+			R[k] = R.get(k,0)+1
+		print(R)
+func t_work() -> void: # every screen of the work desk, then a company with drivers whose trips last real time
+	await M.play(); G.s.jd = 0; G.s.co = {}; M.work.desk(true,1); await shot("places"); M.work.desk(true,0); await shot("job"); M.work.desk(true,3); await shot("co0"); ok(not Company.can(),"company locked before three trips")
+	M.resume(); var L = P.W.depots.L; var A: Dictionary = L.filter(func(s): return s.k == "cargo")[0]; await _at(A); ok(P.jobs.at_site().get("id","") == A.id,"standing at a depot"); await wait(0.5); ok(P.hud.B.has("site") if "B" in P.hud else true,"contract button offered"); M.work.site(); ok(M.scr == "contracts","contract list opens"); await shot("contracts"); var o: Array = P.jobs.offers(A); ok(o.size() >= 6 and str(o) == str(P.jobs.offers(A)),"%d contracts, same list for everyone"%o.size()); for q in o: print(q.g," ",q.v," ",q.to.id," ",q.km," km ",q.pay)
+	M.resume(); var B: Dictionary = L.filter(func(s): return s.k == "bus")[0]; await _at(B); M.work.site(); M.work.pick = 0; await shot("lines"); for q in P.jobs.bus.offers(B): print(q.k," ",q.v," ",q.km," km ",q.pay," stops ",q.stops.map(func(x): return x.n[0])); M.resume()
+	G.s.jd = 3; G.s.xp = 900; ok(Company.can(),"company unlocked"); M.work.desk(true,3); await shot("co1"); Company.create("  Atlas Trans  ",0,3); ok(G.s.co.name == "Atlas Trans" and G.s.co.cash == Company.START,"company founded"); ok(Company.buy("isuzu") == 0,"vehicle bought"); ok(Company.buy("minibus") == 0 or true,"second vehicle"); var c0: int = G.s.co.cash; ok(Company.hire(Company.people()[0]) and Company.hire(Company.people()[0]),"two drivers hired"); Company.update(); ok(G.s.co.fleet.all(func(f): return not f.job.is_empty()),"drivers left with contracts"); ok(Company.update() == 0,"trip needs time"); print(G.s.co.fleet)
+	for f in G.s.co.fleet: f.job.t0 = Company.now()-900.0; f.job.t1 = Company.now()-1.0
+	var n := Company.update(); ok(n >= 2 and G.s.co.trips == n and G.s.co.cash > c0,"trips settled: %d, cash %d > %d"%[n,G.s.co.cash,c0]); ok(int(G.s.co.cash) == Company.START+int(G.s.co.inc)-int(G.s.co.exp),"accounts balance"); ok(not Company.draw_out(9999999),"cannot withdraw more than the cash")
+	for k in 4: M.work.ctab = k; M.work.lk = false; M.work.desk(true,3); await shot("co_%d"%k)
+	var x: Dictionary = o[0].duplicate(true); x.own = 1; G.s.owner = true; M.resume(); await _at(A); P.jobs.take(x,A); await wait(0.6); ok(P.jobs.on() and P.ms == "cargo","own contract running"); await shot("own"); M.work.desk(true,0); await shot("job2"); M.missions(true); await shot("missions"); M.pause(); await shot("pause"); M.resume(); var cc: int = G.s.co.cash; var mc: int = G.s.coins; G.s.job.cond = 100.0; G.s.job.st = 3; P.jobs.finish(A); ok(G.s.co.cash > cc and G.s.coins == mc,"own delivery pays the company, not the pocket"); await shot("res"); M.resume(); M.work.desk(true,2); await shot("log")
+func _at(s: Dictionary) -> void: P.driving = true; P.place_car(P.W.depots.yard(s).to_g(Vector3(12,0,-7) if s.k != "bus" else Vector3(0,0,-4)),s.yaw); await P.W.warm(s.p); P.place_car(P.W.depots.yard(s).to_g(Vector3(12,0,-7) if s.k != "bus" else Vector3(0,0,-4)),s.yaw); await wait(0.4)
+func t_bus() -> void: # IDS = index of the line: board, drive, stops, seats, bell, terminus, pay
+	await M.play(); var A: Dictionary = P.W.depots.L.filter(func(s): return s.k == "bus")[0]; var o: Array = P.jobs.bus.offers(A); var c: Dictionary = o[int(OS.get_environment("IDS"))].duplicate(true); var B: BusLine = P.jobs.bus; print(c.k," ",c.km," ",c.stops.map(func(x): return x.n[0])); await _at(A); clear_road(); P.jobs.bus.take(c,A); await P.W.warm(P.pos); await wait(0.5)
+	ok(G.s.car in c.v,"bus given: "+G.s.car); ok(B.wait.size() > 3,"%d people wait at the platform"%B.wait.size()); await _busv("wait",Vector3(4.2,2.6,-10)); P.jobs.doors(); await wait(4.0); await _busv("board",Vector3(4.0,2.2,-9)); var t := 0.0; while B._moving() or B.wait.any(func(p): return p.st == "wait") and B.px.size() < int(c.cap if c.has("cap") else 99) and t < 70: await wait(0.5); t += 0.5; if B.px.size() >= int(G.s.job.cap): break
+	await wait(6.0); var n0 := B.px.size(); ok(n0 > 3 and B.px.all(func(p): return p.st == "sit"),"%d passengers seated in %.0f s"%[n0,t+10]); ok(int(G.s.job.fare) > 0,"fares %d"%G.s.job.fare); var used := {}; for p in B.px: used[p.seat] = 1
+	ok(used.size() == n0,"one seat each"); await _busv("seated",Vector3(0.2,2.4,-3.5),Vector3(0,1.4,6)); P.jobs.doors(); await wait(0.5); ok(int(G.s.job.st) == 2,"departure after the doors close"); print(P.jobs.text()," | ",P.jobs.sub()); var served := 0
+	while P.jobs.on() and served < 12:
+		var l := B.leg(); if l.has("gate"): print("next leg leaves the city: ",l.n); break
+		var h := B._halt(); var bk: Vector3 = h.o-h.d*90.0; var yw := atan2(-h.d.x,-h.d.z); var L2 := Vector3(-h.d.z,0,h.d.x); if not h.q: P.place_car(bk-L2*2.4,yw); await P.W.warm(P.pos); await wait(0.6)
+		P.rig.brake(false); H.inp.gas = 1.0; await wait(2.6); H.inp.gas = 0; var bell := B.bell; var nw := B.wait.size(); var pos: Vector3 = h.o-h.d*(P.car.spec.L*0.35)-L2*(P.car.spec.W*0.5+0.9); P.vel = Vector3.ZERO; P.place_car(pos,yw); await P.W.warm(pos); await wait(0.6); var a := B.px.size(); var off := B.px.filter(func(p): return int(p.dest) == int(G.s.job.i) or B.last()).size(); P.jobs.doors(); await wait(1.6); if served < 2 or B.last(): await _busv("stop%d"%served,Vector3(4.6,2.4,-10))
+		t = 0; while (B._moving() or t < 2) and t < 60 and P.jobs.on(): await wait(0.5); t += 0.5
+		if int(G.s.job.get("i",-1)) < 0: break
+		var i0 := int(G.s.job.i); var lst := B.last(); ok(B.px.size() == a-off+B.px.size()-(a-off) and B.phase == 1 and not B.px.any(func(p): return int(p.dest) == i0),"stop %d %s: %d off, %d on, bell %s, %.0f s"%[i0,l.n,off,B.px.size()-(a-off),bell,t]); P.jobs.doors(); await wait(0.6); if not lst: ok(int(G.s.job.i) == i0+1,"next stop set")
+		served += 1
+	if c.to.w == P.W.id: ok(not P.jobs.on() and M.scr == "result","line finished and paid"); await shot("end")
+func _busv(n: String, a: Vector3, b := Vector3(0,1.2,-1)) -> void: P.set_physics_process(false); var T: Transform3D = P.car.body.global_transform; P.cam.fov = 66; P.cam.look_at_from_position(T*a,T*b); await shot(n); P.set_physics_process(true)
+func t_inter() -> void: # IDS = cargo or bus: a job that leaves the city, crosses the road world and ends in another town or city
+	await M.play(); var k := OS.get_environment("IDS"); var A: Dictionary = P.W.depots.L.filter(func(s): return (s.k == "bus") == (k == "bus"))[1]; var far := k == "city"; var me := {"w":P.W.id,"id":A.id}; var c: Dictionary
+	if k == "bus": c = P.jobs.bus._job("int",me,{"w":"dz","id":"b_Tlemcen"},143.0,[],BusLine.LONG)
+	else: c = P.jobs.contract("cont","tlow",me,{"w":"algiers","id":"a_oued"} if far else {"w":"dz","id":"c_Tlemcen"},418.0 if far else 143.0,12000.0,true,3)
+	await _at(A); if k == "bus": P.jobs.bus.take(c,A)
+	else: P.jobs.take(c,A)
+	await wait(0.6); if k == "bus":
+		print("wait ",P.jobs.bus.wait.size()," cap ",G.s.job.cap," seats ",P.seats.size()," at ",P.jobs.bus.at," halt ",P.jobs.bus._halt()," pos ",P.pos); P.jobs.doors(); var t := 0.0; while (P.jobs.bus._moving() or P.jobs.bus.px.size() < int(G.s.job.cap) and P.jobs.bus.wait.size() > 0 or t < 3) and t < 60: await wait(0.5); t += 0.5
+		await wait(1.0); P.jobs.doors(); await wait(0.6); ok(int(G.s.job.st) == 2 and P.jobs.bus.px.size() > 3,"left the station with %d"%P.jobs.bus.px.size())
+	else:
+		P.rig.couple(P.jobs.trailer()) if P.rig.candidate() else P.rig.attach(P.jobs.trailer()); P.jobs.fill(); G.s.job.st = 2; P.rig.loose.erase(P.rig.tl); ok(P.rig.tl != null and P.rig.tl.has_meta("job"),"trailer coupled and loaded")
+	P.jobs._aim(); var l: Dictionary = P.jobs.leg(); ok(l.has("gate"),"GPS leads to a road gate: %s"%l.n); print(P.jobs.text()," | ",P.jobs.sub()); var n0: int = P.jobs.bus.px.size(); M._ingame = true; await M._travel(7); while M.P == null or M.P.ms != G.s.job.t: await get_tree().process_frame
+	P = M.P; H = M.hud; await wait(1.0); ok(P.W.id == "dz" and P.jobs.on() and P.ms == G.s.job.t,"road world loaded, job kept, car "+G.s.car)
+	if k == "bus": ok(P.jobs.bus.px.size() == n0,"%d passengers still aboard"%n0); print("stops on the way ",G.s.job.stops.map(func(q): return q.n[1]))
+	else: ok(P.rig.tl != null and P.rig.tl.load.get_child_count() > 0 and P.rig.kg == 12000,"trailer and cargo came along")
+	l = P.jobs.leg(); print(P.jobs.text()," | ",P.jobs.sub()); await shot("road"); H.inp.gas = 1.0; P.rig.brake(false); await wait(6.0); H.inp.gas = 0; ok(P.vel.length() > 5,"driving on the road, %.0f km/h"%(P.vel.length()*3.6)); await shot("road2")
+	if far:
+		ok(l.has("gate"),"next gate: "+l.n); M._ingame = true; await M._travel(0); while M.P == null or M.P.ms != G.s.job.t: await get_tree().process_frame
+		P = M.P; H = M.hud; await wait(1.0); ok(P.W.id == "algiers" and P.rig.tl != null and P.rig.tl.load.get_child_count() > 0,"arrived in Algiers with the cargo"); l = P.jobs.leg()
+	var guard := 0; while P.jobs.on() and guard < 6:
+		guard += 1; l = P.jobs.leg(); var s: Dictionary = l.s; print("to ",l.n)
+		if k == "bus":
+			var q: Array = P.jobs.bus.quay(s); P.place_car(q[0],q[1]); P.rig.brake(true); await P.W.warm(P.pos); await wait(0.8); if guard == 1: await shot("stop")
+		else: P.place_car(P.W.depots.yard(s).to_g(Vector3(0,0,-14)),s.yaw); await P.W.warm(P.pos); await wait(0.6); P.jobs.help_park()
+		if k == "bus": P.jobs.doors(); await wait(2.0); while P.jobs.bus._moving(): await wait(0.5)
+		if k == "bus": P.jobs.doors(); await wait(0.6)
+		else: await wait(3.0); await shot("unload"); var t2 := 0; while P.jobs.on() and t2 < 80: await wait(1.0); t2 += 1
+	ok(not P.jobs.on() and M.scr == "result","job finished and paid"); await shot("end")

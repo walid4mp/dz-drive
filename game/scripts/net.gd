@@ -58,3 +58,6 @@ func send(id: int, k: String, v = 0) -> void: if ok() and peers.has(id): _ev.rpc
 @rpc("any_peer","reliable") func _ev(k: String, v) -> void:
 	var id := multiplayer.get_remote_sender_id(); if not k in EV or not peers.has(id) or not (v is int or v is Vector3 or v is Array and v.size() <= 7 and v.all(func(x): return x is float and is_finite(x))): return
 	event.emit(id,k,v)
+func claim(_j: Dictionary) -> void: pass
+
+func offer(_id: int, _c: Dictionary) -> void: pass

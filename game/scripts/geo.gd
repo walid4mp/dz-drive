@@ -45,7 +45,7 @@ func build(rid: String) -> void:
 	sea = _mi(PlaneMesh.new(),false); sea.mesh.size = Vector2(60000,60000); sea.mesh.subdivide_depth = 8; sea.mesh.subdivide_width = 8; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/sea2.gdshader"); sea.material_override = sm; sea.position = Vector3(0,0,0)
 	if M.get("dry",0): var lm := StandardMaterial3D.new(); lm.albedo_color = Color(0.52,0.53,0.38); lm.roughness = 1.0; sea.material_override = lm; sea.position.y = 40.0; P.sea = false # inland: hazy land at the horizon
 	far = MeshInstance3D.new(); far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far); farb = MultiMeshInstance3D.new(); farb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(farb)
-	Landmarks.build(self); shops = Shops.new(); add_child(shops); shops.build(self); await warm(spawn); progress.emit(1.0)
+	Landmarks.build(self); shops = Shops.new(); add_child(shops); shops.build(self); depots = Depots.new(); add_child(depots); depots.build(self); await warm(spawn); progress.emit(1.0)
 func warm(p: Vector3) -> void: # finish everything around a point before showing it
 	tick(p); var n := maxi(1,jobs.size())
 	while jobs.size() > 0 or done.size() > 0 or farjob >= 0: progress.emit(0.5+0.48*(1.0-float(jobs.size())/n)); tick(p,8); await get_tree().process_frame

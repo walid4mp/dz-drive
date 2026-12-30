@@ -139,3 +139,12 @@ func pose_bike(s: Dictionary) -> void:
 		var g: float = q0["g"+q]; var h := _ik("upperarm_"+q,"lowerarm_"+q,"hand_"+q,Vector3(s.grip[0]*g,s.grip[1]+0.025,s.grip[2]+0.075),Vector3(g*0.8,-0.5,0.2)); Q("hand_"+q,Quaternion.IDENTITY)
 		var c := _ik("thigh_"+q,"calf_"+q,"foot_"+q,Vector3(s.peg[0]*g,s.peg[1]+0.095,s.peg[2]+0.07),Vector3(g*0.22,0.3,-1)); Q("foot_"+q,(c.inverse()*Basis.from_euler(Vector3(-0.12,0,0))).get_rotation_quaternion())
 	_curl(1.3)
+# driver: both hands follow the rim of the steering wheel, re-gripping on long turns; in the cab view the head is not drawn
+func at_wheel(c: CarVis, inside: bool, dt: float) -> void:
+	if c.bike or c.swheel == null or sk == null: return
+	animate(dt,0.0,1); sk.set_bone_pose_scale(B.head,Vector3.ONE*(0.001 if inside else 1.0)); sk.set_bone_pose_scale(B.neck_01,Vector3.ONE*(0.05 if inside else 1.0)); for h in hairs: if is_instance_valid(h): h.visible = not inside
+	var rr: float = c.swheel.get_meta("r",0.185); var X := transform.affine_inverse()*c.swheel.transform.orthonormalized(); var spin: float = c.swheel.get_child(0).rotation.z
+	for q in ["r","l"]:
+		var g: float = q0["g"+q]; var a := wrapf(spin,-0.9,0.9); var an := (0.15 if g > 0 else PI-0.15)+a
+		var p := X*Vector3(cos(an)*rr,sin(an)*rr,0.03); _ik("upperarm_"+q,"lowerarm_"+q,"hand_"+q,p+Vector3(g*0.01,-0.03,0.07),Vector3(g*0.9,-0.8,0.2)); Q("hand_"+q,Quaternion(Vector3.RIGHT,0.25))
+	_curl(1.2)
