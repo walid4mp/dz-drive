@@ -1,11 +1,11 @@
 class_name Traffic extends Node3D
 # BOT drivers on the shared road network: lanes, traffic lights, honking, waiting, overtaking a parked player
 var P: Play; var W: World; var rng := RandomNumberGenerator.new(); var near := PackedInt32Array(); var nt := 0.0; var np := Vector3(1e9,0,0)
-const IDS := ["golf","atlas","taxi","scooter","sahra","nour","golfgti","naked","djurdjura","taxi","bahdja","golf","enduro","nour","atlas","sahra","taxi","golf"]
+const IDS := ["symbol","atlas","taxi","scooter","hilux","clio","golfgti","naked","logan","taxi","p301","golf7","vespa","fiesta","picanto","qashqai","taxi","golf","clio4","symbol","p208","liberty","ranger","accent"]
 func setup(p: Play) -> void:
 	P = p; W = p.W; rng.randomize()
-	for k in [9,13,18][int(G.s.q)]:
-		var c := CarVis.new().setup(IDS[k],Color(1,0.68,0.02) if IDS[k] == "taxi" else G.PAINT[rng.randi()%10],k%5,0,rng.randi()%8); add_child(c); c.light(); if c.bike: c.set_rider(G.look(G.rand_look(rng)),true)
+	for k in [9,13,18,24][int(G.s.q)]:
+		var c := CarVis.new().setup(IDS[k],Color(1,0.68,0.02) if IDS[k] == "taxi" else G.PAINT[rng.randi()%10],[0,5,3,1,2][k%5],0,rng.randi()%8); add_child(c); c.light(); if c.bike: c.set_rider(G.look(G.rand_look(rng)),true)
 		P.traffic.append({"n":c,"v":0.0,"p":Vector3(0,-500,0),"d":Vector3.FORWARD,"on":false,"bike":c.bike,"cool":0.0,"kind":"car"})
 	scan(true); for t in P.traffic: spawn(t,true)
 func scan(force := false) -> void:

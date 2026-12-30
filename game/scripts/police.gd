@@ -6,7 +6,7 @@ func setup(p: Play) -> void:
 	P = p; W = p.W; rng.randomize()
 	for k in 5:
 		var id: String = ["atlas","djurdjura","atlas","naked","sahra"][k]; if k == 4: id = "sahra"
-		var c := CarVis.new().setup(id,Color(0.95,0.96,0.98),0,0,2); add_child(c); c.light(); var bar := _bar(c,k == 4); if c.bike: c.set_rider(G.look({"f":0,"skin":1,"hair":0,"hc":0,"top":2,"tc":4,"pants":1,"glasses":1,"beard":0}),true)
+		var c := CarVis.new().setup(id,Color(0.95,0.96,0.98),0,0,2); add_child(c); c.light(); var bar := _bar(c,k == 4); if c.bike: c.set_rider(G.look({"f":0,"skin":1,"hair":0,"hc":0,"top":2,"tc":10,"pants":1,"glasses":1,"beard":0,"shoe":4,"glove":1}),true)
 		if not c.bike: c.mat.set_shader_parameter("stripe_on",1.0); c.mat.set_shader_parameter("stripe",Color(0.02,0.16,0.55) if k < 4 else Color(0.75,0.04,0.05)); _word(c,k == 4)
 		var d := {"n":c,"p":Vector3(0,-500,0),"d":Vector3.FORWARD,"yaw":0.0,"v":0.0,"on":false,"bar":bar,"mode":"off","path":PackedVector2Array(),"i":1,"rt":0.0,"stk":0.0,"rev":0.0,"t":0.0,"kind":"police"}; if k == 4: d.kind = "amb"; amb = d
 		c.visible = false; if k < 4: cars.append(d)
@@ -29,6 +29,7 @@ func place(c: Dictionary, lo: float, hi: float) -> bool:
 		var dd := (pts[i+1]-pts[i]).normalized(); c.p = p; c.yaw = atan2(-dd.x,-dd.y); c.d = Vector3(dd.x,0,dd.y); c.v = 6.0; c.on = true; c.n.visible = true; c.rt = 0.0; c.stk = 0.0; c.n.position = p; return true
 	return false
 func los(a: Vector3, b: Vector3) -> bool:
+	if P.gear and P.gear.hides(a,b): return false # colour smoke
 	var n := mini(int(a.distance_to(b)/6.0),24); for k in range(1,n): var q := a.lerp(b,float(k)/n); if W.resolve(q.x,q.z,0.05).length() > 0.001: return false
 	return true
 func ambulance(q: Dictionary) -> void:

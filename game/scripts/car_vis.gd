@@ -25,7 +25,7 @@ static func shadow_mat() -> StandardMaterial3D:
 	return MT["sh"]
 func setup(pid: String, col: Color, wheel := 0, stripe := 0, plate := 0) -> CarVis:
 	for c in get_children(): c.free()
-	op = null; remove_meta("sides"); remove_meta("cab"); wheels.clear(); rider = null; fork = null; id = pid; spec = SPEC[id]; bike = spec.get("bike",0) > 0; body = Node3D.new(); add_child(body)
+	op = null; swheel = null; remove_meta("sides"); remove_meta("cab"); wheels.clear(); rider = null; fork = null; id = pid; spec = SPEC[id]; bike = spec.get("bike",0) > 0; body = Node3D.new(); add_child(body)
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/paint.gdshader"); lamp = ShaderMaterial.new(); lamp.shader = load("res://shaders/lamp.gdshader")
 	mat.set_shader_parameter("env",env()); lamp.set_shader_parameter("env",env())
 	mat.set_shader_parameter("car",0.0 if bike else 1.0)
@@ -51,12 +51,43 @@ func cabin() -> void: # see-through glass and a simple interior, only for the ve
 	if bike or has_meta("cab"): return
 	set_meta("cab",1); var g := ShaderMaterial.new(); g.shader = load("res://shaders/glass_clear.gdshader"); g.set_shader_parameter("env",env()); g.set_shader_parameter("belt",spec.belt)
 	for m in body.get_children(): if m is MeshInstance3D and m.mesh is ArrayMesh and m.mesh == res("car_"+id): for s in m.mesh.get_surface_count(): if int(m.mesh.surface_get_name(s)) == 1: m.set_surface_override_material(s,g)
-	var b := ML.MB.new(); var c := Color(0.035,0.035,0.04); var w: float = spec.W*0.80; var by: float = spec.belt-0.16; var z0: float = spec.d1-0.05; var z1: float = minf(spec.L*0.5-0.45,spec.d3+0.35); b.bx(Vector3(0,(0.30+0.42)*0.5,(z0+z1)*0.5),Vector3(w,0.14,z1-z0),c); b.bx(Vector3(0,by-0.14,z0+0.12),Vector3(w,0.30,0.34),c*1.3)
-	var sb := ML.MB.new(); for s in [-1,1]: sb.bx(Vector3(s*w*0.5,0.62,(z0+z1)*0.5),Vector3(0.05,maxf(0.1,by-0.36)*1.0,z1-z0),c)
+	var b := ML.MB.new(); var c := Color(0.045,0.045,0.05); var up: Color = {2:Color(0.36,0.20,0.12),4:Color(0.30,0.24,0.18),3:Color(0.10,0.03,0.03)}.get(int(G.car(id).get("k",0)),Color(0.12,0.12,0.13)); var w: float = spec.W*0.80; var by: float = spec.belt-0.16; var z0: float = spec.d1-0.05; var z1: float = minf(spec.L*0.5-0.45,spec.d3+0.35)
+	b.bx(Vector3(0,0.36,(z0+z1)*0.5),Vector3(w,0.14,z1-z0),c)
+	# dashboard: one curved profile from the windscreen to the knees, raised in front of the driver
+	var D := []; var prof := [[-0.10,-0.06],[0.01,0.06],[0.05,0.20],[0.02,0.285],[-0.05,0.31],[-0.13,0.29],[-0.17,0.24],[-0.36,0.20]]
+	var fz: float = minf(spec.hood+0.03,z0-0.12); var shelf := []; for q in [[z0+0.12,by+0.035],[z0-0.02,by+0.07],[(z0+fz)*0.5,by+0.10],[fz,by+0.095],[fz,by-0.10]]:
+		var row := PackedVector3Array(); for x in 13: var u := (x-6)/6.0; row.append(Vector3(u*(w*0.5+0.02),q[1]-0.03*u*u,q[0]+0.16*u*u))
+		shelf.append(row)
+	b.grid(shelf,1.0,c)
+	for q in prof:
+		var row := PackedVector3Array(); for x in 25: var u := (x-12)/12.0; var hump := 0.045*exp(-pow((u*w*0.5+0.36)/0.17,4.0)) if q[0] > -0.1 else 0.0; row.append(Vector3(u*w*0.5,by+q[0]+hump-0.05*pow(absf(u),4.0),z0+q[1]+0.05*pow(absf(u),6.0)-(0.02 if hump > 0.02 and q[1] > 0.25 else 0.0)))
+		D.append(row)
+	b.grid(D,1.0,c,[],[c*0.8,c*0.8,c,c*1.2,up,up,c*1.2,c])
+	b.bx(Vector3(0,by-0.245,z0+0.40),Vector3(0.24,0.20,0.36),c); b.bx(Vector3(0,by-0.37,z0+0.80),Vector3(0.22,0.18,0.62),c); b.bx(Vector3(0,by-0.275,z0+0.62),Vector3(0.10,0.012,0.16),Color(0.35,0.35,0.37)); b.loft(Transform3D(Basis(Vector3.RIGHT,0.2),Vector3(0,by-0.275,z0+0.62)),[[0,0.022,0.022],[0.02,0.008,0.008],[0.10,0.008,0.008],[0.11,0.024,0.024],[0.15,0.026,0.026],[0.165,0.001,0.001]],10,Color(0.06,0.06,0.065)); b.box(Transform3D(Basis(Vector3.RIGHT,-0.25),Vector3(0.06,by-0.24,z0+0.92)),Vector3(0.03,0.03,0.24),Color(0.08,0.08,0.085))
+	for q in [-0.62,-0.10,0.10,0.62]: b.bx(Vector3(q*w/1.4,by-0.035,z0+0.315),Vector3(0.12 if absf(q) < 0.3 else 0.09,0.05,0.012),Color(0.015,0.015,0.018)); for e in 3: b.bx(Vector3(q*w/1.4,by-0.05+e*0.015,z0+0.322),Vector3(0.11 if absf(q) < 0.3 else 0.08,0.004,0.004),Color(0.30,0.30,0.32))
+	for q in 3: b.box(Transform3D(Basis(Vector3.RIGHT,-0.5),Vector3(-0.46+q*0.10,0.50,z0+0.10)),Vector3(0.06,0.09,0.015),Color(0.25,0.25,0.26))
+	var sb := ML.MB.new(); for s in [-1,1]: sb.bx(Vector3(s*w*0.5,0.62,(z0+z1)*0.5),Vector3(0.05,maxf(0.1,by-0.36),z1-z0),c); sb.bx(Vector3(s*(w*0.5-0.035),by-0.17,z0+0.75),Vector3(0.05,0.05,0.42),up); sb.bx(Vector3(s*(w*0.5-0.03),by-0.08,z0+0.55),Vector3(0.02,0.025,0.12),Color(0.5,0.5,0.52))
 	var sn := MeshInstance3D.new(); sn.mesh = sb.commit(ArrayMesh.new(),ML.std("cabin",Color.WHITE,0.9)); sn.visibility_range_end = 45; body.add_child(sn); set_meta("sides",sn); op = CarOpen.new(); op.car = self; body.add_child(op)
-	var sh: float = (spec.d1+0.83)*0.5
-	for q in [[-0.36,0.30,0.50],[0.36,0.30,0.50],[0.0,1.12,1.24]]: b.box(Transform3D(Basis(Vector3.RIGHT,-0.16),Vector3(q[0],spec.H-0.86,q[1]+sh)),Vector3(q[2],0.66,0.12),Color(0.10,0.095,0.09)); b.bx(Vector3(q[0],spec.H-1.02-0.1,q[1]+sh-0.28),Vector3(q[2],0.14,0.5),Color(0.10,0.095,0.09))
-	b.loft(Transform3D(Basis(Vector3.RIGHT,PI*0.5-0.45),Vector3(-0.36,by+0.02,z0+0.42)),[[0,0.17,0.17],[0.025,0.17,0.17],[0.025,0.14,0.14]],16,Color(0.02,0.02,0.02)); var n := MeshInstance3D.new(); n.mesh = b.commit(ArrayMesh.new(),ML.std("cabin",Color.WHITE,0.9)); n.visibility_range_end = 45; body.add_child(n)
+	var sh: float = (spec.d1+0.83)*0.5; var tr: Vector2 = Vector2(spec.H-0.86,sh)
+	for q in [[-0.36,0.30,0.46,1],[0.36,0.30,0.46,1],[-0.31,1.12,0.56,0],[0.31,1.12,0.56,0]]:
+		if q[1]+sh > spec.L*0.5-0.62: continue # no room for a rear bench
+		var x: float = q[0]; var zz: float = q[1]+sh; var sw: float = q[2]; var T := Transform3D(Basis(Vector3.RIGHT,-0.16),Vector3(x,tr.x,zz))
+		var B := []; for y in 6:
+			var row := PackedVector3Array(); for e in 9: var u := (e-4)/4.0; var bol: float = 0.055*smoothstep(0.55,0.9,absf(u))*q[3]; var ww: float = sw*0.5*(1.0-0.16*pow(y/5.0,2.0)); row.append(T*Vector3(u*ww,-0.32+y*0.128,-0.055-bol+0.05*pow(absf(u),8.0)))
+			B.append(row)
+		b.grid(B,1.0,up); b.box(T*Transform3D(Basis(),Vector3(0,0.0,0.02)),Vector3(sw*0.95,0.64,0.10),c); b.box(T*Transform3D(Basis(),Vector3(0,0.405,-0.02)),Vector3(0.24,0.15,0.09),up*0.9); for s in [-1,1]: b.box(T*Transform3D(Basis(),Vector3(s*0.06,0.33,0.0)),Vector3(0.012,0.08,0.012),Color(0.5,0.5,0.5))
+		var cy2: float = spec.H-1.07; b.bx(Vector3(x,cy2-0.05,zz-0.26),Vector3(sw,0.14,0.50),c); b.bx(Vector3(x,cy2+0.03,zz-0.26),Vector3(sw*0.62,0.05,0.49),up); for s in [-1,1]: b.box(Transform3D(Basis(Vector3.BACK,s*0.35),Vector3(x+s*sw*0.41,cy2+0.04,zz-0.26)),Vector3(sw*0.19,0.07,0.49),up*0.85)
+	b.bx(Vector3(0,spec.H-0.20,(spec.d1+0.42)),Vector3(0.20,0.055,0.02),c); b.bx(Vector3(0,spec.H-0.20,(spec.d1+0.431)),Vector3(0.185,0.043,0.002),Color(0.45,0.52,0.60))
+	var n := MeshInstance3D.new(); n.mesh = b.commit(ArrayMesh.new(),ML.std("cabin",Color.WHITE,0.8)); n.visibility_range_end = 45; body.add_child(n)
+	# gauges and centre screen, lit from inside
+	for q in [[Vector3(-0.36,by+0.045,z0+0.272),Vector2(0.27,0.095),0.0],[Vector3(0,by+0.085,z0+0.225),Vector2(0.23,0.128),0.5]]:
+		var dm := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = q[1]; dm.mesh = qm; var mt := StandardMaterial3D.new(); mt.albedo_texture = load("res://tex/dash.png"); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.uv1_scale = Vector3(0.5,1,1); mt.uv1_offset = Vector3(q[2],0,0); dm.material_override = mt; dm.position = q[0]; dm.rotation.x = -0.22; dm.visibility_range_end = 8; body.add_child(dm)
+	swheel = Node3D.new(); swheel.transform = Transform3D(Basis(Vector3.RIGHT,-0.40),Vector3(-0.36,by+0.0,z0+0.46)); body.add_child(swheel); var sw2 := ML.MB.new(); var ring := []
+	for k in 33:
+		var a := TAU*k/32; var row := PackedVector3Array(); for e in 9: var v := TAU*e/8; row.append(Vector3(cos(a)*(0.175+0.014*cos(v)),sin(a)*(0.175+0.014*cos(v)),0.014*sin(v)))
+		ring.append(row)
+	sw2.grid(ring,1.0,Color(0.03,0.03,0.032)); for a in [0.0,PI,-PI*0.5]: sw2.box(Transform3D(Basis(Vector3.BACK,a),Vector3(cos(a)*0.11,sin(a)*0.11,-0.004)),Vector3(0.12,0.03,0.012),Color(0.30,0.30,0.32)); sw2.loft(Transform3D(Basis(Vector3.RIGHT,PI*0.5),Vector3(0,0,-0.02)),[[0,0.001,0.001],[0,0.055,0.055],[0.025,0.055,0.055],[0.034,0.040,0.040],[0.036,0.001,0.001]],18,Color(0.05,0.05,0.055)); var si := MeshInstance3D.new(); si.mesh = sw2.commit(ArrayMesh.new(),ML.std("cabin",Color.WHITE,0.8)); si.visibility_range_end = 25; swheel.add_child(si)
+var swheel: Node3D
 func set_rider(lk, lo := false) -> void: # look dictionary, or null for an empty bike
 	if not bike: return
 	if lk == null:
@@ -88,6 +119,7 @@ func animate(dt: float, speed: float, steer: float, brake: bool) -> void:
 		for k in 4:
 			var l: bool = k%2 == 0
 			wheels[k].rotation = Vector3(0,(PI if l else 0.0)+(steer if k < 2 else 0.0),0); wheels[k].get_child(0).rotation.x = -spin if l else spin
+	if swheel: swheel.get_child(0).rotation.z = -steer*4.5
 	lamp.set_shader_parameter("brake",1.0 if brake else 0.0)
 
 func light() -> void: # traffic: wheels and details do not cast shadows, small parts fade out early

@@ -141,20 +141,22 @@ def go(tag,sex,race,mus,wei,items,bodies):
     if norms(P,t)[nb0+3,1]<0: t[NR*NA*2:]=t[NR*NA*2:,::-1]
     if tag=='m': pp,nn,ss=fits['hair_b']; it=item('short04'); p,j,w=fit(it,cur); so=it['source']; tri=it['indices'].reshape(-1,3).astype(int); k=(p[so[tri]][:,:,1]<base+.35).all(1); u=it['uv'].reshape(-1,2); write('m_hair_c',p[so],norms(p,so[tri])[so],np.stack([u[:,0],1-u[:,1]],1),j[so],w[so],tri[k],ground)
     n=norms(P,t); write(f'{tag}_cap',P,n,P[:,[0,2]],np.tile([hd,0,0,0],(len(P),1)),np.tile([1.,0,0,0],(len(P),1)),t,ground)
-C=[('eyes','low-poly',None),('brow','eyebrow001',None),('hoodie','toigo_fisherman_sweater',None),('tee','toigo_basic_tucked_t-shirt',None),('polo','namuhekam_male_polo_shirt',None),('glasses','spamrakuen_sagerfrogs_glasses_03',None),('helmet','culturalibre_motorcycle_helmet',None),('shoes','shoes05',None)]
-go('m','male',{'caucasian':.8,'african':.1,'asian':.1},.66,.5,C+[('jeans','male_casualsuit04','low'),('jacket','male_casualsuit05',None),('hair_a','short01',None),('hair_b','short04',None)],{'long':['hoodie','jeans','shoes'],'short':['tee','jeans','shoes']})
-go('f','female',{'caucasian':.85,'african':.05,'asian':.1},.5,.44,C+[('jeans','female_casualsuit01','low'),('lash','eyelashes01',None),('skirt','toigo_long_full_skirt',None),('knit','toigo_fisherman_sweater',None),('hair_a','long01',None),('hair_b','ponytail01',None),('hijab','donitz_monk_robe_hood',None)],{'long':['hoodie','jeans','shoes'],'short':['tee','jeans','shoes']})
-json.dump(joints,open(OUT+'joints.json','w'))
-# ---------------- textures
-def tex(src,dst,size,grey=None,q=88):
-    i=Image.open(A+'textures/'+src); a=i.getchannel('A') if 'A' in i.getbands() else None; r=np.asarray(i.convert('RGB')).astype(float)
-    if grey:
-        l=r@[.3,.59,.11]; m=l[np.asarray(a)>128].mean() if a else np.median(l); l=np.clip(l*(grey*255/m),0,255); l=l*.35+.65*grey*255 if dst=='skirt' else l; r=np.repeat(l[:,:,None],3,2)
-    o=Image.fromarray(r.astype(np.uint8)); 
-    if a: o.putalpha(a)
-    o=o.resize((size,size),Image.LANCZOS)
-    o.save(TEX+dst+('.png' if a else '.jpg'),**({} if a else {'quality':q})); print(dst,i.size)
-tex('skin_young_caucasian_male.jpg','skin_m',1024); tex('skin_young_caucasian_female.jpg','skin_f',1024); tex('low-poly.jpg','eye',256)
-im=Image.open(TEX+'skin_m.jpg').convert('RGB'); mk=Image.open(A+'masks/mask_beard.png'); print('mask',mk.size,mk.getbands()); mk=(mk.getchannel('A') if 'A' in mk.getbands() else mk.convert('L')).resize(im.size)
-rng=np.random.default_rng(1); nz=np.asarray(Image.fromarray((rng.random((512,512))*255).astype(np.uint8)).resize(im.size,Image.BICUBIC))/255.; m=np.asarray(mk)/255.*(0.72+0.28*nz); r=np.asarray(im)*(1-m[:,:,None]*.90)+np.array([26,19,15])*m[:,:,None]*.90; Image.fromarray(r.astype(np.uint8)).save(TEX+'skin_mb.jpg',quality=88)
-for s,d,z,g in(('eyebrow001.webp','brow',256,None),('eyelashes01.webp','lash',256,None),('toigo_fisherman_sweater.jpg','sweater',512,.80),('toigo_basic_tucked_t-shirt.jpg','tee',512,.88),('namuhekam_male_polo_shirt.jpg','polo',512,.85),('spamrakuen_sagerfrogs_glasses_03.webp','glasses',256,None),('culturalibre_motorcycle_helmet.jpg','helmet',512,.75),('shoes05.jpg','shoes',512,.80),('male_casualsuit04.jpg','jeans_m',1024,.62),('female_casualsuit01.jpg','jeans_f',1024,.62),('male_casualsuit05.jpg','jacket',1024,None),('short01.webp','hair_ma',512,.62),('short04.webp','hair_mb',512,.62),('long01.webp','hair_fa',512,.62),('ponytail01.webp','hair_fb',512,.62),('toigo_long_full_skirt.jpg','skirt',512,.75),('donitz_monk_robe_hood.jpg','hijab',512,.85)): tex(s,d,z,g)
+if __name__=='__main__':
+  C=[('eyes','low-poly',None),('brow','eyebrow001',None),('hoodie','toigo_fisherman_sweater',None),('tee','toigo_basic_tucked_t-shirt',None),('polo','namuhekam_male_polo_shirt',None),('glasses','spamrakuen_sagerfrogs_glasses_03',None),('helmet','culturalibre_motorcycle_helmet',None),('shoes','shoes05',None)]
+  go('m','male',{'caucasian':.8,'african':.1,'asian':.1},.66,.5,C+[('jeans','male_casualsuit04','low'),('jacket','male_casualsuit05',None),('hair_a','short01',None),('hair_b','short04',None)],{'long':['hoodie','jeans','shoes'],'short':['tee','jeans','shoes']})
+  go('f','female',{'caucasian':.85,'african':.05,'asian':.1},.5,.44,C+[('jeans','female_casualsuit01','low'),('lash','eyelashes01',None),('skirt','toigo_long_full_skirt',None),('knit','toigo_fisherman_sweater',None),('hair_a','long01',None),('hair_b','ponytail01',None),('hijab','donitz_monk_robe_hood',None)],{'long':['hoodie','jeans','shoes'],'short':['tee','jeans','shoes']})
+  json.dump(joints,open(OUT+'joints.json','w'))
+  # ---------------- textures
+  def tex(src,dst,size,grey=None,q=88):
+      i=Image.open(A+'textures/'+src); a=i.getchannel('A') if 'A' in i.getbands() else None; r=np.asarray(i.convert('RGB')).astype(float)
+      if grey:
+          l=r@[.3,.59,.11]; m=l[np.asarray(a)>128].mean() if a else np.median(l); l=np.clip(l*(grey*255/m),0,255); l=l*.35+.65*grey*255 if dst=='skirt' else l; r=np.repeat(l[:,:,None],3,2)
+      o=Image.fromarray(r.astype(np.uint8)); 
+      if a: o.putalpha(a)
+      o=o.resize((size,size),Image.LANCZOS)
+      o.save(TEX+dst+('.png' if a else '.jpg'),**({} if a else {'quality':q})); print(dst,i.size)
+  tex('skin_young_caucasian_male.jpg','skin_m',1024); tex('skin_young_caucasian_female.jpg','skin_f',1024); tex('low-poly.jpg','eye',256)
+  im=Image.open(TEX+'skin_m.jpg').convert('RGB'); mk=Image.open(A+'masks/mask_beard.png'); print('mask',mk.size,mk.getbands()); mk=(mk.getchannel('A') if 'A' in mk.getbands() else mk.convert('L')).resize(im.size)
+  rng=np.random.default_rng(1); nz=np.asarray(Image.fromarray((rng.random((512,512))*255).astype(np.uint8)).resize(im.size,Image.BICUBIC))/255.; m=np.asarray(mk)/255.*(0.72+0.28*nz); r=np.asarray(im)*(1-m[:,:,None]*.90)+np.array([26,19,15])*m[:,:,None]*.90; Image.fromarray(r.astype(np.uint8)).save(TEX+'skin_mb.jpg',quality=88)
+  for s,d,z,g in(('eyebrow001.webp','brow',256,None),('eyelashes01.webp','lash',256,None),('toigo_fisherman_sweater.jpg','sweater',512,.80),('toigo_basic_tucked_t-shirt.jpg','tee',512,.88),('namuhekam_male_polo_shirt.jpg','polo',512,.85),('spamrakuen_sagerfrogs_glasses_03.webp','glasses',256,None),('culturalibre_motorcycle_helmet.jpg','helmet',512,.75),('shoes05.jpg','shoes',512,.80),('male_casualsuit04.jpg','jeans_m',1024,.62),('female_casualsuit01.jpg','jeans_f',1024,.62),('male_casualsuit05.jpg','jacket',1024,None),('short01.webp','hair_ma',512,.62),('short04.webp','hair_mb',512,.62),('long01.webp','hair_fa',512,.62),('ponytail01.webp','hair_fb',512,.62),('toigo_long_full_skirt.jpg','skirt',512,.75),('donitz_monk_robe_hood.jpg','hijab',512,.85)): tex(s,d,z,g)
+

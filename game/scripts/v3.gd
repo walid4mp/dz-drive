@@ -21,7 +21,7 @@ func cars(cam: Camera3D, out: String) -> void:
 	var ids := OS.get_environment("IDS").split(","); var cols := [Color(0.72,0.015,0.02),Color(0.012,0.012,0.016),Color(0.01,0.12,0.62),Color(0.93,0.93,0.93),Color(0.42,0.45,0.5),Color(0.95,0.55,0.0)]
 	for k in ids.size():
 		var c := CarVis.new().setup(ids[k],cols[k%6],int(OS.get_environment("WH")) if OS.has_environment("WH") else k%5,0,k%8); add_child(c); c.position.x = 100.0; if c.bike and not OS.has_environment("NORIDER"): c.set_rider({"f":k%2 == 1,"skin":Color(0.87,0.66,0.5),"hair":0,"hc":Color(0.07,0.05,0.04),"top":k%3,"tc":Color(0.04,0.04,0.05),"pants":Color(0.13,0.19,0.32),"shoe":Color.WHITE,"glasses":false,"beard":true}); cam.fov = 22
-		for v in ([[Vector3(-3.4,1.25,-4.6),"f"],[Vector3(3.6,1.35,4.6),"r"]] if not OS.has_environment("ALL") else [[Vector3(-3.4,1.25,-4.6),"f"],[Vector3(3.6,1.35,4.6),"r"],[Vector3(-6.2,0.9,0.0),"s"],[Vector3(0,1.0,-5.6),"n"]]):
+		for v in [[Vector3(-3.4,1.25,-4.6),"f"],[Vector3(-7.2,0.9,0.0),"s"]] if OS.get_environment("SIDE") != "" else ([[Vector3(-3.4,1.25,-4.6),"f"],[Vector3(3.6,1.35,4.6),"r"]] if not OS.has_environment("ALL") else [[Vector3(-3.4,1.25,-4.6),"f"],[Vector3(3.6,1.35,4.6),"r"],[Vector3(-6.2,0.9,0.0),"s"],[Vector3(0,1.0,-5.6),"n"]]):
 			cam.fov = 22 if c.bike else 29; cam.look_at_from_position(c.position+v[0],c.position+Vector3(0,0.62,0)); for q in 3: await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out+ids[k]+"_"+v[1]+".png")
 		c.free()

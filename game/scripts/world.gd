@@ -10,6 +10,8 @@ var id := ""; var rng := RandomNumberGenerator.new(); var P: Dictionary; var env
 var bridge := Rect2(); var parked := []; var walk_spots := []; var hill := Vector3(0,55,480)
 signal progress(f: float)
 # ---------------------------------------------------------------- road network shared by every world (traffic, people, GPS)
+var shops: Shops; var pmp := []
+func pumps() -> Array: return pmp
 var geo := false; var scale_km := 1.0; var nodes := PackedFloat32Array(); var eab := PackedInt32Array(); var eat := PackedByteArray(); var enm := PackedInt32Array(); var eof := PackedInt32Array(); var ept := PackedFloat32Array(); var sig := PackedByteArray(); var names := [""]
 var adj := []; var deg := PackedInt32Array(); var jr := PackedFloat32Array(); var elen := PackedFloat32Array(); var eby := {}
 func ecount() -> int: return enm.size()
@@ -150,7 +152,7 @@ func build(rid: String) -> void:
 	await _city(); progress.emit(0.8); await get_tree().process_frame
 	_landmark(); _nature(); progress.emit(0.92); await get_tree().process_frame
 	_map(); _graph(); _net_grid()
-	spawn = Vector3(-3.6,0.1,zs[0]+48); spawn_yaw = PI; progress.emit(1.0)
+	spawn = Vector3(-3.6,0.1,zs[0]+48); spawn_yaw = PI; shops = Shops.new(); add_child(shops); shops.build(self); progress.emit(1.0)
 func _env() -> void:
 	var we := WorldEnvironment.new(); env = Environment.new(); var gold: bool = P.sky == "gold"; env.background_mode = Environment.BG_SKY; var sk := Sky.new(); var pm := PanoramaSkyMaterial.new(); pm.panorama = load("res://tex/sky_%s.jpg"%P.sky); sk.sky_material = pm; sk.radiance_size = Sky.RADIANCE_SIZE_128; env.sky = sk; env.sky_rotation = Vector3(0,PI*0.95,0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.80,0.80,0.86) if not gold else Color(0.84,0.80,0.80); env.ambient_light_energy = 0.40; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
@@ -158,7 +160,7 @@ func _env() -> void:
 	env.fog_enabled = true; env.fog_light_color = Color(0.70,0.82,0.92) if not gold else Color(0.93,0.86,0.78); env.fog_density = 0.00032; env.fog_sky_affect = 0.0
 	env.adjustment_enabled = true; env.adjustment_saturation = 1.12; env.adjustment_contrast = 1.04
 	we.environment = env; add_child(we); sun = DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-46 if not gold else -27,152 if not gold else 142,0); sun.light_color = Color(1,0.94,0.83) if not gold else Color(1,0.89,0.72); sun.light_energy = 0.92 if not gold else 1.0
-	sun.shadow_enabled = int(G.s.q) > 0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_max_distance = 110.0; sun.shadow_bias = 0.06; sun.shadow_normal_bias = 1.4; add_child(sun)
+	sun.shadow_enabled = int(G.s.q) > 0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_max_distance = 110.0 if int(G.s.q) < 3 else 190.0; sun.shadow_bias = 0.06; sun.shadow_normal_bias = 1.4; add_child(sun)
 func _loop_path() -> void:
 	var X: float = xs[-1]; var pts := [Vector2(X,-250),Vector2(maxf(X+60,480),-250),Vector2(610,-190),Vector2(680,-60),Vector2(690,90),Vector2(640,290),Vector2(500,470),Vector2(290,600),Vector2(0,650)]
 	var full := pts.duplicate(); for k in range(pts.size()-2,-1,-1): full.append(Vector2(-pts[k].x,pts[k].y))
@@ -355,7 +357,7 @@ func _block(x0: float, z0: float, x1: float, z1: float) -> void:
 	var m := ArrayMesh.new(); B.fa.commit(m,ML.std("fa",Color.WHITE,0.88,0,"facade_a.png")); B.fb.commit(m,ML.std("fb",Color.WHITE,0.88,0,"facade_b.png")); B.fc.commit(m,ML.std("fc",Color.WHITE,0.88,0,"facade_c.png")); B.shop.commit(m,ML.std("shop",Color.WHITE,0.6,0,"shops.png")); B.plain.commit(m,ML.std("trim2",Color.WHITE,0.9)); _mi(m)
 	var o := Vector3((x0+x1)/2,0,(z0+z1)/2); var dt: ML.MB = B.det
 	for k in dt.v.size(): dt.v[k] -= o
-	var dn := _mi(dt.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9)),false,[95.0,135.0,220.0][int(G.s.q)]); dn.position = o
+	var dn := _mi(dt.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9)),false,[95.0,135.0,220.0,340.0][int(G.s.q)]); dn.position = o
 	for q in 3: trees.append(Vector3(rng.randf_range(x0+20,x1-20),0.17,rng.randf_range(z0+18,z1-18)))
 func _building(B: Dictionary, r: Rect2, fl: int) -> void:
 	var tint: Color = P.tint[rng.randi()%3]; tint = tint*rng.randf_range(0.90,1.0); tint.a = 1; var st: String = ["fa","fb","fc"][rng.randi()%3]; var F: ML.MB = B[st]; var pl: ML.MB = B.plain; var dt: ML.MB = B.det; var y0 := 4.1; var y1 := y0+fl*3.2; var y00 := 0.1; add_rect(r)
@@ -518,7 +520,7 @@ func _nature() -> void:
 	var X := func(a: Array, lo: float, hi: float, rad: float) -> Array:
 		var o := []; for p in a: o.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(lo,hi)),p)); add_circ(p.x,p.z,rad)
 		return o
-	var vis: float = [140.0,230.0,420.0][int(G.s.q)]
+	var vis: float = [140.0,230.0,420.0,600.0][int(G.s.q)]
 	if palms: _multi(palm_mesh(),X.call(palms,0.85,1.2,0.35),[],vis)
 	if trees: _multi(tree_mesh(),X.call(trees,0.85,1.15,0.3),[],vis)
 	if wild: _multi(tree_mesh(),X.call(wild,1.0,1.9,0.4),[],vis*2.0,false)

@@ -2,18 +2,20 @@ extends SceneTree
 # dev only: raw skinned meshes -> ArrayMesh resources with automatic levels of detail
 func _init() -> void:
 	var D := "/home/user/dz-tools/hraw/"
-	for old in DirAccess.get_files_at("res://human"): if old.ends_with(".res"): DirAccess.remove_absolute("res://human/"+old)
+	# PART=i/n bakes every n-th file only, so several processes can share the work
+	var pt := OS.get_environment("PART").split("/"); var num := 0
 	for f in DirAccess.get_files_at(D):
 		if not f.ends_with(".raw"): continue
+		num += 1; if pt.size() == 2 and num%int(pt[1]) != int(pt[0]): continue
 		var b := FileAccess.get_file_as_bytes(D+f); var nv := b.decode_u32(0); var nt := b.decode_u32(4); var o := 8; var a := []; a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = _v3(_fl(b,o,nv*3)); o += nv*12; a[Mesh.ARRAY_NORMAL] = _v3(_fl(b,o,nv*3)); o += nv*12
 		var u: PackedFloat32Array = _fl(b,o,nv*2); var uv := PackedVector2Array()
 		for k in nv: uv.append(Vector2(u[k*2],u[k*2+1]))
 		a[Mesh.ARRAY_TEX_UV] = uv; o += nv*8
 		a[Mesh.ARRAY_BONES] = b.slice(o,o+nv*16).to_int32_array(); o += nv*16; a[Mesh.ARRAY_WEIGHTS] = _fl(b,o,nv*4); o += nv*16; a[Mesh.ARRAY_INDEX] = b.slice(o,o+nt*12).to_int32_array()
-		var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES,a); if not f.contains("hair"): im.generate_lods(60,25,[])
+		var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES,a); if not f.contains("hair") and not f.contains("beard") and not f.contains("goatee") and not f.contains("moust"): im.generate_lods(60,25,[])
 		var m := im.get_mesh(); ResourceSaver.save(m,"res://human/"+f.get_basename()+".res",ResourceSaver.FLAG_COMPRESS)
-		var pick := -1; for k in im.get_surface_lod_count(0): if im.get_surface_lod_indices(0,k).size()/3 >= (3200 if f.contains("body") else 700): pick = k
+		var pick := -1; for k in im.get_surface_lod_count(0): if im.get_surface_lod_indices(0,k).size()/3 >= (1500 if f.contains("trunk") else (1400 if f.contains("head_") else 700)): pick = k
 		ResourceSaver.save(_low(a,im.get_surface_lod_indices(0,pick)) if pick >= 0 else m,"res://human/lo_"+f.get_basename()+".res",ResourceSaver.FLAG_COMPRESS)
 		var l := []; for k in im.get_surface_lod_count(0): l.append(im.get_surface_lod_indices(0,k).size()/3)
 		if f.contains("body") or f.contains("hoodie"): print(f," ",nt," lods ",l)

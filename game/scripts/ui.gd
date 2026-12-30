@@ -65,6 +65,12 @@ static func ico(o: CanvasItem, n: String, p: Vector2, s: float, c: Color) -> voi
 		"cross": o.draw_rect(Rect2(p+Vector2(-0.22,-0.75)*s,Vector2(0.44,1.5)*s),c); o.draw_rect(Rect2(p+Vector2(-0.75,-0.22)*s,Vector2(1.5,0.44)*s),c)
 		"aim": o.draw_arc(p,0.55*s,0,TAU,26,c,0.13*s,true); o.draw_circle(p,0.13*s,c); for k in 4: var v := Vector2.from_angle(k*PI/2); o.draw_line(p+v*0.4*s,p+v*0.95*s,c,0.13*s)
 		"road": _pg(o,[-0.8,0.85,-0.25,-0.85,0.25,-0.85,0.8,0.85],p,s,c); for k in 3: o.draw_line(p+Vector2(0,-0.65+k*0.5)*s,p+Vector2(0,-0.42+k*0.52)*s,Color(0,0,0,0.6),(0.08+0.04*k)*s)
+		"ball": o.draw_arc(p,0.75*s,0,TAU,30,c,0.13*s,true); var pg := []; for k in 5: var v := Vector2.from_angle(-PI/2+TAU*k/5); pg.append_array([v.x*0.34,v.y*0.34]); o.draw_line(p+v*0.3*s,p+v*0.75*s,c,0.1*s,true); if k == 4: _pg(o,pg,p,s,c)
+		"cloud": for e in [[-0.45,0.2,0.36],[0.0,-0.12,0.48],[0.48,0.18,0.36],[0.0,0.3,0.34]]: o.draw_circle(p+Vector2(e[0],e[1])*s,e[2]*s,c)
+		"fuel": o.draw_rect(Rect2(p+Vector2(-0.65,-0.8)*s,Vector2(0.85,1.6)*s),c); o.draw_rect(Rect2(p+Vector2(-0.48,-0.62)*s,Vector2(0.5,0.45)*s),Color(0,0,0,0.5)); pl.call([0.2,-0.1,0.48,-0.1,0.48,0.5,0.75,0.5,0.75,-0.4,0.45,-0.7],0.14)
+		"up": pl.call([-0.6,0.3,0,-0.35,0.6,0.3],0.28)
+		"down": pl.call([-0.6,-0.3,0,0.35,0.6,-0.3],0.28)
+		"shirt": _pg(o,[-0.35,-0.8,-0.95,-0.4,-0.7,0.05,-0.5,-0.08,-0.5,0.8,0.5,0.8,0.5,-0.08,0.7,0.05,0.95,-0.4,0.35,-0.8,0,-0.55],p,s,c)
 		"clock": o.draw_arc(p,0.72*s,0,TAU,30,c,0.18*s,true); pl.call([0,-0.42,0,0.05,0.32,0.2],0.16)
 	if n == "star": var r := []; for k in 10: var a := -PI/2+k*PI/5; var q := 0.92 if k%2 == 0 else 0.40; r.append_array([cos(a)*q,sin(a)*q]); if k == 9: _pg(o,r,p,s,c)
 static func _pg(o: CanvasItem, a: Array, p: Vector2, s: float, c: Color) -> void:

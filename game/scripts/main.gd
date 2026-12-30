@@ -18,7 +18,7 @@ func _load(r: int) -> void:
 	if P: P.active = false; hud.queue_free(); P.queue_free(); W.queue_free(); P = null; await get_tree().process_frame
 	if G.region != r: G.from = G.region
 	G.region = r; G.s.region = r; W = GeoWorld.new() if G.REG[r].id in GeoWorld.DIR else World.new(); var pr := func(f): b.value = f; pl.text = "%s  %d%%"%[G.t("loading"),int(f*100)]
-	W.progress.connect(pr); add_child(W); await W.build(G.REG[r].id); W.progress.disconnect(pr); P = Play.new(); hud = Hud.new(P); P.hud = hud; add_child(P); P.setup(W); ui.add_child(hud); ui.move_child(hud,0); hud.pause.connect(pause); hud.mapreq.connect(func(): citymap()); hud.jobs.connect(func(): missions(true)); hud.phone.connect(phone); P.ask.connect(ask); P.talkto.connect(dialog); P.gate.connect(func(q): _ingame = true; _travel(q)); Voice.P = P; P.finished.connect(result); P.pose_menu(); await get_tree().process_frame; await get_tree().process_frame; busy = false
+	W.progress.connect(pr); add_child(W); await W.build(G.REG[r].id); W.progress.disconnect(pr); P = Play.new(); hud = Hud.new(P); P.hud = hud; add_child(P); P.setup(W); ui.add_child(hud); ui.move_child(hud,0); hud.pause.connect(pause); hud.mapreq.connect(func(): citymap()); hud.jobs.connect(func(): missions(true)); hud.phone.connect(phone); hud.invreq.connect(func(): inventory(true)); P.shop.connect(openshop); P.ask.connect(ask); P.talkto.connect(dialog); P.gate.connect(func(q): _ingame = true; _travel(q)); Voice.P = P; P.finished.connect(result); P.pose_menu(); await get_tree().process_frame; await get_tree().process_frame; busy = false
 func _logo() -> TextureRect: var t := TextureRect.new(); t.texture = load("res://tex/logo.png"); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; return t
 func _whsto(c: Control) -> void: var t := TextureRect.new(); t.texture = load("res://tex/whsto.png"); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.layout_direction = Control.LAYOUT_DIRECTION_LTR; UI.put(c,t,[0,0,0,0],[24,14,144,84])
 func splash() -> void:
@@ -26,9 +26,9 @@ func splash() -> void:
 	var l := UI.label(G.t("welcome"),24,true); l.add_theme_constant_override("outline_size",8); l.add_theme_color_override("font_outline_color",Color(0,0,0,0.6)); UI.put(c,l,[0,1,0,1],[40,-80,500,-30]); var b := UI.btn(G.t("tap"),UI.YEL,home,"play",Vector2(380,66),28); UI.put(c,b,[1,1,1,1],[-430,-100,-50,-34]); var full := Button.new(); full.flat = true; full.focus_mode = Control.FOCUS_NONE; full.add_theme_stylebox_override("hover",StyleBoxEmpty.new()); full.add_theme_stylebox_override("pressed",StyleBoxEmpty.new()); full.pressed.connect(home); UI.put(c,full,[0,0,1,1],[0,0,0,0])
 func chip(ic: String, t: String) -> PanelContainer: var p := UI.panel(UI.PAN,10); var s: StyleBoxFlat = p.get_theme_stylebox("panel"); s.content_margin_top = 4; s.content_margin_bottom = 4; var h := UI.hb(8); var i := UI.Ico.new(ic,26); i.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(i); h.add_child(UI.label(t,21,true)); p.add_child(h); return p
 func home() -> void:
-	scr = "home"; var c := clear(); unstage(); P.pose_menu(); hud.release(); _whsto(c)
+	scr = "home"; gback = Callable(); inside = false; dopen = false; var c := clear(); unstage(); P.pose_menu(); hud.release(); _whsto(c)
 	var v := UI.vb(9); var bw := 330.0
-	for e in [["play",UI.YEL,"play",play,72,32],["cars",UI.BLU,"car",func(): garage(),52,24],["map",UI.GRN,"pin",func(): algeria(),52,24],["missions",UI.RED,"flag",func(): missions(false),52,24],["multi",UI.PUR,"users",multi,52,24],["character",Color(0.02,0.47,0.55),"person",character,52,24],["settings",UI.SLT,"gear",func(): settings(),52,24]]: v.add_child(UI.btn(G.t(e[0]),e[1],e[3],e[2],Vector2(bw,e[4]),e[5]))
+	for e in [["play",UI.YEL,"play",play,72,32],["cars",UI.BLU,"car",func(): garage(),52,24],["map",UI.GRN,"pin",func(): algeria(),52,24],["missions",UI.RED,"flag",func(): missions(false),52,24],["multi",UI.PUR,"users",multi,52,24],["character",Color(0.02,0.47,0.55),"person",func(): wtab = 0; character(),52,24],["inv",Color(0.55,0.30,0.02),"box",func(): inventory(),52,24],["settings",UI.SLT,"gear",func(): settings(),52,24]]: v.add_child(UI.btn(G.t(e[0]),e[1],e[3],e[2],Vector2(bw,e[4]),e[5]))
 	UI.put(c,v,[1,0,1,0],[-bw-50,96,-50,560]); var h := UI.hb(10); h.add_child(chip("coin",G.money(G.s.coins))); h.add_child(chip("star","%s %d"%[G.t("level"),G.level()])); UI.put(c,h,[1,0,1,0],[-400,22,-50,66]); h.alignment = BoxContainer.ALIGNMENT_END
 	var pb := UI.btn(str(G.s.name),Color(0.05,0.10,0.20,0.9),profile,"person",Vector2(230,50),21,0.0); UI.put(c,pb,[0,0,0,0],[164,22,394,72]); var db := UI.btn(G.t("daily"),Color(0.55,0.30,0.02),daily,"star",Vector2(290,48),20); UI.put(c,db,[0,1,0,1],[40,-74,330,-26]); var ci := chip("pin",G.tr3(G.REG[G.region].n)); UI.put(c,ci,[0,1,0,1],[350,-74,620,-26])
 func play() -> void:
@@ -56,12 +56,45 @@ func studio() -> void:
 	for k in [[Vector3(4,5,6),Color(1,0.95,0.88),6.5],[Vector3(-5,4,4),Color(0.7,0.85,1),4.8],[Vector3(0,6,-3),Color(1,1,1),3.0]]: var l := OmniLight3D.new(); l.position = k[0]; l.light_color = k[1]; l.light_energy = k[2]; l.omni_range = 16; stage.add_child(l)
 func _m(m: Mesh) -> MeshInstance3D: var n := MeshInstance3D.new(); n.mesh = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return n
 func unstage() -> void:
-	P.cam.h_offset = 0
-	if stage: CarVis.set_studio(false); stage.queue_free(); stage = null; showcar = null; showme = null; W.sun.shadow_enabled = int(G.s.q) > 0; W.env.fog_enabled = true
+	P.cam.h_offset = 0; P.cam.near = 0.3 if W.geo else 0.25; fing.clear(); showit = null if stage else showit
+	if stage: CarVis.set_studio(false); stage.queue_free(); stage = null; showcar = null; showme = null; showit = null; P.cam.near = 0.3 if W.geo else 0.25; fing.clear(); W.sun.shadow_enabled = int(G.s.q) > 0; W.env.fog_enabled = true
 func show_car(id: String, o: Dictionary) -> void:
 	studio(); W.env.fog_enabled = false; if showme: showme.visible = false
+	if showit: showit.visible = false
 	if showcar == null: showcar = CarVis.new(); stage.add_child(showcar); showcar.position.y = 0.14
-	showcar.visible = true; showcar.setup(id,G.PAINT[int(o.c)],int(o.w),int(o.s),int(o.p)); showcar.tune(o.get("t",[0,0,0,0])); P.cam.fov = 21 if showcar.bike else (32 if id in ["sahra","djurdjura","bahdja"] else 28); P.cam.look_at_from_position(stage.position+Vector3(0,2.1,10.2),stage.position+Vector3(0,0.55 if scr == "garage" else 0.75,0)); P.cam.h_offset = 0.75 if scr == "garage" else 1.25
+	showcar.visible = true; showcar.setup(id,G.PAINT[int(o.c)],int(o.w),int(o.s),int(o.p)); showcar.tune(o.get("t",[0,0,0,0,0])); if inside and showcar.bike: showcar.set_rider(G.look(G.s.look))
+	elif inside or dopen: showcar.cabin(); showcar.op.inner(inside)
+	if dopen and showcar.op: for k in range(1,7): if showcar.op.has(k): showcar.op.swing(k)
+	P.cam.near = 0.03; P.cam.h_offset = 0.0 if inside and not showcar.bike else (0.75 if scr == "garage" else 1.25); _orbit(0.0)
+# the camera of the studio: drag to turn around the vehicle or the person, two fingers or the wheel to come closer
+var ob := Vector3(0,0.19,1.0); var inside := false; var dopen := false; var idle_t := 0.0; var fing := {}; var focus := Vector2(1.10,3.9); var showit: Node3D
+func _orbit(dt: float) -> void:
+	if stage == null: return
+	var o := stage.position
+	if showcar and showcar.visible:
+		if inside and not showcar.bike: # driver's seat
+			var s: Dictionary = showcar.spec; showcar.rotation.y = spin; P.cam.global_transform = Transform3D(showcar.global_basis*Basis(Vector3.UP,ob.x)*Basis(Vector3.RIGHT,clampf(0.14-ob.y,-0.7,0.6)-0.16),showcar.global_transform*Vector3(-0.36+0.1*sin(ob.x),s.H-0.30,(s.d1+0.83)*0.5+0.12)); P.cam.fov = 72.0/clampf(ob.z,0.8,2.2); return
+		idle_t += dt; if idle_t > 3.0 and not inside: spin += dt*0.35
+		showcar.rotation.y = spin+ob.x; P.cam.fov = (21.0 if showcar.bike else (32.0 if showcar.id in ["sahra","djurdjura","bahdja","hilux","rrsport","rs6","cclass"] else 28.0))/ob.z; var h: float = 0.55 if scr == "garage" else 0.75; if showcar.bike: h += 0.1
+		P.cam.look_at_from_position(o+Vector3(0,h+10.2*sin(ob.y-0.04),10.2*cos(ob.y-0.04)),o+Vector3(0,h,0))
+	elif showme and showme.visible: showme.rotation.y = PI+0.35+ob.x; P.cam.fov = 34.0/ob.z; P.cam.look_at_from_position(o+Vector3(0,focus.x+focus.y*sin(ob.y-0.13),focus.y*cos(ob.y-0.13)),o+Vector3(0,focus.x,0))
+	elif showit and showit.visible:
+		idle_t += dt; if idle_t > 3.0: spin += dt*0.5
+		showit.rotation.y = spin+ob.x; P.cam.fov = 20.0/ob.z; P.cam.look_at_from_position(o+Vector3(0,1.2+3.0*sin(ob.y),3.0*cos(ob.y)),o+Vector3(0,1.1,0))
+func _pad(c: Control) -> void: # empty screen area that reads the drag; sits under every button
+	var g := Control.new(); g.layout_direction = Control.LAYOUT_DIRECTION_LTR; g.mouse_filter = Control.MOUSE_FILTER_STOP; UI.put(c,g,[0,0,1,1],[0,0,0,0]); c.move_child(g,0); g.gui_input.connect(_drag)
+func _drag(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		if e.pressed: fing[e.index] = e.position
+		else: fing.erase(e.index)
+	elif e is InputEventScreenDrag:
+		var was := _span(); fing[e.index] = e.position; 
+		if fing.size() < 2: _turn(e.relative)
+		elif was > 5: ob.z = clampf(ob.z*_span()/was,0.75,2.6)
+	elif e is InputEventMouseMotion and e.button_mask & 1 and fing.is_empty(): _turn(e.relative)
+	elif e is InputEventMouseButton and e.pressed and e.button_index in [4,5]: ob.z = clampf(ob.z*(1.08 if e.button_index == 4 else 0.93),0.75,2.6)
+func _span() -> float: var v := fing.values(); return v[0].distance_to(v[1]) if v.size() >= 2 else 0.0
+func _turn(d: Vector2) -> void: idle_t = 0.0; ob.x = wrapf(ob.x+d.x*(0.008 if not inside or (showcar and showcar.bike) else 0.005),-PI,PI); ob.y = clampf(ob.y+d.y*0.004,0.02 if not inside else -0.7,1.1)
 var _ft := 0.0; var _fn := 0
 func _process(dt: float) -> void:
 	# drop quality one step when the phone cannot keep up
@@ -71,68 +104,173 @@ func _process(dt: float) -> void:
 			if _fn/_ft < 27.0: G.s.q = int(G.s.q)-1; G.apply_q(); W.sun.shadow_enabled = int(G.s.q) > 0; G.save()
 			_ft = 0.0; _fn = 0
 	else: _ft = 0.0; _fn = 0
-	if showcar and showcar.visible: spin += dt*0.35; showcar.rotation.y = spin
+	if stage: _orbit(dt)
 	if showme and showme.visible: showme.animate(dt,0,0)
 # ------------------------------------------------------------ garage
+var gback := Callable(); var gfil := -1 # filter: -1 all, 0-5 kinds, 6 favourites
+func _gout() -> void:
+	inside = false; dopen = false
+	if gback.is_valid(): gback.call()
+	else: home()
+func openshop(k: String) -> void: # a WHSTO shop in the street: the same screens, back to the pavement afterwards
+	freeze(); _ingame = true; hud.visible = false; gback = func(): hud.visible = true; G.save(); gback = Callable(); unstage(); P.refresh(); _ingame = false; resume()
+	match k:
+		"show": gfil = -1; garage()
+		"moto":
+			gfil = 5; for q in G.CARS.size(): if int(G.CARS[q].k) == 5 and (not G.car(G.s.car).id in CarVis.SPEC or not CarVis.SPEC[G.s.car].has("bike")): sel = q; break
+			if CarVis.SPEC[G.s.car].has("bike"): garage()
+			else: scr = "garage"; _garage()
+		"tune": for q in G.CARS.size(): if G.CARS[q].id == G.s.car: sel = q
+		"acc": wtab = 5; character()
+		_: wtab = 2; character()
+	if k == "tune": custom()
 func garage() -> void:
 	scr = "garage"; for k in G.CARS.size(): if G.CARS[k].id == G.s.car: sel = k
-	spin = 2.6; _garage()
+	if gfil >= 0 and not _match(G.CARS[sel]): gfil = -1
+	spin = 2.6; ob = Vector3(0,0.19,1); inside = false; dopen = false; _garage()
+func _match(d: Dictionary) -> bool: return gfil < 0 or gfil == 6 and G.s.fav.has(d.id) or int(d.k) == gfil
 func _garage() -> void:
-	var c := frame(G.t("garage"),"car",home); var d: Dictionary = G.CARS[sel]; var own: bool = G.s.own.has(d.id); show_car(d.id,G.s.own[d.id] if own else {"c":d.col,"w":int(d.get("w",sel%4)),"s":0,"p":0})
-	var p := UI.panel(); var v := UI.vb(6); p.add_child(v); v.add_child(UI.label(G.tr3(d.n),36,true)); v.add_child(UI.label(G.tr3(d.cls),20,false,UI.YEL))
-	for s in [["speed",d.v/330.0,"%d %s"%[d.v,G.t("kmh")]],["accel",d.a/15.0,""],["brake",d.b/28.0,""],["grip",d.g/10.5,""]]:
-		var h := UI.hb(8); var l := UI.label(G.t(s[0]),19); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); if s[2] != "": h.add_child(UI.label(s[2],17,false,Color(0.8,0.88,1)))
-		v.add_child(h); v.add_child(UI.bar(s[1],UI.YEL,280,10))
-	UI.put(c,p,[1,0,1,0],[-350,100,-36,440])
+	scr = "garage"; var c := frame(G.t("garage"),"car",_gout); _pad(c); var d: Dictionary = G.CARS[sel]; var own: bool = G.s.own.has(d.id); var bike: bool = CarVis.SPEC[d.id].has("bike"); show_car(d.id,G.s.own[d.id] if own else {"c":d.col,"w":int(d.get("w",0)),"s":0,"p":0})
+	if not inside:
+		var p := UI.panel(); var v := UI.vb(4); p.add_child(v); var nh := UI.hb(8); var nl := UI.label(G.cname(d),28 if G.cname(d).length() > 14 else 34,true); nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nh.add_child(nl); var isf: bool = G.s.fav.has(d.id); nh.add_child(UI.btn("",UI.YEL if isf else Color(0.10,0.16,0.29),func(): (G.s.fav.erase(d.id) if isf else G.s.fav.append(d.id)); G.save(); _garage(),"star",Vector2(56,46),20,0.0)); v.add_child(nh); v.add_child(UI.label(G.tr3(d.cls),19,false,UI.YEL))
+		var hp2: float = d.hp*(1.0+0.12*int(G.s.own[d.id].t[0])) if own else float(d.hp)
+		for s in [["speed",d.v/330.0,"%d %s"%[d.v,G.t("kmh")]],["accel",d.a/15.0,"0-100: %.1f s"%_to100(d)],["brake",d.b/28.0,""],["grip",d.g/10.5,""],["power",sqrt(hp2/620.0),"%d %s"%[hp2,G.t("hp")]],["weight",d.kg/2350.0,"%d %s"%[d.kg,G.t("kg")]]]:
+			var h := UI.hb(8); var l := UI.label(G.t(s[0]),18); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); if s[2] != "": h.add_child(UI.label(s[2],16,false,Color(0.8,0.88,1)))
+			v.add_child(h); v.add_child(UI.bar(s[1],UI.YEL if s[0] != "weight" else UI.BLU.lightened(0.3),280,8))
+		UI.put(c,p,[1,0,1,0],[-356,88,-30,470])
+	var side := UI.vb(8); side.add_child(UI.btn(G.t("outside") if inside and not bike else (G.t("inside") if not bike else (A3("بدون السائق","Sans pilote","Without rider") if inside else A3("مع السائق","Avec pilote","With rider"))),UI.PUR,func(): inside = not inside; ob = Vector3(0,0.19 if not inside else 0.0,1); _garage(),"seat" if not bike else "person",Vector2(190,48),19)); if not bike and not inside: side.add_child(UI.btn(G.t("dopen"),UI.BLU if dopen else Color(0.10,0.16,0.29),func(): dopen = not dopen; _garage(),"door",Vector2(190,48),18))
+	UI.put(c,side,[0,0,0,0],[36,150,226,260]); var hint := UI.label(G.t("dragcar"),16,false,Color(0.75,0.84,1,0.8)); UI.put(c,hint,[0,0,0,0],[40,262,330,288])
+	var fl := UI.hb(6); var names: Array = [G.t("all")]+G.KINDS.map(func(q): return G.tr3(q))+[G.t("favs")]; for k in names.size(): fl.add_child(UI.btn(str(names[k]),UI.YEL if gfil == k-1 else Color(0.07,0.13,0.25,0.9),func(): _filter(k-1),"star" if k == 7 else "",Vector2(30+9*str(names[k]).length()+(26 if k == 7 else 0),40),15,0.0))
+	var fc := Control.new(); fc.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.put(c,fc,[0,0,1,0],[36,84,-370,130]); fc.add_child(fl)
+	if inside and not bike: hint.text = G.cname(d)+" · "+G.t("dragcar"); return
 	var row := UI.hb(12); row.alignment = BoxContainer.ALIGNMENT_CENTER
-	if d.price > 0: row.add_child(oldprice(d.price))
+	if d.price > 0: row.add_child(oldprice(d.price) if G.FREE else chip("coin",G.money(d.price)))
 	if own: row.add_child(UI.btn(G.t("custom"),UI.BLU,custom,"gear",Vector2(230,58),24)); var sb := UI.btn(G.t("selected") if G.s.car == d.id else G.t("select"),UI.GRN if G.s.car == d.id else UI.YEL,func(): G.s.car = d.id; G.save(); P.refresh(); _garage(),"check",Vector2(290,58),24); row.add_child(sb)
-	UI.put(c,row,[0,1,1,1],[40,-190,-40,-130]); var st := UI.hb(10); st.alignment = BoxContainer.ALIGNMENT_CENTER
-	for k in G.CARS.size(): var q: Dictionary = G.CARS[k]; var o: bool = G.s.own.has(q.id); var bb := UI.btn(G.tr3(q.n),UI.BLU if k == sel else Color(0.07,0.13,0.25),func(): sel = k; _garage(),("moto" if CarVis.SPEC[q.id].has("bike") else "car") if o else "lock",Vector2(168,62),17,0.08); st.add_child(bb)
-	var sc := ScrollContainer.new(); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; sc.layout_direction = Control.LAYOUT_DIRECTION_LTR; st.layout_direction = Control.LAYOUT_DIRECTION_LTR; sc.add_child(st); UI.put(c,sc,[0,1,1,1],[20,-100,-20,-30]); (func(): if is_instance_valid(sc): sc.scroll_horizontal = int(sel*178+84-sc.size.x/2)).call_deferred()
-	for e in [[-1,0.0,"left"],[1,1.0,"right"]]: var b := UI.btn("",Color(0.07,0.13,0.25,0.8),func(): sel = posmod(sel+e[0],G.CARS.size()); _garage(),e[2],Vector2(64,84),24,0.0); b.layout_direction = Control.LAYOUT_DIRECTION_LTR; var hold := Control.new(); hold.layout_direction = Control.LAYOUT_DIRECTION_LTR; hold.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.put(c,hold,[0,0,1,1],[0,0,0,0]); UI.put(hold,b,[0.42+0.27*e[0],0.45,0.42+0.27*e[0],0.45],[-32,-42,32,42])
+	else: row.add_child(UI.btn(G.t("buy"),UI.GRN,func(): _do(G.buy_car(d.id),_garage),"coin",Vector2(290,58),24))
+	UI.put(c,row,[0,1,1,1],[40,-190,-40,-130]); var st := UI.hb(10); st.alignment = BoxContainer.ALIGNMENT_CENTER; var list := range(G.CARS.size()).filter(func(k): return _match(G.CARS[k])); var at := maxi(0,list.find(sel))
+	for k in list: var q: Dictionary = G.CARS[k]; var o: bool = G.s.own.has(q.id); var bb := UI.btn(G.cname(q),UI.BLU if k == sel else Color(0.07,0.13,0.25),func(): sel = k; _garage(),("moto" if CarVis.SPEC[q.id].has("bike") else "car") if o else "lock",Vector2(176,62),16,0.08); st.add_child(bb)
+	var sc := ScrollContainer.new(); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; sc.layout_direction = Control.LAYOUT_DIRECTION_LTR; st.layout_direction = Control.LAYOUT_DIRECTION_LTR; sc.add_child(st); UI.put(c,sc,[0,1,1,1],[20,-100,-20,-30]); (func(): if is_instance_valid(sc) and st.get_child_count() > at: var b0: Control = st.get_child(at); sc.scroll_horizontal = int(b0.position.x+b0.size.x/2-sc.size.x/2)).call_deferred()
+	if list.size() > 1: for e in [[-1,"left"],[1,"right"]]: var b := UI.btn("",Color(0.07,0.13,0.25,0.8),func(): sel = list[posmod(at+e[0],list.size())]; _garage(),e[1],Vector2(64,84),24,0.0); b.layout_direction = Control.LAYOUT_DIRECTION_LTR; var hold := Control.new(); hold.layout_direction = Control.LAYOUT_DIRECTION_LTR; hold.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.put(c,hold,[0,0,1,1],[0,0,0,0]); UI.put(hold,b,[0.42+0.27*e[0],0.45,0.42+0.27*e[0],0.45],[-32,-42,32,42])
+func _filter(k: int) -> void:
+	gfil = k; for q in G.CARS.size(): if _match(G.CARS[sel]): break
+	if not _match(G.CARS[sel]): for q in G.CARS.size(): if _match(G.CARS[q]): sel = q; break
+	if not _match(G.CARS[sel]): gfil = -1; toast(G.t("favs")+": 0")
+	_garage()
+func _to100(d: Dictionary) -> float: # from the driving model itself
+	var v := 0.0; var t := 0.0; var vm: float = d.v/3.6; if vm < 27.8: return 99.0
+	while v < 27.78 and t < 40: v += d.a*maxf(0.0,1.0-pow(v/vm,1.7))*0.02; t += 0.02
+	return t
 func oldprice(n: int, big := true) -> PanelContainer: # former price struck through, then "free"
 	var p := UI.panel(Color(0.02,0.30,0.14,0.92),10,UI.GRN); var st: StyleBoxFlat = p.get_theme_stylebox("panel"); st.content_margin_top = 4; st.content_margin_bottom = 4; var h := UI.hb(10); h.add_child(UI.Ico.new("coin",24 if big else 18)); var l := UI.label(G.money(n),22 if big else 16,false,Color(1,1,1,0.72)); h.add_child(l); l.draw.connect(func(): l.draw_line(Vector2(-3,l.size.y*0.54),Vector2(l.size.x+3,l.size.y*0.54),Color(1,0.35,0.3),2.5 if big else 2.0)); h.add_child(UI.label(G.t("nowfree"),24 if big else 17,true,Color(0.55,1,0.65))); p.add_child(h); return p
 func head(v: Control, k: String, n: int) -> void:
-	var h := UI.hb(8); var l := UI.label(G.t(k),20,true,UI.YEL); h.add_child(l); h.add_child(UI.spacer()); if n > 0: h.add_child(oldprice(n,false))
+	var h := UI.hb(8); var l := UI.label(G.t(k),20,true,UI.YEL); h.add_child(l); h.add_child(UI.spacer()); if n > 0: h.add_child(oldprice(n,false) if G.FREE else UI.label(G.money(n),17,true,UI.YEL))
 	v.add_child(h)
 func swatches(par: Control, cols: Array, curv: int, cb: Callable, n := 5) -> void:
 	var g := GridContainer.new(); g.columns = n; g.add_theme_constant_override("h_separation",10); g.add_theme_constant_override("v_separation",10); par.add_child(g)
 	for k in cols.size():
-		var b := Button.new(); b.custom_minimum_size = Vector2(50,50) if n < 7 else Vector2(42,42); b.focus_mode = Control.FOCUS_NONE; for s in ["normal","hover","pressed"]: b.add_theme_stylebox_override(s,UI.box(cols[k],10,0,UI.YEL if k == curv else Color(1,1,1,0.35),4 if k == curv else 1))
+		var b := Button.new(); b.custom_minimum_size = Vector2(50,50) if n < 7 else Vector2(41,41); b.focus_mode = Control.FOCUS_NONE; for s in ["normal","hover","pressed"]: b.add_theme_stylebox_override(s,UI.box(cols[k],10,0,UI.YEL if k == curv else Color(1,1,1,0.35),4 if k == curv else 1))
 		b.pressed.connect(func(): G.snd("click"); cb.call(k)); g.add_child(b)
 func opts(par: Control, names: Array, curv: int, cb: Callable, n := 4, w := 70.0) -> void:
 	var g := GridContainer.new(); g.columns = n; g.add_theme_constant_override("h_separation",8); g.add_theme_constant_override("v_separation",8); par.add_child(g)
 	for k in names.size(): g.add_child(UI.btn(str(names[k]),UI.BLU if k == curv else Color(0.10,0.16,0.29),func(): cb.call(k),"",Vector2(w,46),19,0.0))
 func custom() -> void:
-	scr = "custom"; var id: String = G.CARS[sel].id; var o: Dictionary = G.s.own[id]; var c := frame(G.t("custom"),"gear",func(): G.save(); P.refresh(); garage() if G.s.car == id else _garage()); show_car(id,o); var set1 := func(k: String, i: int): o[k] = i; custom()
-	if not o.has("t"): o.t = [0,0,0,0]
-	var tn := func(k: int, i: int): o.t[k] = i; custom()
-	P.cam.h_offset = 1.5; var p := UI.panel(); var v := UI.vb(7); p.add_child(v); head(v,"paint",800); swatches(v,G.PAINT,int(o.c),func(i): set1.call("c",i)); var S := G.t("stock")
-	if not CarVis.SPEC[id].has("bike"):
-		head(v,"wheels",2500); opts(v,["1","2","3","4","5"],int(o.w),func(i): set1.call("w",i),5,56); head(v,"wing",1800); opts(v,[S,"1","2","3"],int(o.t[3]),func(i): tn.call(3,i)); head(v,"susp",2200); opts(v,[S,"-2","-4","-6"],int(o.t[2]),func(i): tn.call(2,i)); head(v,"stripes",600); opts(v,["0","1","2","3"],int(o.s),func(i): set1.call("s",i))
-	head(v,"engine",6000); opts(v,[S,"+1","+2","+3"],int(o.t[0]),func(i): tn.call(0,i)); head(v,"brake",3000); opts(v,[S,"+1","+2","+3"],int(o.t[1]),func(i): tn.call(1,i))
-	if not CarVis.SPEC[id].has("bike"): head(v,"plate",300); opts(v,["001","213","016","031","025","047","023","777"],int(o.p),func(i): set1.call("p",i))
+	scr = "custom"; inside = false; dopen = false; var id: String = G.CARS[sel].id; var o: Dictionary = G.s.own[id]; var c := frame(G.t("custom"),"gear",func(): G.save(); P.refresh(); garage() if G.s.car == id else _garage()); _pad(c); show_car(id,o); var set1 := func(k: String, i: int, n: int): _do(G.pay(n if i != int(o[k]) else 0),func(): o[k] = i; custom())
+	var tn := func(k: int, i: int, n: int): _do(G.pay(n if i != int(o.t[k]) and i > 0 else 0),func(): o.t[k] = i; custom())
+	P.cam.h_offset = 1.5; var p := UI.panel(); var v := UI.vb(7); p.add_child(v); head(v,"paint",800); swatches(v,G.PAINT,int(o.c),func(i): set1.call("c",i,800)); var S := G.t("stock"); var bike: bool = CarVis.SPEC[id].has("bike")
+	if not bike:
+		head(v,"wheels",2500); opts(v,["1","2","3","4","5","6","7","8"],int(o.w),func(i): set1.call("w",i,2500),4,72); head(v,"wing",1800); opts(v,[S,"1","2","3"],int(o.t[3]),func(i): tn.call(3,i,1800)); head(v,"susp",2200); opts(v,[S,"-2","-4","-6"],int(o.t[2]),func(i): tn.call(2,i,2200)); head(v,"stripes",600); opts(v,["0","1","2","3"],int(o.s),func(i): set1.call("s",i,600))
+	head(v,"tyres",1600); opts(v,["ty0","ty1","ty2","ty3"].map(func(q): return G.t(q)),int(o.t[4]),func(i): tn.call(4,i,1600),4,76); head(v,"engine",6000); opts(v,[S,"+1","+2","+3"],int(o.t[0]),func(i): tn.call(0,i,6000)); head(v,"brake",3000); opts(v,[S,"+1","+2","+3"],int(o.t[1]),func(i): tn.call(1,i,3000))
+	if not bike: head(v,"plate",300); opts(v,["001","213","016","031","025","047","023","777"],int(o.p),func(i): set1.call("p",i,300))
 	_rightp(c,p,90,-14,-400)
-func _rightp(c: Control, p: Control, top: float, bot: float, w: float) -> void: var h := Control.new(); h.layout_direction = Control.LAYOUT_DIRECTION_LTR; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.put(c,h,[0,0,1,1],[0,0,0,0]); var s := ScrollContainer.new(); s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; s.layout_direction = dirn(); UI.put(h,s,[1,0,1,1],[w-20,top,-24,bot]); p.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.add_child(p)
+func _rightp(c: Control, p: Control, top: float, bot: float, w: float) -> ScrollContainer: var h := Control.new(); h.layout_direction = Control.LAYOUT_DIRECTION_LTR; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.put(c,h,[0,0,1,1],[0,0,0,0]); var s := ScrollContainer.new(); s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; s.layout_direction = dirn(); UI.put(h,s,[1,0,1,1],[w-20,top,-24,bot]); p.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.add_child(p); return s
 # ------------------------------------------------------------ character
+var wtab := 0; var keepscroll := 0
+const WT := [["face","person"],["hair","person"],["top","shirt"],["bottoms","shirt"],["shoes","run"],["hats","person"],["glasst","cam"],["neckt","star"],["watcht","clock"],["bagt","box"],["glovet","hand"],["maskt","lock"],["helmt","moto"],["wardrobe","star"]]
+const WK := ["","","top","bot","shoe","hat","glasses","neck","watch","bag","glove","mask","helm",""]
+const WC := ["","","tc","pants","shc","htc","","nc","","bgc","","mc","hmc",""]
 func character() -> void:
 	scr = "character"; studio(); W.env.fog_enabled = false; if showcar: showcar.visible = false
-	if showme == null: showme = Human.new(); stage.add_child(showme); showme.position.y = 0.14
-	showme.visible = true; showme.setup(G.look(G.s.look)); showme.rotation.y = PI+[0.35,PI-0.5][int(tab >= 2 and G.s.look.top == 0)]*1.0; P.cam.fov = 34; P.cam.h_offset = 0.62; P.cam.look_at_from_position(stage.position+Vector3(0,1.35,3.9),stage.position+Vector3(0,1.10,0))
-	var c := frame(G.t("character"),"person",func(): G.save(); P.refresh(); home()); var l: Dictionary = G.s.look; var set1 := func(k: String, i: int): _setlook(k,i)
-	var p := UI.panel(); var v := UI.vb(7); p.add_child(v); var f := int(l.f);
-	var A := func(a,b,cc): return [a,b,cc][int(G.s.lang)]
+	if showit: showit.visible = false
+	if showme == null: showme = Human.new(); stage.add_child(showme); showme.position.y = 0.14; ob = Vector3(0,0.13,1)
+	showme.visible = true; G.s.look = Wear.clean(G.s.look); var l: Dictionary = G.s.look; showme.setup(G.look(l)); if wtab == 12: showme.ride(true)
+	focus = [Vector2(1.10,3.9),Vector2(1.74,1.5),Vector2(1.45,1.7),Vector2(0.35,1.9)][{0:1,1:1,5:1,6:1,7:2,11:1,12:1,4:3}.get(wtab,0)]; P.cam.h_offset = 0.62*focus.y/3.9; P.cam.near = 0.05; _orbit(0.0)
+	var c := frame(G.t("character"),"person",_cout); _pad(c); var f := int(l.f)
+	var set1 := func(k: String, i: int): _setlook(k,i)
+	var rail := UI.vb(6); for k in WT.size(): rail.add_child(UI.btn(G.t(WT[k][0]),UI.YEL if k == wtab else Color(0.07,0.13,0.25,0.92),func(): wtab = k; keepscroll = 0; character(),WT[k][1],Vector2(204,42),17,0.0))
+	var hold := Control.new(); hold.layout_direction = Control.LAYOUT_DIRECTION_LTR; hold.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.put(c,hold,[0,0,1,1],[0,0,0,0]); var rs := ScrollContainer.new(); rs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; rs.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; rs.layout_direction = dirn(); rs.add_child(rail); UI.put(hold,rs,[0,0,0,1],[30,88,240,-16]); (func(): if is_instance_valid(rs): rs.scroll_vertical = maxi(0,(wtab-6)*48)).call_deferred()
+	var p := UI.panel(); var v := UI.vb(8); p.add_child(v); var A := func(a,b,cc): return [a,b,cc][int(G.s.lang)]
 	var H := func(t): v.add_child(UI.label(G.t(t),19,true,UI.YEL))
-	opts(v,[A.call("رجل","Homme","Man"),A.call("امرأة","Femme","Woman")],f,func(i): set1.call("f",i),2,150)
-	H.call("skin"); swatches(v,G.SKIN,int(l.skin),func(i): set1.call("skin",i),7); H.call("hair"); var hs := [0,1] if f == 0 else [2,3,4]; opts(v,[A.call("قصير","Court","Short"),A.call("قبعة","Casquette","Cap")] if f == 0 else [A.call("طويل","Long","Long"),A.call("حجاب","Hijab","Hijab"),A.call("كعكة","Chignon","Bun")],hs.find(int(l.hair)),func(i): set1.call("hair",hs[i]),3,104); swatches(v,G.HAIRC,int(l.hc),func(i): set1.call("hc",i),7)
-	H.call("top"); opts(v,[A.call("هودي DZ","Hoodie DZ","DZ hoodie"),A.call("قميص","T-shirt","T-shirt"),A.call("بولو","Polo","Polo"),A.call("سترة","Veste","Jacket") if f == 0 else A.call("تنورة","Jupe","Skirt")],int(l.top),func(i): set1.call("top",i),4,82); swatches(v,G.CLOTH,int(l.tc),func(i): set1.call("tc",i),8); H.call("pants"); swatches(v,G.PANT,int(l.pants),func(i): set1.call("pants",i),7); H.call("extras")
-	var h := UI.hb(8); v.add_child(h); h.add_child(UI.btn(A.call("نظارات","Lunettes","Glasses"),UI.BLU if l.glasses else Color(0.10,0.16,0.29),func(): set1.call("glasses",1-int(l.glasses)),"",Vector2(150,46),19,0.0)); if f == 0: h.add_child(UI.btn(A.call("لحية","Barbe","Beard"),UI.BLU if l.beard else Color(0.10,0.16,0.29),func(): set1.call("beard",1-int(l.beard)),"",Vector2(150,46),19,0.0))
-	_rightp(c,p,90,-16,-450)
+	var nm := func(T: Array): return T.map(func(q): return G.tr3(q))
+	match wtab:
+		0:
+			opts(v,[A.call("رجل","Homme","Man"),A.call("امرأة","Femme","Woman")],f,func(i): set1.call("f",i),2,190); H.call("face"); opts(v,["1","2","3","4"],int(l.face),func(i): set1.call("face",i),4,90); H.call("skin"); swatches(v,G.SKIN,int(l.skin),func(i): set1.call("skin",i),7)
+			H.call("age"); opts(v,nm.call(Wear.AGE),int(l.age),func(i): set1.call("age",i),3,122); H.call("build"); opts(v,nm.call(Wear.BUILD),int(l.build),func(i): set1.call("build",i),3,122); H.call("tall"); opts(v,nm.call(Wear.TALL),int(l.tall),func(i): set1.call("tall",i),3,122)
+			v.add_child(UI.btn(G.t("random"),UI.PUR,_rnd.bind(f),"reset",Vector2(390,48),20))
+		1:
+			H.call("hair"); var hs := Wear.HAIRS.filter(func(q): return int(q[2]) == 2 or int(q[2]) == f); opts(v,hs.map(func(q): return G.tr3(q[1])),hs.map(func(q): return q[0]).find(int(l.hair)),func(i): set1.call("hair",hs[i][0]),3,124); swatches(v,G.HAIRC,int(l.hc),func(i): set1.call("hc",i),7)
+			if f == 0: H.call("beardt"); opts(v,Wear.BEARDS.map(func(q): return G.tr3(q.n)),int(l.beard),func(i): set1.call("beard",i),3,124)
+		13: _outfits(v)
+		_:
+			var s: String = WK[wtab]; var T: Array = Wear.SLOT[s]; var cur := int(l[s]); var hd := UI.hb(8); hd.add_child(UI.label(G.tr3(T[cur].n),22,true)); hd.add_child(UI.spacer()); if int(T[cur].get("price",0)) > 0: hd.add_child(oldprice(int(T[cur].price),false) if G.FREE else UI.label(G.t("selected"),16))
+			v.add_child(hd); if wtab == 5 and int(l.hair) == 3: v.add_child(UI.label(A.call("القبعات لا تُلبس فوق الحجاب","Pas de chapeau sur le hijab","No hats over a hijab"),17,false,UI.YEL))
+			if WC[wtab] != "": swatches(v,Wear.PANT if wtab == 3 else Wear.COL,int(l[WC[wtab]]),func(i): set1.call(WC[wtab],i),8)
+			for ct in (Wear.CATS.size() if s == "top" else 1):
+				var ix := range(T.size()).filter(func(k): return Wear.fits(T[k],f) and (s != "top" or int(T[k].cat) == ct)); if ix.is_empty(): continue
+				if s == "top": v.add_child(UI.label(G.tr3(Wear.CATS[ct]),18,true,UI.YEL))
+				var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation",8); g.add_theme_constant_override("v_separation",8); v.add_child(g)
+				for k in ix: var has := G.has_wear(s,k); g.add_child(UI.btn(G.tr3(T[k].n)+("" if has else "  "+G.money(T[k].price)),UI.BLU if k == cur else Color(0.10,0.16,0.29),func(): _do(G.buy_wear(s,k),func(): set1.call(s,k)),"" if has else "lock",Vector2(191,46),17,0.0))
+	var sc := _rightp(c,p,90,-16,-450); sc.get_v_scroll_bar().value_changed.connect(func(x): keepscroll = int(x)); var ks := keepscroll; (func(): if is_instance_valid(sc): sc.scroll_vertical = ks).call_deferred()
+func _do(ok: bool, cb: Callable) -> void: # after a purchase
+	if ok: cb.call()
+	else: toast(G.t("nomoney"))
+func _cout() -> void:
+	G.save()
+	if gback.is_valid(): gback.call()
+	else: P.refresh(); home()
+func _rnd(f: int) -> void:
+	var r := RandomNumberGenerator.new(); r.randomize(); var q := Wear.random(r)
+	while q.f != f: q = Wear.random(r)
+	_wearall(q)
+func _eq(on: bool) -> void:
+	if not Gear.equip(isel,on): toast(G.t("slotsfull"))
+	G.save()
 func _setlook(k: String, i: int) -> void:
 	var l: Dictionary = G.s.look; l[k] = i
-	if k == "f": l.hair = 2 if i == 1 else 0; l.top = 1 if i == 1 else 0
-	character()
+	if k == "f": l.hair = 3 if i == 1 else 0; l.top = 3 if i == 1 else 0; l.bot = 0; l.shoe = 0; l.beard = 0
+	G.s.look = Wear.clean(l); Net.push_info(); character()
+func _wearall(q: Dictionary) -> void: # keeps what is not owned out of the outfit
+	q = Wear.clean(q); for s in Wear.SLOT: if not G.has_wear(s,int(q[s])): q[s] = G.s.look[s]
+	G.s.look = Wear.clean(q); Net.push_info(); character()
+func _outfits(v: Control) -> void: # wardrobe: twelve outfits, favourites first
+	var F: Array = G.s.fits; v.add_child(UI.btn("%s  (%d/12)"%[G.t("saveoutfit"),F.size()],UI.GRN,func(): if F.size() < 12: F.append({"l":G.s.look.duplicate(),"fav":false}); G.snd("coin"); G.save(); character(),"check",Vector2(396,50),20)); if F.is_empty(): v.add_child(UI.label(G.t("emptyw"),19,false,Color(0.8,0.88,1)))
+	var ix := range(F.size()); ix.sort_custom(func(a,b): return bool(F[a].fav) and not bool(F[b].fav) if bool(F[a].fav) != bool(F[b].fav) else a < b)
+	for k in ix:
+		var o: Dictionary = F[k]; var h := UI.hb(6); var t: Dictionary = Wear.TOPS[int(Wear.clean(o.l).top)]; h.add_child(UI.btn("%d · %s"%[k+1,G.tr3(t.n)],UI.BLU if Wear.clean(o.l) == G.s.look else Color(0.10,0.16,0.29),func(): _wearall(o.l.duplicate()),"shirt",Vector2(266,50),17,0.0))
+		h.add_child(UI.btn("",UI.YEL if o.fav else Color(0.10,0.16,0.29),func(): o.fav = not o.fav; G.save(); character(),"star",Vector2(58,50),18,0.0)); h.add_child(UI.btn("",UI.RED,func(): F.remove_at(k); G.save(); character(),"x",Vector2(58,50),18,0.0)); v.add_child(h)
+# ------------------------------------------------------------ equipment
+var isel := "kit"; var inv0 := ""
+func inventory(ing := false) -> void:
+	if ing: freeze(); _ingame = true; hud.visible = false
+	scr = "inv"; studio(); W.env.fog_enabled = false; if showcar: showcar.visible = false
+	if showme: showme.visible = false
+	if showit: showit.free()
+	showit = Node3D.new(); stage.add_child(showit); showit.position = Vector3(0,1.1,0); if inv0 != isel: inv0 = isel; ob = Vector3(0,0.2,1); idle_t = 0.0; spin = {"flag":1.7,"paint":2.0,"shield":3.4,"mega":2.6,"torch":2.3,"bino":2.8}.get(isel,0.6)
+	var m := Gear.mesh(isel,Gear.col(isel)); showit.add_child(m); var ab := m.get_aabb(); if isel == "flag": ab = AABB(Vector3(-0.5,-0.35,-0.5),Vector3(1.0,1.6,1.0))
+	var k := 0.62/maxf(0.05,ab.size[ab.size.max_axis_index()]); showit.scale = Vector3.ONE*k; m.position = -ab.get_center(); P.cam.h_offset = 0.0; P.cam.near = 0.05; _orbit(0.0)
+	var out := (func(): hud.visible = true; unstage(); P.refresh(); _ingame = false; resume()) if ing else home; var c := frame(G.t("inv"),"box",func(): G.save(); out.call()); _pad(c); var rf := func(): inventory(ing) if not ing else _inv2()
+	var p := UI.panel(); var v := UI.vb(6); p.add_child(v)
+	for ct in Gear.CATS.size():
+		v.add_child(UI.label(G.tr3(Gear.CATS[ct]),17,true,UI.YEL)); var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation",8); g.add_theme_constant_override("v_separation",6); v.add_child(g)
+		for id in Gear.ids(): if int(Gear.ITEMS[id].cat) == ct: g.add_child(UI.btn(G.tr3(Gear.ITEMS[id].n)+(" ×%d"%int(G.s.items[id]) if Gear.ITEMS[id].has("n0") else ""),UI.BLU if id == isel else (Color(0.05,0.32,0.18) if G.s.eq.has(id) else Color(0.10,0.16,0.29)),func(): isel = id; rf.call(),Gear.ITEMS[id].ic,Vector2(194,46),16,0.0))
+	var hh := Control.new(); hh.layout_direction = Control.LAYOUT_DIRECTION_LTR; hh.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.put(c,hh,[0,0,1,1],[0,0,0,0]); p.layout_direction = dirn(); UI.put(hh,p,[0,0,0,0],[30,92,460,560])
+	var I: Dictionary = Gear.ITEMS[isel]; var on: bool = G.s.eq.has(isel); var q := UI.panel(); var w := UI.vb(8); q.add_child(w); w.add_child(UI.label(G.tr3(I.n),30,true)); var d := UI.label(G.tr3(I.d),19,false,Color(0.82,0.9,1)); d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; d.custom_minimum_size.x = 350; w.add_child(d)
+	w.add_child(UI.btn(G.t("unequip") if on else G.t("equip"),UI.SLT if on else UI.YEL,func(): _eq(not on); rf.call(),"x" if on else "check",Vector2(350,54),22)); w.add_child(UI.label("%s: %d / 4"%[G.t("slots"),G.s.eq.size()],17,false,Color(0.8,0.88,1)))
+	if I.has("n0"): var h := UI.hb(8); h.add_child(UI.label("%d / %d"%[int(G.s.items[isel]),int(I.max)],22,true)); h.add_child(UI.spacer()); var rb := UI.btn(G.t("refill"),UI.GRN,func(): (G.snd("coin") if Gear.refill(isel) else toast(G.t("nomoney"))); rf.call(),"reset",Vector2(180,46),18); rb.disabled = Gear.full(isel); h.add_child(rb); w.add_child(h)
+	head(w,"color",int(I.price)); if isel != "flag": swatches(w,Wear.COL,Wear.COL.find(Gear.col(isel)),func(i): G.s.icol[isel] = i; Net.push_info(); rf.call(),8)
+	if I.get("play",false): var nn := UI.label(A3("يعمل خارج المناطق الآمنة فقط، ويمكن تعطيله من الإعدادات","Hors zones sûres seulement ; désactivable dans les réglages","Outside safe zones only; can be switched off in settings"),16,false,UI.YEL); nn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; nn.custom_minimum_size.x = 350; w.add_child(nn)
+	_rightp(c,q,92,-16,-410)
+func _inv2() -> void: inventory(true)
+func A3(a: String, b: String, c: String) -> String: return [a,b,c][int(G.s.lang)]
 # ------------------------------------------------------------ maps
 func algeria(back := Callable()) -> void:
 	scr = "algeria"; tab = G.region if tab > 7 or not back.is_valid() and scr != "algeria" else tab; var bk := back if back.is_valid() else home; var c := frame(G.t("algmap"),"pin",bk); var bg := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0,Color(0.06,0.32,0.56)); gr.set_color(1,Color(0.02,0.10,0.22)); gt.gradient = gr; gt.fill_to = Vector2(0.3,1); bg.texture = gt; UI.put(c,bg,[0,0,1,1],[0,0,0,0]); c.move_child(bg,0); _alg(c,bk,G.region)
@@ -204,13 +342,14 @@ func settings(ing := false) -> void:
 			op.call("control",["m_btn","m_whl","m_tilt","m_hyb"],"cm"); sl.call("sens",0.5,1.6)
 			if int(G.s.cm) == 1: sl.call("wsize",0.7,1.4)
 			if int(G.s.cm) >= 2: sl.call("tsens",0.4,2.2); op.call("tinv",["off","on"],"tinv"); R.call("calib").add_child(UI.btn(G.t("calib"),UI.BLU,func(): hud.calibrate(); toast(G.t("calib")+" ✓"),"check",Vector2(W2,46),19))
-			op.call("autogas",["off","on"],"auto"); op.call("assist",["off","on"],"assist"); op.call("autoeng",["off","on"],"autoeng"); v.add_child(UI.btn(G.t("hudedit"),UI.GRN,func(): hudedit(ing),"gear",Vector2(806,50),21))
+			op.call("autogas",["off","on"],"auto"); op.call("assist",["off","on"],"assist"); op.call("autoeng",["off","on"],"autoeng"); op.call("mangear",["off","on"],"man"); v.add_child(UI.btn(G.t("hudedit"),UI.GRN,func(): hudedit(ing),"gear",Vector2(806,50),21))
 		1:
-			opts(R.call("language"),["العربية","Français","English"],int(G.s.lang),func(i): G.s.lang = i; settings(ing),3,168); sl.call("music",0.0,1.0); sl.call("sfx",0.0,1.0); op.call("quality",["low","med","high"],"q"); op.call("tod",["t_auto","t_day","t_night"],"tod"); op.call("wx",["t_auto","w_sun","w_rain"],"wx"); op.call("hurtfx",["off","on"],"splat")
+			opts(R.call("language"),["العربية","Français","English"],int(G.s.lang),func(i): G.s.lang = i; settings(ing),3,168); sl.call("music",0.0,1.0); sl.call("sfx",0.0,1.0); op.call("quality",["low","med","high","ultra"],"q"); op.call("tod",["t_auto","t_day","t_night"],"tod"); op.call("wx",["t_auto","w_sun","w_rain"],"wx"); op.call("hurtfx",["off","on"],"splat"); op.call("gearset",["off","on"],"gear"); op.call("fuel",["off","on"],"fuelon")
 		2:
 			opts(R.call("voice"),["v_off","v_ptt","v_open"].map(func(q): return G.t(q)),Voice.mode,func(i): Voice.set_mode(i); settings(ing),3,168); opts(R.call("chan"),["c_near","c_all","c_car"].map(func(q): return G.t(q)),Voice.chan,func(i): Voice.chan = i; settings(ing),3,168); var s := HSlider.new(); s.max_value = 2.0; s.step = 0.05; s.value = Voice.vol; s.custom_minimum_size = Vector2(W2,34); s.value_changed.connect(func(x): Voice.vol = x); R.call("vvol").add_child(s); var n := UI.label(G.t("online_note"),17,false,Color(0.75,0.82,0.95)); n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; n.custom_minimum_size.x = 800; v.add_child(n)
-	UI.put(c,p,[0.5,0,0.5,0],[-440,92,440,540])
+	var ss := ScrollContainer.new(); ss.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; ss.add_child(p); p.size_flags_horizontal = Control.SIZE_EXPAND_FILL; UI.put(c,ss,[0.5,0,0.5,1],[-446,88,446,-14])
 func _applyset(k: String) -> void:
+	if k == "man": P.refresh()
 	if k == "q": G.apply_q(); W.sun.shadow_enabled = int(G.s.q) > 0
 	if k in ["tod","wx"] and P.sky: P.sky.reset(); P.sky.tick(0.0)
 func hudedit(ing: bool) -> void: # drag any button, resize it, reset

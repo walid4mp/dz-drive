@@ -6,6 +6,7 @@ def car(id,**S):
     M=108; sq=S.get('sq',1.)
     ctrl=[(0,-hl),(.40*W,-hl+.018),(.70*W,-hl+.085),(.885*W,-hl+.25),(.955*W,-hl+.25+nose*.75),(.985*W,zf+.45),(W,-.1),(W,zr-.35),(.985*W,zr+.30),(.945*W,hl-.32),(.85*W,hl-.105),(.55*W,hl-.022),(0,hl)]
     if nose<.3: ctrl[3]=(.93*W,-hl+.21)
+    if S.get('stub'): ctrl[8]=(.995*W,zr+.20); ctrl[9]=(.985*W,hl-.26); ctrl[10]=(.92*W,hl-.075)
     U=np.interp(np.linspace(0,1,M),np.linspace(0,1,13),np.arange(13)); lp=smooth_loop(ctrl,U); lp[0,0]=0;lp[-1,0]=0; lp[:,0]=np.maximum(lp[:,0],0)
     ds=np.r_[0,np.cumsum(np.linalg.norm(np.diff(lp,axis=0),axis=1))]; Sf=ds;Sr=ds[-1]-ds; tg=np.gradient(lp,axis=0);tg/=np.linalg.norm(tg,axis=1,keepdims=True); N=np.stack([tg[:,1],-tg[:,0]],1) # outward (x,z)
     side=curve(S.get('side',[(0,.085),(.07,.055),(.13,.020),(.24,.022),(.42,.006),(.60,.004),(.70,.012),(.775,.000),(.86,.016),(1,.062)]))
