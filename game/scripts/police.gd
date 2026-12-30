@@ -41,6 +41,7 @@ func tick(dt: float) -> void:
 		var hunt := i < l; i += 1
 		if hunt:
 			if not c.on or c.p.distance_to(me) > 420: if place(c,70,230): c.mode = "hunt"
+			if c.on and c.mode != "hunt": c.rt = 0.0
 			c.mode = "hunt" if c.on else "off"
 		elif c.mode == "hunt": c.mode = "leave"; c.t = 10.0
 		elif c.mode == "off" and i == 1 and pt < 0 and P.ms != "race": pt = 20.0; if place(c,90,230): c.mode = "patrol"; c.rt = 0

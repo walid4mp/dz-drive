@@ -2,7 +2,8 @@ class_name Landmarks
 # Stylised landmarks of Oran at their real coordinates (own models)
 static var W: GeoWorld
 static func hgt(x: float, z: float) -> float: return W.terr(x,z) if W else 0.0
-static func at(lon: float, lat: float) -> Vector3: var x := (lon+0.6494)*111320*cos(deg_to_rad(35.7033)); var z := (lat-35.7033)*-110950.0; return Vector3(x,hgt(x,z),z)
+static func at2(m: Dictionary, lon: float, lat: float) -> Vector3: return Vector3((lon-m.lon)*111320*cos(deg_to_rad(m.lat)),0,(lat-m.lat)*-110950.0)
+static func at(lon: float, lat: float) -> Vector3: var p := at2(W.M,lon,lat); p.y = hgt(p.x,p.z); return p
 static func put(b: ML.MB, p: Vector3, yaw := 0.0, vis := 5000.0) -> void:
 	var m := MeshInstance3D.new(); m.mesh = b.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9)); m.position = p; m.rotation.y = yaw; m.visibility_range_end = vis; W.add_child(m)
 static func circ(p: Vector3, r: float) -> void:
@@ -14,7 +15,9 @@ static func minaret(q: Array) -> Node3D: # dome on the hall and a square Maghreb
 	var m: Vector3 = q[2]; var h := 15.0+r*2.4; b.bx(m+Vector3(0,h/2-1,0),Vector3(3,h+2,3),w); b.bx(m+Vector3(0,h*0.72,0),Vector3(3.12,2.2,3.12),g); b.bx(m+Vector3(0,h,0),Vector3(3.8,0.5,3.8),w*0.92); b.bx(m+Vector3(0,h+1.9,0),Vector3(1.7,3.6,1.7),w); b.loft(Transform3D(Basis(),m+Vector3(0,h+3.7,0)),[[0,1.0,1.0],[0.7,0.8,0.8],[1.3,0.1,0.1]],10,g)
 	var n := MeshInstance3D.new(); n.mesh = b.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9)); return n
 static func build(w: GeoWorld) -> void:
-	W = w; if w.id != "oran": _dz(); return
+	W = w
+	if w.id == "algiers": _alger(); return
+	if w.id != "oran": _dz(); return
 	var st := Color(0.80,0.66,0.48); var st2 := st*0.88; var wh := Color(0.96,0.95,0.92); var dk := Color(0.24,0.22,0.22); st2.a = 1
 	# Fort Santa Cruz
 	var o := at(-0.6654,35.7070); var b := ML.MB.new(); W.skipb.append(Vector3(o.x,o.z,60))
@@ -66,6 +69,41 @@ static func build(w: GeoWorld) -> void:
 	o = at(-0.7992,35.7689); b = ML.MB.new(); b.loft(Transform3D(),[[-2,3,3],[24,2,2],[24.4,3,3],[25,3,3],[25,1.6,1.6],[28,1.6,1.6],[29.4,0.1,0.1]],14,wh); put(b,o,0,9000); circ(o,3.2)
 	_runway()
 	for q in W.places: if q[2] == "fuel": _fuel(Vector3(q[3],0,q[4]))
+static func _alger() -> void: # own simplified models at the real coordinates
+	var wh := Color(0.96,0.95,0.92); var con := Color(0.80,0.79,0.75); var dk := Color(0.22,0.24,0.26); var gold := Color(0.80,0.68,0.38)
+	# Maqam Echahid: three palm leaves of 92 m that meet over a ring
+	var o := at(3.0699,36.7457); var b := ML.MB.new(); W.skipb.append(Vector3(o.x,o.z,48)); b.loft(Transform3D(),[[-3,44,44],[0.5,44,44],[0.6,43,43],[0.7,0.1,0.1]],36,Color(0.72,0.69,0.62)); b.loft(Transform3D(),[[0,8,8],[1.2,8,8],[1.3,0.1,0.1]],24,con)
+	for k in 3:
+		var B := Basis(Vector3.UP,TAU*k/3); var R0 := []; var N := 26
+		for i in N+1:
+			var t := float(i)/N; var y := 92.0*t; var c := 4.2+20.0*pow(1.0-t,2.3)+(3.0*smoothstep(0.86,1.0,t)); var wd := 7.0*pow(1.0-t,1.4)+3.1-1.2*smoothstep(0.7,1.0,t); var th := 3.0*(1.0-t)+1.5
+			var row := PackedVector3Array(); for q in [Vector2(c-th*0.5,-wd),Vector2(c+th*0.7,-wd*0.55),Vector2(c+th,0),Vector2(c+th*0.7,wd*0.55),Vector2(c-th*0.5,wd),Vector2(c-th*0.9,0),Vector2(c-th*0.5,-wd)]: row.append(B*Vector3(q.x,y,q.y))
+			R0.append(row)
+		b.grid(R0,1.0,con); var f: Vector3 = B*Vector3(29,0,0); b.box(Transform3D(B,f+Vector3(0,4,0)),Vector3(3,7,3),dk); b.loft(Transform3D(Basis(),f+Vector3(0,7.5,0)),[[0,0.9,0.7],[3.2,1.1,0.8],[4.0,0.5,0.5],[4.8,0.1,0.1]],10,Color(0.30,0.32,0.28)); circ(o+B*Vector3(23,0,0),5.5); circ(o+f,2.2)
+	b.loft(Transform3D(),[[50,6.5,6.5],[52,9,9],[58,9,9],[60,6.5,6.5]],24,Color(0.55,0.54,0.50)); b.loft(Transform3D(),[[60,5.0,5.0],[63,4.8,4.8],[67,2.5,2.5],[68.4,0.1,0.1]],20,con); var mm := MeshInstance3D.new(); var mt := StandardMaterial3D.new(); mt.vertex_color_use_as_albedo = true; mt.vertex_color_is_srgb = true; mt.cull_mode = BaseMaterial3D.CULL_DISABLED; mt.roughness = 0.9; mm.mesh = b.commit(ArrayMesh.new(),mt); mm.position = o; mm.visibility_range_end = 14000; W.add_child(mm)
+	# Djamaa El Djazair: square prayer hall, dome, colonnade and the 265 m minaret
+	var ty := 1.179; o = at(3.13799,36.7358)+Vector3(0,0,165).rotated(Vector3.UP,ty); o.y = hgt(o.x,o.z); b = ML.MB.new(); W.skipb.append(Vector3(o.x,o.z,225)); b.bx(Vector3(0,0,0),Vector3(150,3,300),Color(0.84,0.81,0.74)); b.bx(Vector3(0,22,70),Vector3(145,44,145),wh); b.bx(Vector3(0,40,70),Vector3(146,3,146),gold*0.95); b.bx(Vector3(0,46,70),Vector3(90,6,90),wh)
+	b.loft(Transform3D(Basis(),Vector3(0,48,70)),[[0,25,25],[7,25.6,25.6],[14,23,23],[22,14,14],[27,4,4],[29,0.8,0.8],[36,0.1,0.1]],36,Color(0.88,0.86,0.80)); for s in [-1,1]: for q in 9: b.bx(Vector3(s*68,8,-10-q*14.5),Vector3(4,16,4),wh)
+	for s in [-1,1]: b.bx(Vector3(s*68,17,-68),Vector3(8,2,132),wh)
+	b.bx(Vector3(0,4,-142),Vector3(110,8,14),wh); b.bx(Vector3(0,120,-165),Vector3(26,240,26),Color(0.90,0.88,0.82)); for q in 18: b.bx(Vector3(0,22+q*12,-165),Vector3(20,8.5,26.4),Color(0.66,0.62,0.52)); b.bx(Vector3(0,22+q*12,-165),Vector3(26.4,8.5,20),Color(0.66,0.62,0.52))
+	b.bx(Vector3(0,250,-165),Vector3(18,22,18),Color(0.42,0.52,0.56)); b.loft(Transform3D(Basis(),Vector3(0,261,-165)),[[0,2,2],[4,0.3,0.3]],8,gold); put(b,o,ty,16000); circ(o+Vector3(0,0,-165).rotated(Vector3.UP,ty),17); for x in [-45,0,45]: for z in [25,70,115]: circ(o+Vector3(x,0,z).rotated(Vector3.UP,ty),29)
+	# Notre-Dame d'Afrique above Bologhine
+	o = at(3.0426,36.8011); b = ML.MB.new(); W.skipb.append(Vector3(o.x,o.z,42)); var st := Color(0.86,0.78,0.62); b.bx(Vector3(0,-3,0),Vector3(52,8,40),Color(0.82,0.78,0.70)); b.bx(Vector3(4,8,0),Vector3(30,16,20),st); b.loft(Transform3D(Basis(),Vector3(4,15,0)),[[0,9,9],[7,9,9],[8,9.6,9.6],[13,8.4,8.4],[18,5,5],[21,1,1],[22,1.6,1.6],[25,1.2,1.2],[27,0.1,0.1]],24,Color(0.72,0.74,0.72)); b.bx(Vector3(-15,16,0),Vector3(7.5,34,7.5),st); b.loft(Transform3D(Basis(),Vector3(-15,33,0)),[[0,4,4],[3,3.8,3.8],[7,1.5,1.5],[9,0.1,0.1]],14,Color(0.72,0.74,0.72))
+	for s in [-1,1]: for q in 3: b.loft(Transform3D(Basis(),Vector3(-6+q*10,14,s*10)),[[0,3,3],[4,3,3],[7,1.6,1.6],[8.5,0.1,0.1]],12,st*0.96)
+	put(b,o,0.6,9000); circ(o,21)
+	# Grande Poste: white neo-Moorish hall with two small domes and three arches
+	o = at(3.0596,36.7731); b = ML.MB.new(); W.skipb.append(Vector3(o.x,o.z,26)); b.bx(Vector3(0,9,0),Vector3(44,20,30),wh); b.bx(Vector3(0,19.4,0),Vector3(46,1.2,32),Color(0.88,0.82,0.70)); b.bx(Vector3(0,1,17),Vector3(30,2.2,6),Color(0.80,0.77,0.70))
+	for q in 3: b.bx(Vector3(-8+q*8,7.5,15.2),Vector3(5,11,0.6),dk); b.loft(Transform3D(Basis(Vector3.RIGHT,PI/2),Vector3(-8+q*8,13,15.5)),[[-0.6,2.5,2.5],[0.1,2.5,2.5],[0.12,0.05,0.05]],16,dk)
+	for s in [-1,1]: b.bx(Vector3(s*17,21,10),Vector3(9,8,9),wh); b.loft(Transform3D(Basis(),Vector3(s*17,25,10)),[[0,4,4],[2.4,3.8,3.8],[5,1.6,1.6],[6.2,0.1,0.1]],16,wh*0.98)
+	put(b,o,0.5); circ(o,20)
+	_stadium(at(2.99486,36.75975),128,100,22,false); _stadium(at(3.1220,36.6939),118,92,26,true)
+	# port cranes below the front de mer, control tower and airliners
+	b = ML.MB.new(); o = at(3.0720,36.7655); o.y = maxf(o.y,1.6)
+	for q in 5: var x := -170.0+q*85.0; var c := Color(0.12,0.36,0.66) if q%2 else Color(0.86,0.36,0.08); for s in [-1,1]: for t in [-1,1]: b.bx(Vector3(x+s*7,13,t*8),Vector3(1.1,27,1.1),c); if s == 1 and t == 1: b.bx(Vector3(x,27,0),Vector3(16,2,18),c); b.bx(Vector3(x,29,-14),Vector3(2.2,2,64),c); b.bx(Vector3(x,34,2),Vector3(1.4,14,1.4),c)
+	put(b,o,-0.75,6000); o = at(3.2097,36.6990); W.skipb.append(Vector3(o.x,o.z,14)); b = ML.MB.new(); b.loft(Transform3D(),[[0,3.6,3.6],[48,2.8,2.8],[50,6,6],[55,6.8,6.8],[56,4,4],[57,0.1,0.1]],14,wh); b.loft(Transform3D(),[[50.6,6.3,6.3],[54.4,6.9,6.9]],14,Color(0.16,0.26,0.32)); put(b,o,0,9000); circ(o,4)
+	for q in 4: var p := at(3.2120+q*0.0012,36.6975); b = ML.MB.new(); _plane(b); put(b,p,2.9,2500); circ(p,2.4)
+	_runway()
+	for q in W.places: if q[2] == "fuel": _fuel(Vector3(q[3],0,q[4]))
 static func _plane(b: ML.MB) -> void:
 	var w := Color(0.96,0.96,0.97); var g := Color(0.08,0.45,0.24); b.loft(Transform3D(Basis(Vector3.RIGHT,PI/2),Vector3(0,3.6,0)),[[-19,0.2,0.2],[-17,1.2,1.2],[-13,1.95,1.95],[10,1.95,1.95],[17,0.9,1.1],[20,0.2,0.3]],16,w)
 	for s in [-1,1]: b.box(Transform3D(Basis(Vector3.UP,s*0.42)*Basis(Vector3.BACK,s*0.07),Vector3(s*8.6,3.2,2.6)),Vector3(17,0.35,4.2),w*0.95); b.box(Transform3D(Basis(Vector3.UP,s*0.4),Vector3(s*3,4.4,17.6)),Vector3(6.4,0.2,2.2),w*0.95); b.loft(Transform3D(Basis(Vector3.RIGHT,PI/2),Vector3(s*5.6,1.9,0.0)),[[-2.4,0.9,0.9],[1.6,0.8,0.8],[2.4,0.4,0.4]],10,Color(0.7,0.7,0.72))
@@ -80,7 +118,7 @@ static func _stadium(o: Vector3, a: float, c: float, h: float, roof: bool) -> vo
 	b.bx(Vector3(0,0.5,0),Vector3(a*1.02,0.6,c*0.98),Color(0.20,0.46,0.16)); var m := MeshInstance3D.new(); var mt := StandardMaterial3D.new(); mt.vertex_color_use_as_albedo = true; mt.vertex_color_is_srgb = true; mt.cull_mode = BaseMaterial3D.CULL_DISABLED; mt.roughness = 0.9; m.mesh = b.commit(ArrayMesh.new(),mt); m.position = o; m.visibility_range_end = 7000; W.add_child(m)
 	for k in 26: var t := TAU*k/26.0; circ(o+Vector3(cos(t)*a*0.84,0,sin(t)*c*0.84),minf(a,c)*0.17)
 static func _runway() -> void:
-	var J: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://oran/places.json"))
+	var J: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GeoWorld.DIR[W.id]+"places.json"))
 	for l in J.line:
 		if l[0] != "runway" and l[0] != "taxiway": continue
 		var p := PackedVector2Array(); for q in l[1]: p.append(Vector2(q[0],q[1]))

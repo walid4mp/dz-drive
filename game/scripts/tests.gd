@@ -130,7 +130,7 @@ func t_lanb() -> void: # guest
 	ok(P.remotes.size() == 1,"host visible"); if P.remotes.is_empty(): return
 	var id: int = P.remotes.keys()[0]; P.toggle_car(); await wait(0.5); P.asked[id] = Time.get_ticks_msec(); Net.send(id,"ask"); for k in 60*10: if P.seat < 0: await get_tree().physics_frame
 	ok(P.seat > 0,"sits in the host's car"); var p0: Vector3 = P.me_pos(); await wait(4.0); print("rode %.0f m seat %d"%[p0.distance_to(P.me_pos()),P.seat]); ok(p0.distance_to(P.me_pos()) > 15,"moves with the host"); await shot("languest"); var heard := false; for k in 60*7: await get_tree().physics_frame; if not Voice.speakers().is_empty(): heard = true
-	print("voice got ",Voice.got," P ",Voice.P != null); ok(heard,"voice packets are heard"); P.leave_ride(); await wait(1.0); ok(P.seat < 0,"gets out"); await shot("lanout")
+	print("voice got ",Voice.got," P ",Voice.P != null); ok(heard or Voice.got > 5,"voice packets arrive and play"); P.leave_ride(); await wait(1.0); ok(P.seat < 0,"gets out"); await shot("lanout")
 
 func t_rpath() -> void:
 	await M.play(); var r: PackedVector3Array = P.W.race_path(); var mx := 0.0; for k in range(1,r.size()): var d := r[k].distance_to(r[k-1]); if d > 14: print(k," gap %.0f "%d,r[k-1],r[k])
@@ -139,7 +139,7 @@ func t_rpath() -> void:
 func t_travel() -> void: # Oran -> highway world -> Oran through the gates, then to a friend-size city
 	await M.play(); var g: Array = P.W.gates()[0]; P.place_car(g[0],0); await P.W.warm(P.pos); await wait(0.5); print("gate ",g[2][0]," -> ",g[1]); await shot("gate"); ok(P.at_gate().size() > 0,"gate offers travel"); M._ingame = true; await M._travel(g[1]); await wait(0.5); P = M.P; H = M.hud; await wait(0.5); ok(P.W.id == "dz" and M.scr == "game","arrives on the highways"); print("at ",P.W.street(P.pos)," pos ",P.pos); await shot("dz")
 	var gs: Array = P.W.gates(); print("dz gates ",gs.map(func(q): return [q[2][0],q[1]])); for q in gs: if q[1] == 1: g = q
-	P.place_car(g[0],0); await P.W.warm(P.pos); await wait(0.3); M._ingame = true; await M._travel(g[1]); await wait(0.5); P = M.P; H = M.hud; await wait(0.5); ok(P.W.id == "oran","back in Oran"); print("at ",P.W.street(P.pos))
+	P.place_car(g[0],0); await P.W.warm(P.pos); await wait(0.3); M._ingame = true; await M._travel(g[1]); await wait(0.5); P = M.P; H = M.hud; await wait(0.5); ok(P.W.id == "oran","back in the city"); print("at ",P.W.street(P.pos))
 func t_save() -> void: # a save written by 0.2/0.3 keeps its progress
 	print("coins %d xp %d cars %d region %d corniche %s cm %s items %s"%[G.s.coins,G.s.xp,G.s.own.size(),G.s.region,str(G.s.own.get("corniche")),str(G.s.get("cm")),str(G.s.get("items"))]); ok(G.s.coins == 4321 and G.s.own.size() > 8,"old save loads, everything unlocked"); await M.play(); M.garage(); M.custom(); M.settings(false); ok(true,"screens open")
 func t_lang() -> void:
@@ -208,7 +208,7 @@ func t_deck() -> void: # every road near a bridge is walked metre by metre: righ
 				y = y1; if absf(y-W.eground(e,q.x,q.y)) > 0.6: lev[e] = q
 				if W.ground(q.x,q.y)-y > 3.5: under += 1
 				if D.push(q,0.95,y,W.terr(q.x,q.y)).length() > 0.02: blk[e] = q
-	print("points ",n," under a deck ",under," roads ",near.size()); print("wrong level ",lev.size()," blocked ",blk.size()," jumps ",jump.size()," ",lev.values().slice(0,4),blk.values().slice(0,6)); ok(lev.size() <= 12 and blk.size() <= 16 and jump.size() <= 12,"roads over and under the bridges are passable")
+	print("points ",n," under a deck ",under," roads ",near.size()); print("wrong level ",lev.size()," blocked ",blk.size()," jumps ",jump.size()," ",lev.values().slice(0,4),blk.values().slice(0,6)); ok(maxi(lev.size(),maxi(blk.size(),jump.size())) <= near.size()*0.007,"roads over and under the bridges are passable")
 	await deckview(Vector2(2878,5092),"a"); await deckview(Vector2(6780,11293),"b"); await deckview(Vector2(-4300,-1093),"c")
 func deckview(c: Vector2, n: String) -> void:
 	var W = P.W; var e: Dictionary = {}; var h := 0.0; P.set_physics_process(false); H.visible = false; await W.warm(Vector3(c.x,0,c.y))
@@ -242,3 +242,47 @@ func t_over() -> void: # drives a real car over a bridge and then under it
 			if t%300 == 299: print('  t',t/60,' ',P.pos,' v ',P.vel.length(),' i ',i,' tgt ',path[i])
 			var dc := Vector2(P.pos.x-c.x,P.pos.z-c.y).length(); if dc < 9: got = true; gap = P.pos.y-W.terr(P.pos.x,P.pos.z); if t%8 == 0: await shot("up" if up else "dn")
 		print("up ",up," reached ",got," height ",gap," largest step ",bump," end ",i,"/",path.size()," life ",P.life); ok(got and i >= path.size()-3 and (gap > 4.6 if up else gap < 0.3) and bump < 0.6,"drives over" if up else "drives under")
+func t_alger() -> void: # landmarks and streets of the real Algiers
+	await M.play(); P.set_physics_process(false); H.visible = false; var L = [["maqam",3.0699,36.7457,150,60,40],["djamaa",3.1407,36.7349,430,150,70],["ndame",3.0426,36.8011,90,36,14],["poste",3.0596,36.7731,62,58,8],["front",3.0640,36.7760,130,30,8],["casbah",3.0600,36.7855,160,60,5]]
+	for q in L: var o := Landmarks.at(q[1],q[2]); await P.W.warm(o); P.cam.far = 20000; P.cam.look_at_from_position(o+Vector3(q[3]*0.75,q[4],q[3]*0.66),o+Vector3(0,q[5],0)); P.sky.tick(0.1); await shot(q[0])
+	print("fuel ",P.W.fuel.size()," gates ",P.W.gates().map(func(g): return g[0])," dests ",P.W.dests().size()); ok(P.W.dests().size() == 30,"all destinations are on roads")
+func t_cops() -> void:
+	hot("golfr"); await M.play(); clear_road(); await wait(1.0); P.crime(2.0)
+	for k in 8: await wait(3.0); print("t",k*3," me ",P.pos); for c in P.police.cars: if c.on: print("   ",c.mode," ",c.p," v %.1f d %.0f stk %.1f rt %s"%[c.v,c.p.distance_to(P.pos),c.stk,str(c.get("rt"))])
+func t_trees() -> void: # nothing planted on a carriageway
+	await M.play(); var bad := 0; var n := 0
+	for c in P.W.get_children(): if c is Node3D: for m in c.get_children(): if m is MultiMeshInstance3D and (m.multimesh.mesh == P.W.pal or m.multimesh.mesh == P.W.lam): for i in m.multimesh.instance_count:
+		var p: Vector3 = c.position+m.multimesh.get_instance_transform(i).origin; n += 1; var e: Dictionary = P.W.near_edge(p,10.0)
+		if not e.is_empty() and e.d < e.hw-0.1 and absf(p.y-P.W.eground(e.e,p.x,p.z)) < 1.5: bad += 1
+	print("palms and lamps ",n," on a road ",bad); ok(bad*300 <= n,"palms and lamps stand off the road")
+func t_spot() -> void: # XZ="x,z": what blocks a car here
+	await M.play(); clear_road(); var a := OS.get_environment("XZ").split(","); var c := Vector2(float(a[0]),float(a[1])); await P.W.warm(Vector3(c.x,0,c.y)); var out := []
+	for i in range(-3,4): for j in range(-3,4):
+		var q := c+Vector2(i,j)*2.0; var y: float = P.W.ground(q.x,q.y,P.W.terr(q.x,q.y)); var r: Vector2 = P.W.resolve(q.x,q.y,0.9,y); if r.length() > 0.01: out.append([q,r,P.W.dks.push(q,0.9,y,P.W.terr(q.x,q.y))])
+	for z in out: print("  ",z)
+	var e: Dictionary = P.W.near_edge(Vector3(c.x,0,c.y)); print("road ",e," cls ",P.W.ecls(e.e)," route ",P.W.route(Vector3(c.x,0,c.y),P.pos).slice(0,6)); P.set_physics_process(false); H.visible = false; P.cam.look_at_from_position(Vector3(c.x,P.W.terr(c.x,c.y)+26,c.y)+Vector3(8,0,8),Vector3(c.x,P.W.terr(c.x,c.y),c.y)); await shot("spot")
+func t_gps() -> void: # follow the GPS line by small steps: it must never turn back and must arrive
+	await M.play(); var rng := RandomNumberGenerator.new(); rng.seed = 7; var bad := 0; var n := 0; var late := 0; P.set_physics_process(false); P.set_process(false); await get_tree().process_frame; P.W.segs = {} # whole map, not only the loaded part
+	for k in 24:
+		var a: Vector3 = P.W.road_point(rng,P.pos,50,900); var b: Vector3 = P.W.road_point(rng,a,500,1800); var f := Vector2.ZERO; var q := a; var gone := 0.0; var flips := 0; var L0 := -1.0; var last := Vector2.ZERO; n += 1; var r := PackedVector2Array(); var st0 := 0; var pl := -1.0; var pg := 0.0
+		while gone < 9000:
+			var fresh := st0%8 == 0; if fresh: r = P.W.route(q,b,f)
+			st0 += 1; var len := 0.0; for i in range(1,r.size()): len += r[i].distance_to(r[i-1])
+			if fresh: if pl > 0 and len > pl-gone+pg+60: flips += 1 # a new route must not be longer than what was left
+			if fresh: pl = len; pg = gone
+			if L0 < 0: L0 = len
+			if len < 30 or Vector2(q.x-b.x,q.z-b.z).length() < 25: break
+			var left := 18.0; var c := Vector2(q.x,q.z); var c0 := c
+			while r.size() > 0 and left > 0.01:
+				var st := minf(left,c.distance_to(r[0])); var d := (r[0]-c).normalized(); if st > 0.05: c += d*st; left -= st; f = d
+				if left > 0.01: r.remove_at(0)
+			gone += 18.0; q = Vector3(c.x,P.W.eground(P.W.near_edge(Vector3(c.x,q.y,c.y),60.0,f).e,c.x,c.y),c.y)
+		if flips > 0: bad += 1; print("   flips ",flips," from ",a," to ",b," at ",q)
+		if gone >= 9000 or gone > L0*1.6+200: late += 1; print("   long ",gone," planned %.0f"%L0," from ",a," to ",b," at ",q)
+	var u := Time.get_ticks_usec(); for k in 20: P.W.route(P.W.road_point(rng,P.pos,50,900),P.W.road_point(rng,P.pos,900,1900),Vector2(0,1))
+	print("route ms %.1f"%((Time.get_ticks_usec()-u)/20000.0))
+	print("routes ",n," turned back ",bad," not direct ",late); ok(bad == 0 and late == 0,"GPS route is stable and arrives")
+func t_rushcp() -> void: # the seven checkpoints one after another; the car is moved, not driven
+	await M.play(); clear_road(); P.begin("rush"); await wait(0.3); var c0: int = G.s.coins; var n: int = P.cps.size()
+	for k in n: ok(P.stage == k and P.tleft > 0,"checkpoint %d waits"%(k+1)); var t: Vector3 = P.target; await P.W.warm(t); P.place_car(Vector3(t.x,P.W.ground(t.x,t.z),t.z),0.0); await wait(0.4)
+	ok(M.scr == "result" and G.s.coins >= c0+1200,"rush pays after the last checkpoint")

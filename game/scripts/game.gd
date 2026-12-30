@@ -52,7 +52,7 @@ const PANT := [Color(0.11,0.17,0.30),Color(0.05,0.05,0.06),Color(0.45,0.38,0.27)
 const SKIN := [Color(0.93,0.74,0.60),Color(0.84,0.62,0.46),Color(0.68,0.46,0.31),Color(0.42,0.27,0.18)]
 const HAIRC := [Color(0.05,0.035,0.03),Color(0.20,0.11,0.06),Color(0.50,0.32,0.15),Color(0.80,0.72,0.62),Color(0.10,0.18,0.36),Color(0.45,0.10,0.18)]
 const REG := [
- {"id":"algiers","n":["الجزائر العاصمة","Alger","Algiers"],"ll":[3.06,36.75],"d":["مقام الشهيد والقصبة والخليج","Mémorial, Casbah et baie","Martyrs' Memorial, Casbah and the bay"]},
+ {"id":"algiers","n":["الجزائر العاصمة","Alger","Algiers"],"ll":[3.06,36.75],"d":["خريطة العاصمة الحقيقية بحجمها الكامل","Le vrai plan d'Alger, taille réelle","The real map of Algiers at full size"]},
  {"id":"oran","n":["وهران","Oran","Oran"],"ll":[-0.64,35.70],"d":["خريطة وهران الحقيقية بحجمها الكامل","Le vrai plan d'Oran, taille réelle","The real map of Oran at full size"]},
  {"id":"constantine","n":["قسنطينة","Constantine","Constantine"],"ll":[6.61,36.36],"d":["مدينة الجسور المعلقة","La ville des ponts","City of bridges"]},
  {"id":"annaba","n":["عنابة","Annaba","Annaba"],"ll":[7.77,36.90],"d":["الساحل والبازيليك","Plages et basilique","Beaches and the basilica"]},
