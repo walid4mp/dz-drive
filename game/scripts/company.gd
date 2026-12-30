@@ -83,6 +83,15 @@ static func income(j: Dictionary, pay: int) -> int: # returns what goes into the
 	if not has() or int(j.get("own",0)) == 0: return pay
 	var fuel := int(float(j.km)*5.5); book([Jobs.KM_name(j,0),Jobs.KM_name(j,1),Jobs.KM_name(j,1)],pay-fuel); G.s.co.trips = int(G.s.co.trips)+1; for f in G.s.co.fleet: if f.has("out"): f.erase("out"); f.km = float(f.km)+float(j.km)
 	return 0
+static func member(u: String, n: String) -> void: # a friend joined the company as a driver
+	if not has(): return
+	if not G.s.co.has("staff"): G.s.co.staff = {}
+	if not G.s.co.staff.has(u): G.s.co.staff[u] = {"n":n,"trips":0,"inc":0}
+	G.save()
+static func commission(a: Array) -> void: # [money, name, uid, place] sent by the host of the room after a checked delivery
+	var n := maxi(0,int(a[0])); if not has(): G.earn(n,0); return
+	if G.s.co.get("staff",{}).has(a[2]): var m: Dictionary = G.s.co.staff[a[2]]; m.trips = int(m.trips)+1; m.inc = int(m.inc)+n
+	book([str(a[1])+" · "+str(a[3]),str(a[1]),str(a[1])],n); G.save()
 static func draw_out(n: int) -> bool:
 	if not spend(["سحب أرباح","Retrait","Withdrawal"],n): return false
 	G.s.coins += n; G.save(); return true

@@ -58,10 +58,10 @@ func owned(V: Array) -> String:
 	return ""
 func quay(s: Dictionary) -> Array: var Y := W.depots.yard(s); return [Y.to_g(Vector3(0,0,-3.75)),s.yaw-PI*0.5]
 func take(c: Dictionary, s: Dictionary) -> void:
-	jb.drop_job(false); c = c.duplicate(true); var v := owned(c.v); c.rent = ""; var fl := -1; if v == "" and int(c.own): for q in c.v: if fl < 0: fl = Company.idle(q)
+	jb.drop_job(false); c = c.duplicate(true); Jobs.employ(c); var v := owned(c.v); c.rent = ""; var fl := -1; if v == "" and int(c.own): for q in c.v: if fl < 0: fl = Company.idle(q)
 	if fl >= 0: var f: Dictionary = G.s.co.fleet[fl]; v = f.id; f.out = 1; c.fl = 1; c.rent = str(G.s.car); G.s.own[v] = {"c":int(f.col),"w":0,"s":0,"p":0,"rent":1}
 	elif v == "": v = c.v[0]; c.rent = str(G.s.car); G.s.own[v] = {"c":int(G.car(v).col),"w":0,"s":0,"p":0,"rent":1}
-	c.cap = 0; G.s.job = c; P.clear_mission(); var q := quay(s); jb.swap(v,q[0],q[1]); P.rig.brake(true); c.cap = mini(cap(),P.car.spec.seats.size()-1); clear(); restore(); G.save(); G.snd("coin"); P.toast(G.t("b_signed"))
+	c.cap = 0; G.s.job = c; P.clear_mission(); var q := quay(s); jb.swap(v,q[0],q[1]); P.rig.brake(true); c.cap = mini(cap(),P.car.spec.seats.size()-1); clear(); restore(); G.save(); G.snd("coin"); P.toast(G.t("b_signed")); Net.register(c)
 func clear() -> void:
 	for a in [px,wait]: for q in a: if is_instance_valid(q.h): q.h.queue_free()
 	px = []; wait = []; for k in P.seats.size(): if P.seats[k] != null and P.seats[k].k == "pax": P.seats[k] = null
@@ -219,10 +219,10 @@ static func settle(j: Dictionary) -> Array:
 	var t := 0.0; for q in L: t += q[1]
 	return [maxi(0,int(t)),L]
 func _end() -> void:
-	var j: Dictionary = J().duplicate(true); var r := settle(j); clear(); G.s.job = {}; G.s.jd = int(G.s.jd)+1; jb.note(j,r[0]); var mine := Company.income(j,r[0]); var L := [[G.t("b_pax"),str(int(j.n))],[G.t("j_dist"),"%.1f km"%j.km],[G.t("b_mood"),"%d%%"%int(j.happy)]]; for q in r[1]: L.append([G.t(q[0]),("+" if q[1] >= 0 else "-")+G.money(int(absf(q[1])))])
+	var j: Dictionary = J().duplicate(true); var r := settle(j); clear(); G.s.job = {}; G.s.jd = int(G.s.jd)+1; var N := await Net.claim(j,r[0]); var S := []; var got := Jobs.share(N,S); jb.note(j,got); var mine := Company.income(j,got); var L := [[G.t("b_pax"),str(int(j.n))],[G.t("j_dist"),"%.1f km"%j.km],[G.t("b_mood"),"%d%%"%int(j.happy)]]; for q in r[1]: L.append([G.t(q[0]),("+" if q[1] >= 0 else "-")+G.money(int(absf(q[1])))])
 	if j.rent != "": var s := W.depots.at(P.pos); jb._give_back(j,s if not s.is_empty() else {})
-	if mine != r[0]: L.append([G.t("c_cash"),G.money(int(G.s.co.cash))])
-	Net.claim(j); P._win(mine,int(40+minf(float(j.km),900.0)*0.8)+int(j.n)*3,L)
+	L.append_array(S); if mine != got: L.append([G.t("c_cash"),G.money(int(G.s.co.cash))])
+	P._win(mine,int(40+minf(float(j.km),900.0)*0.8)+int(j.n)*3,L)
 func cancel(pay: bool) -> int:
 	var j: Dictionary = J(); var f := mini(int(j.pay*0.1),int(G.s.coins)) if pay else 0; G.s.coins -= f; clear(); G.s.job = {}; jb.free_fleet(); if j.rent != "": jb._give_back(j,{})
 	if P.ms == "bus": P.clear_mission()

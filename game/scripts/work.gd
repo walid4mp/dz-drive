@@ -32,10 +32,10 @@ func city(e: Dictionary) -> int: return Jobs.KM.n.find(Jobs.city_of(e.w,e.id)[1]
 # ------------------------------------------------------------ contracts of one place
 func site() -> void:
 	var s := J().at_site(); if s.is_empty(): return
-	M.freeze(); M._ingame = true; ing = true; pick = 0; _list(s,J().offers(s) if s.k != "bus" else J().bus.offers(s))
+	M.freeze(); M._ingame = true; ing = true; pick = 0; _list(s,G.s.tasks.filter(func(q): return q.from.w == M.W.id and q.from.id == s.id)+J().offers(s) if s.k != "bus" else J().bus.offers(s))
 func _list(s: Dictionary, L: Array) -> void:
 	M.scr = "contracts"; var bus: bool = s.k == "bus"; var c: Control = M.frame((A("خطوط الحافلات","Lignes de bus","Bus lines") if bus else A("عقود الشحن","Contrats de fret","Freight contracts"))+" · "+G.tr3(s.n),"bus" if bus else "truck",back,0.72); var v := scroll(c,[0,0,0.55,1],[36,88,-8,-20])
-	for i in L.size(): var q: Dictionary = L[i]; row(v,"box" if q.t == "cargo" else "bus",title(q)+("  ·  "+A("عاجل","Urgent","Urgent") if q.get("lim",0.0) > 0 else ""),"> "+dest(q)+"  ·  "+("%.1f"%q.km if q.km < 20 else str(int(q.km)))+" km",G.money(q.pay),i == pick,func(): pick = i; _list(s,L))
+	for i in L.size(): var q: Dictionary = L[i]; row(v,"box" if q.t == "cargo" else "bus",title(q)+("  ·  "+A("عاجل","Urgent","Urgent") if q.get("lim",0.0) > 0 else "")+("  ·  "+A("من ","de ","from ")+str(q.bn) if q.has("tid") else ""),"> "+dest(q)+"  ·  "+("%.1f"%q.km if q.km < 20 else str(int(q.km)))+" km",G.money(q.pay),i == pick,func(): pick = i; _list(s,L))
 	if L.is_empty(): txt(v,A("لا توجد عقود الآن","Aucun contrat","No contracts now"),22)
 	else: _detail(c,s,L[pick],L)
 func _detail(c: Control, s: Dictionary, q: Dictionary, _L: Array) -> void:
@@ -47,7 +47,7 @@ func _detail(c: Control, s: Dictionary, q: Dictionary, _L: Array) -> void:
 		have = J().owned(q.v); fleet = Company.idle(q.v) >= 0
 	else:
 		kv(v,A("المركبات","Véhicules","Vehicles")," / ".join(q.v.map(func(x): return vname(x)))); kv(v,A("المواقف","Arrêts","Stops"),str(q.stops.size()) if q.km < 60 else A("محطات الطريق","gares en route","stations on the way")); kv(v,A("التذكرة","Billet","Ticket"),G.money(BusLine.price(q.k,q.km))); have = J().bus.owned(q.v); fleet = q.v.any(func(x): return Company.idle(x) >= 0)
-	kv(v,G.t("reward"),G.money(q.pay),UI.YEL)
+	kv(v,G.t("reward"),G.money(q.pay),UI.YEL); if q.has("tid") or not G.s.emp.is_empty() and not (Company.has() and G.s.owner): txt(v,A("يذهب ربع الأجر إلى ","Un quart va à ","A quarter goes to ")+str(q.get("bn",G.s.emp.get("name","")))+A(" إن كان في الغرفة"," s'il est dans la partie"," when they are in the room"),16)
 	if Company.has(): var h := UI.hb(8); v.add_child(h); for k in 2: h.add_child(UI.btn([A("موظف سائق","Chauffeur salarié","Employee"),str(G.s.co.name)][k],UI.YEL if int(G.s.owner) == k else Color(0.10,0.16,0.29),func(): G.s.owner = k == 1; _list(s,_L),["person",Company.LOGOS[int(G.s.co.logo)]][k],Vector2(238,44),17))
 	var own: bool = Company.has() and G.s.owner; var ren := have == "" and not (own and fleet); txt(v,A("ستقود: ","Vous conduirez : ","You will drive: ")+(G.cname(G.car(have)) if have != "" else A("مركبة الشركة","véhicule de la société","company vehicle") if not ren else A("مركبة مستأجرة (تخصم 25%)","véhicule loué (-25 %)","hired vehicle (-25%)")),17); v.add_child(UI.spacer())
 	v.add_child(UI.btn(A("توقيع العقد","Signer le contrat","Sign the contract") if not J().on() else A("استبدال العقد الحالي","Remplacer le contrat","Replace the current contract"),UI.GRN,func(): _sign(q,s),"check",Vector2(480,56),23))
@@ -57,7 +57,16 @@ func _sign(q: Dictionary, s: Dictionary) -> void:
 	if q.t == "cargo": J().take(q,s)
 	else: J().bus.take(q,s)
 func _friend(q: Dictionary) -> void:
-	var c: Control = M.frame(A("إسناد العقد","Confier le contrat","Assign the contract"),"users",func(): site(),0.72); var v := scroll(c,[0.5,0,0.5,1],[-300,100,300,-20]); for id in Net.peers: row(v,"person",str(Net.peers[id].name),title(q)+"  >  "+dest(q),G.money(q.pay),false,func(): Net.offer(id,q); M.toast(A("أرسل العقد","Contrat envoyé","Contract sent")); back())
+	var c: Control = M.frame(A("إسناد العقد","Confier le contrat","Assign the contract"),"users",func(): site(),0.72); var v := scroll(c,[0.5,0,0.5,1],[-300,100,300,-20]); for id in Net.peers: row(v,"person",str(Net.peers[id].info[0]) if Net.peers[id].has("info") else "?",title(q)+"  >  "+dest(q),G.money(q.pay),false,func(): Net.offer(id,q); M.toast(A("أرسل العقد","Contrat envoyé","Contract sent")); back())
+var asked := {}
+func task(id: int, c: Dictionary) -> void: # a friend offers a contract
+	if G.s.tasks.size() >= 6 or not Net.peers.has(id) or M.P == null: return
+	asked[id] = c; M.ask("ctr",id,str(Net.peers[id].info[0])+"  "+A("يعرض عليك عقد ","vous propose ","offers you a contract: ")+G.tr3(Cargo.GOODS[c.g].n)+"  "+G.money(c.pay))
+func accept_task(id: int) -> void:
+	if not asked.has(id) or not Net.peers.has(id): return
+	var k: Dictionary = asked[id]; asked.erase(id); var c: Dictionary = J().contract(k.g,k.v,k.from,k.to,k.km,k.kg,k.urg == 1,randi()%8); var i: Array = Net.peers[id].info; c.boss = i[9][0]; c.bn = i[9][1] if i[9][1] != "" else i[0]; if i[9][1] != "": c.bl = i[9][2]
+	c.tid = str(randi()); G.s.tasks.append(c); G.save(); var s: Dictionary = M.W.depots.find(c.from.id) if M.W.id == c.from.w and M.W.depots else {}; if not s.is_empty() and not J().on(): P().go_to(s.road,G.tr3(s.n))
+	M.toast(A("وقّع العقد في ","Signez le contrat à ","Sign the contract at ")+J().full(c.from))
 # ------------------------------------------------------------ the work desk: current job, places, log, company
 func desk(i: bool, t := -1) -> void:
 	if t >= 0: tab = t
@@ -74,6 +83,7 @@ func go(p: Vector3, n: String) -> void:
 	else: await M.play()
 	P().go_to(p,n)
 func _job(c: Control) -> void:
+	if not G.s.emp.is_empty(): UI.put(c,UI.btn(A("أنت سائق في ","Chauffeur chez ","Driver at ")+str(G.s.emp.name)+"  ·  "+A("استقالة","Démissionner","Leave"),UI.SLT,func(): G.s.emp = {}; G.save(); desk(ing),Company.LOGOS[int(G.s.emp.logo)],Vector2(420,44),17),[0,1,0,1],[36,-60,456,-16])
 	var p := UI.panel(); UI.put(c,p,[0.5,0,0.5,0],[-430,150,430,640]); var v := UI.vb(9); p.add_child(v); if not J().on():
 		v.add_child(UI.label(A("لا يوجد عقد الآن","Aucun contrat en cours","No contract in progress"),28,true,UI.YEL)); txt(v,A("اختر شركة نقل أو ميناء أو محطة حافلات، اتبع الخريطة إليها، ثم وقّع العقد في مكتبها.","Choisissez un dépôt, un port ou une gare, suivez le GPS et signez au bureau.","Choose a depot, a port or a bus station, follow the GPS and sign at its office."),22); v.add_child(UI.btn(A("عرض الأماكن القريبة","Voir les lieux proches","Show nearby places"),UI.GRN,func(): desk(ing,1),"pin",Vector2(420,58),22)); return
 	var j: Dictionary = J().J(); v.add_child(UI.label(title(j),28,true,UI.YEL)); txt(v,J().full(j.from)+"  >  "+dest(j),21,true,Color.WHITE); var a := city(j.from); var b := city(j.to); if a != b: var m := TripMap.new(a,b); m.custom_minimum_size = Vector2(0,190); v.add_child(m)
@@ -111,6 +121,7 @@ func _company(c: Control) -> void:
 				var sw := UI.btn("",G.PAINT[int(f.col)],func(): f.col = (int(f.col)+1)%G.PAINT.size(); G.save(); desk(ing),"drift",Vector2(70,60),18,0.0); hh.add_child(sw); hh.add_child(UI.btn(A("بيع","Vendre","Sell"),UI.RED,func(): Company.sell(i); desk(ing),"",Vector2(110,60),18,0.0))
 			txt(v,A("سوق المركبات المستعملة للشركات","Véhicules d'occasion","Used vehicles for companies"),19,true,UI.YEL); for q in G.CARS: if int(q.k) in [6,7]: row(v,"bus" if int(q.k) == 7 else "truck",G.cname(q),G.tr3(q.cls),G.money(Company.price(q.id)),false,func(): _bought(Company.buy(q.id)))
 		2:
+			for u in C.get("staff",{}): var q: Dictionary = C.staff[u]; row(v,"users",str(q.n)+"  ·  "+A("لاعب","Joueur","Player"),"%s %d"%[A("رحلات","Trajets","Trips"),int(q.trips)],"+"+G.money(int(q.inc)),false,func(): pass)
 			for i in C.drv.size():
 				var d: Dictionary = C.drv[i]; var has: bool = int(d.v) >= 0 and int(d.v) < C.fleet.size(); var hh := UI.hb(8); v.add_child(hh); row(hh,"person",G.tr3(d.n)+"  ·  %d/5"%int(d.sk),G.cname(G.car(C.fleet[int(d.v)].id)) if has else A("بلا مركبة","Sans véhicule","No vehicle"),_st(C.fleet[int(d.v)]) if has else "",false,func(): pass)
 				hh.add_child(UI.btn(A("تلقائي","Auto","Auto"),UI.GRN if d.auto else UI.SLT,func(): d.auto = not d.auto; Company.update(); desk(ing),"",Vector2(110,60),17,0.0)); hh.add_child(UI.btn(A("المركبة","Véhicule","Vehicle"),UI.BLU,func(): _assign(i),"",Vector2(120,60),17,0.0)); hh.add_child(UI.btn(A("إرسال","Envoyer","Send"),UI.YEL,func(): M.toast(A("انطلق السائق","Départ","On the way") if Company.send(i) else A("المركبة غير متاحة","Véhicule indisponible","Vehicle not available")); desk(ing),"",Vector2(110,60),17,0.0)); hh.add_child(UI.btn("",UI.RED,func(): Company.fire(i); desk(ing),"x",Vector2(60,60),17,0.0))

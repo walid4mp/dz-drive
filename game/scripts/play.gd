@@ -4,7 +4,7 @@ var car: CarVis; var me: Human; var spec: Dictionary; var driving := true; var a
 var pos := Vector3.ZERO; var vel := Vector3.ZERO; var yaw := 0.0; var st := 0.0; var up := Vector3.UP; var vy := 0.0; var cy := 0.0; var bump := 0.0
 var hp := Vector3.ZERO; var hyaw := 0.0; var hspd := 0.0; var emote := 0; var emo_t := 0.0
 var look := Vector2.ZERO; var look_t := 0.0; var camd := 6.6; var cammode := 0; var cpos := Vector3.ZERO; var caim := Vector3.ZERO; var shake := 0.0
-var traffic := []; var remotes := {}; var parks := []; var tr: Traffic; var crowd: Crowd; var police: Police; var fx: Fx; var sky: Weather
+var traffic := []; var netR := 0; var remotes := {}; var parks := []; var tr: Traffic; var crowd: Crowd; var police: Police; var fx: Fx; var sky: Weather
 var eng: EngineSnd; var plk := {}; var yr := 0.0; var near := []; var nearT := 0.0; var skid: AudioStreamPlayer; var netT := 0.0; var saveT := 0.0
 # mission
 var ms := ""; var stage := 0; var target := Vector3.ZERO; var tleft := 0.0; var telap := 0.0; var cps := []; var beacon: MeshInstance3D; var route := PackedVector2Array(); var rtT := 0.0; var fare: Human; var dname := []
@@ -16,7 +16,7 @@ var seats := [null,null,null,null]; var seat := -1; var ride_id := 0; var asked 
 # health and equipment
 var life := 100.0; var out := 0.0; var limp := 0.0; var hurtT := 0.0; var item := ""; var torch: SpotLight3D; var fall := 0.0
 var nav := false; var navn := ""; var gems := []; var disc := 0.0; var bubbles := []; var sp3 := []; var gear: Gear; var rig: Rig; var jobs: Jobs; var shops: Shops; var tank := 100.0; var fuelT := 0.0; var stp := 0.0; var man := false; var shopat := {}; var pumpat := false
-signal finished(ok: bool, title: String, lines: Array, coins: int); signal note(t: String); signal ask(kind: String, from: int, text: String); signal talkto(q: Dictionary); signal gate(r: int); signal shop(k: String)
+signal finished(ok: bool, title: String, lines: Array, coins: int); signal note(t: String); signal gone(id: int, r: int); var go_reg := 0; signal ask(kind: String, from: int, text: String); signal talkto(q: Dictionary); signal gate(r: int); signal shop(k: String)
 func gear_text() -> String: return "N" if not eon else "R" if vel.dot(fwd(yaw)) < -0.4 else "P" if rig.park else str(eng.gear)
 func scr_off() -> bool: return not active
 func me_pos() -> Vector3: return pos if driving else hp
@@ -93,7 +93,7 @@ func _physics_process(dt: float) -> void:
 	if W.depots: W.depots.tick(self,dt)
 	tr.tick(dt); crowd.tick(dt); police.tick(dt); fx.tick(dt); sky.tick(dt); _seatvis(); if out <= 0: _mission(dt); jobs.tick(dt); _camera(dt)
 	_remote(dt); _parkvis(); _world(dt); _bubbles()
-	netT += dt; if netT > 0.066: netT = 0; Net.send_state([pos if driving else hp,yaw if driving else hyaw,driving,vel.dot(fwd(yaw)) if driving else hspd,6 if out > 0 or fall > 0 else emote,pos,yaw,ride_id if seat >= 0 else 0,maxi(seat,0),(1 if lights() else 0)|(2 if burn or absf(slip) > 0.25 else 0),wh,0 if item == "" or driving or seat >= 0 else Gear.ids().find(item)+1])
+	netT += dt; if netT > 0.066: netT = 0; Net.send_state([pos if driving else hp,yaw if driving else hyaw,driving,vel.dot(fwd(yaw)) if driving else hspd,6 if out > 0 or fall > 0 else emote,pos,yaw,ride_id if seat >= 0 else 0,maxi(seat,0),(1 if lights() else 0)|(2 if burn or absf(slip) > 0.25 else 0),wh,0 if item == "" or driving or seat >= 0 else Gear.ids().find(item)+1,G.region,rig.tl.yaw if rig.tl else yaw,RigNet.flags(self) if driving else 16]); netR -= 1; if netR <= 0 and Net.active: netR = 8; Net.push_rig(RigNet.mine(self))
 	saveT += dt; if saveT > 15: saveT = 0; G.save()
 func lights() -> bool: return lit == 1 or lit == 2 and sky.night > 0.35
 func _status(dt: float) -> void:
@@ -246,7 +246,7 @@ func _others() -> Array:
 	var o := []; var rr := 100.0 if not car.heavy else 625.0; for t in traffic: if t.on and t.p.distance_squared_to(pos) < rr: o.append([t.p,t.d,t])
 	for c in police.cars: if c.on and c.p.distance_squared_to(pos) < rr: o.append([c.p,c.d,c])
 	for v in rivals: if v.p.distance_squared_to(pos) < rr: o.append([v.p,v.d])
-	for k in remotes: var q: Dictionary = remotes[k]; if q.car.visible and q.car.position.distance_squared_to(pos) < rr: o.append([q.car.position,-q.car.basis.z])
+	for k in remotes: var q: Dictionary = remotes[k]; if q.car.visible: for e in RigNet.solid(q): if e.distance_squared_to(pos) < rr: o.append([e,-q.car.basis.z])
 	return o.filter(func(q): return absf(q[0].y-pos.y) < 3.0)
 func _walk(dt: float) -> void:
 	eng.mute(); skid.volume_db = -80; car.animate(dt,0,0,false); if car.bike: car.body.position = Vector3.ZERO; car.body.rotation = Vector3(0,0,0.14 if fall <= 0 else 1.35)
@@ -347,7 +347,17 @@ func on_net(id: int, k: String, v) -> void: # events between friends; the owner 
 		"smoke": if v is Array and v.size() == 4 and Vector3(v[0],v[1],v[2]).distance_to(me_pos()) < 400: gear.smoke(Vector3(v[0],v[1],v[2]),int(v[3]))
 		"ball": if v is Array and v.size() == 6 and Vector3(v[0],v[1],v[2]).distance_to(me_pos()) < 160: gear.on_ball(v)
 		"splat": if v is Array and v.size() == 6 and G.s.gear: fx.paint(Vector3(v[0],v[1],v[2]),Vector3(v[3],v[4],v[5]).normalized(),{})
+		"conv": ask.emit("conv",id,nm+"  "+tr3x("يدعوك إلى قافلته","vous invite dans son convoi","invites you to a convoy"))
+		"cyes": toast(nm+"  "+tr3x("انضم إلى القافلة","a rejoint le convoi","joined the convoy"))
+		"hire": ask.emit("hire",id,nm+"  "+tr3x("يعرض عليك العمل في شركة ","vous propose un poste chez ","offers you a job at ")+str(Net.peers[id].info[9][1]))
+		"hyes": Company.member(str(Net.peers[id].info[9][0]),nm); toast(nm+"  "+tr3x("أصبح سائقاً في شركتك","est devenu votre chauffeur","is now your driver"))
+		"go":
+			if not v is int or v < 0 or v > 7 or v == G.region: return
+			if ride_id == id: gone.emit(id,v)
+			elif Net.cv != 0 and int(Net.peers[id].get("cv",0)) == Net.cv: go_reg = v; ask.emit("go",id,nm+"  "+tr3x("انتقل مع القافلة إلى ","part avec le convoi vers ","leaves with the convoy for ")+G.tr3(G.REG[v].n))
+		"back": if driving and Net.pas.has(id) and not seats.any(func(q): return q != null and q.k == "peer" and q.id == id): accept(id)
 		"dest": if v is Vector3 and v.is_finite(): go_to(v,nm)
+static func tr3x(a: String, f: String, e: String) -> String: return [a,f,e][int(G.s.lang)]
 func accept(id: int) -> void: var k := free_seat(); if k > 0 and driving: seats[k] = {"k":"peer","id":id}; Net.send(id,"seat",k)
 func do_emote(k: int) -> void: emote = 0 if emote == k else k; emo_t = 2.6; hspd = 0
 func drag(d: Vector2) -> void:
@@ -389,20 +399,24 @@ func _parkvis(force := false) -> void:
 func _remote(dt: float) -> void:
 	for id in remotes.keys():
 		if not Net.peers.has(id):
+			if remotes[id].has("tl") and is_instance_valid(remotes[id].tl): remotes[id].tl.queue_free()
 			remotes[id].car.queue_free(); remotes[id].hum.queue_free(); remotes[id].tag.queue_free(); remotes.erase(id); if ride_id == id: leave_ride()
 			for q in seats.size(): if seats[q] != null and seats[q].k == "peer" and seats[q].id == id: seats[q] = null
 	for id in Net.peers:
 		var e: Dictionary = Net.peers[id]; if not e.has("info"): continue
 		if not remotes.has(id): var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.font_size = 64; l.outline_size = 18; l.pixel_size = 0.006; l.font = UI.font(); l.no_depth_test = true; add_child(l); var c := CarVis.new(); add_child(c); var h := Human.new(); add_child(h); remotes[id] = {"car":c,"hum":h,"tag":l,"at":0}; e.dirty = true
-		var R: Dictionary = remotes[id]; if e.get("dirty",false): e.dirty = false; var f: Array = e.info; R.car.setup(f[1],G.PAINT[f[2]],f[3],f[4],f[5]); R.car.tune(f[7]); R.car.cabin(); R.hum.setup(G.look(f[6])); R.tag.text = f[0]; R.at = 0; if R.has("sit"): R.erase("sit")
-		var s: Array = e.st; var on := s.size() == 12; R.car.visible = on; R.hum.visible = on and not s[2]; R.tag.visible = on; if not on: continue
+		var R: Dictionary = remotes[id]; if e.get("dirty",false): e.dirty = false; var f: Array = e.info; R.car.setup(f[1],G.PAINT[f[2]],f[3],f[4],f[5]); R.car.tune(f[7]); R.car.cabin(); R.hum.setup(G.look(f[6])); R.tag.text = f[0]; R.at = 0; R.erase("sit"); e.rdirty = true
+		if e.get("rdirty",false) and R.car.body: e.rdirty = false; R.erase("df"); RigNet.dress(self,R,e.get("rig",[]))
+		var s: Array = e.st; var on: bool = s.size() == 15 and int(s[12]) == G.region; if not on and R.has("tl"): R.tl.visible = false
+		R.car.visible = on; R.hum.visible = on and not s[2]; R.tag.visible = on; if not on: continue
 		var who := int(s[7]); var host: CarVis = null; if who == multiplayer.get_unique_id(): host = car
 		elif remotes.has(who): host = remotes[who].car
 		var wasin: int = R.at; if wasin != who and R.has("sit"): if is_instance_valid(R.sit): R.sit.queue_free()
 		if wasin != who: R.erase("sit"); R.at = who
 		if who != 0 and host != null and host.body != null:
 			R.hum.visible = false; if not R.has("sit") or not is_instance_valid(R.sit): R.sit = sit(host,clampi(int(s[8]),1,host.nseats()-1),G.look(e.info[6]))
-			R.car.position = s[5]; R.car.rotation.y = s[6]; R.tag.position = host.position+Vector3(0.5,2.3,0); continue
+			R.car.position = s[5]; R.car.rotation.y = s[6]; if R.has("tl"): R.tl.visible = false
+			R.tag.position = host.position+Vector3(0.5,2.3,0); continue
 		var lag := minf((Time.get_ticks_msec()-e.t)/1000.0,0.25); var tg: Vector3 = s[0]+fwd(s[1])*float(s[3])*lag; var n: Node3D = R.car if s[2] else R.hum; n.position = n.position.lerp(tg,1-exp(-12*dt)) if n.position.distance_to(tg) < 25 else tg; n.rotation = Vector3(0,lerp_angle(n.rotation.y,s[1],1-exp(-12*dt)),0)
 		if s[2] and W.geo: var fw := n.position+fwd(n.rotation.y)*2.0; n.rotation.x = atan2(W.ground(fw.x,fw.z)-W.ground(n.position.x,n.position.z),2.0)
 		R.car.set_rider(G.look(e.info[6]) if s[2] else null); R.car.lamp.set_shader_parameter("lights",1.0 if int(s[9])&1 else 0.3)
@@ -412,7 +426,7 @@ func _remote(dt: float) -> void:
 		else:
 			var hi := clampi(int(s[11]),0,Gear.ITEMS.size()); var hn: String = "" if hi == 0 else Gear.ids()[hi-1]; if R.hum.hid != hn: R.hum.hold(hn,Wear.COL[e.info[8][hi-1]] if hi > 0 else Color.WHITE)
 			R.hum.animate(dt,s[3],int(s[4]) if int(s[4]) > 0 else R.hum.hold_mode); R.car.position = s[5]; R.car.rotation.y = s[6]
-		R.tag.position = n.position+Vector3(0,2.3,0)
+		RigNet.show(self,R,s,dt); R.tag.position = n.position+Vector3(0,2.3 if not (s[2] and R.car.heavy) else float(R.car.spec.H)+0.6,0)
 # ------------------------------------------------------------ GPS and missions
 func set_target(p: Vector3) -> void: target = p; beacon.visible = true; beacon.position = Vector3(p.x,W.ground(p.x,p.z)+0.05,p.z); rtT = 0; route = PackedVector2Array()
 func go_to(p: Vector3, n: String) -> void: clear_mission(); nav = true; navn = n; var e := W.near_edge(p,400.0); set_target(p if e.is_empty() or e.d < 25 else Vector3(e.p.x,0,e.p.y)); toast(G.t("gpsset")+"  "+n)

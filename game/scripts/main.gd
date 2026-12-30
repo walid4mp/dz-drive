@@ -2,7 +2,7 @@ extends Node
 var W: World; var P: Play; var hud: Hud; var ui: Control; var cur: Control; var L: CanvasLayer; var scr := ""; var busy := false; var room: Node3D; var stage: Node3D; var showcar: CarVis; var showme: Human; var work := Work.new(self); var sel := 0; var tab := 0; var spin := 0.0; var toastl: PanelContainer
 func _ready() -> void:
 	L = CanvasLayer.new(); L.layer = 5; add_child(L); ui = Control.new(); ui.set_anchors_preset(Control.PRESET_FULL_RECT); ui.theme = UI.theme(); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; L.add_child(ui); get_tree().quit_on_go_back = false
-	Net.event.connect(func(id,k,v): if P: P.on_net(id,k,v)); Net.joined.connect(func(r): _join_region(r)); Net.failed.connect(func(): toast(G.t("connfail"))); Net.ended.connect(func(): toast(G.t("lost"))); await _load(G.region); splash()
+	Net.event.connect(func(id,k,v): if P: P.on_net(id,k,v)); Net.gm = self; Net.joined.connect(func(r): _join_region(r); await get_tree().create_timer(2.5).timeout; if not G.s.job.is_empty(): Net.register(G.s.job)); Net.contract.connect(func(id,c): work.task(id,c)); Net.comm.connect(func(a): Company.commission(a); toast(str(a[1])+"  +"+G.money(int(a[0])))); Net.failed.connect(func(): toast(G.t("connfail"))); Net.ended.connect(func(): toast(G.t("lost"))); await _load(G.region); splash()
 func dirn() -> int: return Control.LAYOUT_DIRECTION_RTL if G.rtl() else Control.LAYOUT_DIRECTION_LTR
 func clear() -> Control:
 	if cur: cur.queue_free()
@@ -18,7 +18,7 @@ func _load(r: int) -> void:
 	if P: P.active = false; hud.queue_free(); P.queue_free(); W.queue_free(); P = null; await get_tree().process_frame
 	if G.region != r: G.from = G.region
 	G.region = r; G.s.region = r; W = GeoWorld.new() if G.REG[r].id in GeoWorld.DIR else World.new(); var pr := func(f): b.value = f; pl.text = "%s  %d%%"%[G.t("loading"),int(f*100)]
-	W.progress.connect(pr); add_child(W); await W.build(G.REG[r].id); W.progress.disconnect(pr); P = Play.new(); hud = Hud.new(P); P.hud = hud; add_child(P); P.setup(W); ui.add_child(hud); ui.move_child(hud,0); hud.pause.connect(pause); hud.mapreq.connect(func(): citymap()); hud.jobs.connect(func(): missions(true)); hud.phone.connect(phone); hud.site.connect(func(): work.site()); hud.invreq.connect(func(): inventory(true)); P.shop.connect(openshop); P.ask.connect(ask); P.talkto.connect(dialog); P.gate.connect(func(q): _ingame = true; _travel(q)); Voice.P = P; P.finished.connect(result); P.pose_menu(); await get_tree().process_frame; await get_tree().process_frame; busy = false
+	W.progress.connect(pr); add_child(W); await W.build(G.REG[r].id); W.progress.disconnect(pr); P = Play.new(); hud = Hud.new(P); P.hud = hud; add_child(P); P.setup(W); ui.add_child(hud); ui.move_child(hud,0); hud.pause.connect(pause); hud.mapreq.connect(func(): citymap()); hud.jobs.connect(func(): missions(true)); hud.phone.connect(phone); hud.site.connect(func(): work.site()); hud.invreq.connect(func(): inventory(true)); P.shop.connect(openshop); P.ask.connect(ask); P.gone.connect(_follow); P.talkto.connect(dialog); P.gate.connect(func(q): _ingame = true; _travel(q)); Voice.P = P; P.finished.connect(result); P.pose_menu(); await get_tree().process_frame; await get_tree().process_frame; busy = false
 func _logo() -> TextureRect: var t := TextureRect.new(); t.texture = load("res://tex/logo.png"); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; return t
 func _whsto(c: Control) -> void: var t := TextureRect.new(); t.texture = load("res://tex/whsto.png"); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.layout_direction = Control.LAYOUT_DIRECTION_LTR; UI.put(c,t,[0,0,0,0],[24,14,144,84])
 func splash() -> void:
@@ -289,11 +289,20 @@ func _alg(c: Control, bk: Callable, s: int) -> void:
 	var d := UI.label(G.tr3(G.REG[s].d),18,false,Color(0.82,0.9,1)); d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(d); v.add_child(UI.btn(G.t("here") if s == G.region else G.t("travel"),UI.SLT if s == G.region else UI.YEL,func(): if s != G.region: _travel(s),"car",Vector2(320,60),25)); UI.put(h,pn,[1,0,1,0],[-390,84,-30,560])
 func _travel(r: int) -> void:
 	if busy: return
-	if Net.active and not Net.hosting: Net.leave()
-	var ing: bool = P.hud.visible and scr != "home"; var was := _ingame; unstage(); await _load(r); Net.set_region(r); if was: await play()
+	var ing: bool = P.hud.visible and scr != "home"; var was := _ingame; if Net.active: # friends in the vehicle travel along, the convoy is asked
+		Net.pas = P.seats.filter(func(q): return q != null and q.k == "peer").map(func(q): return q.id); for id in Net.peers: Net.send(id,"go",r)
+	unstage(); await _load(r); if Net.hosting: Net.set_region(r)
+	if was: await play()
 	else: home()
 var _ingame := false
+func _follow(id: int, r: int) -> void: # passenger: the driver took a road gate
+	if busy: return
+	unstage(); await _load(r); await play(); for k in 60: # the driver's side answers when it has loaded too
+		if not Net.peers.has(id) or P.seat >= 0: return
+		P.asked[id] = Time.get_ticks_msec(); if P.driving: P.toggle_car()
+		Net.send(id,"back",0); await get_tree().create_timer(1.0).timeout
 func _join_region(r: int) -> void:
+	if P and P.active: return # already playing: the host has changed its own world
 	if r != G.region: unstage(); await _load(r)
 	play(); toast(G.t("multi"))
 func citymap() -> void:
@@ -370,7 +379,8 @@ func phone() -> void:
 			var d := 0.0; if P.remotes.has(id): d = P.remotes[id].tag.position.distance_to(P.me_pos())
 			var h := UI.hb(10); h.add_child(UI.Ico.new("person",34,UI.GRN.lightened(0.3))); h.add_child(UI.label(str(Net.peers[id].info[0]),22,true)); h.add_child(UI.spacer()); h.add_child(UI.label("%d %s"%[int(d*W.scale_km),G.t("m")],18,false,Color(0.8,0.88,1))); w.add_child(h); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation",8); g.add_theme_constant_override("v_separation",8); w.add_child(g); var nm: String = Net.peers[id].info[0]; var snt := func(): toast(G.t("sent"))
 			g.add_child(B2.call(G.t("invite"),UI.GRN,func(): P.asked[id] = Time.get_ticks_msec(); Net.send(id,"inv"); snt.call())); g.add_child(B2.call(G.t("askride"),UI.BLU,func(): P.asked[id] = Time.get_ticks_msec(); Net.send(id,"ask"); snt.call())); g.add_child(B2.call(G.t("showmap"),UI.PUR,func(): if P.remotes.has(id): P.go_to(P.remotes[id].tag.position,nm); _ingame = false; resume()))
-			g.add_child(B2.call(G.t("shareloc"),UI.SLT,func(): Net.send(id,"dest",P.me_pos()); snt.call())); g.add_child(B2.call(G.t("sharedest"),UI.SLT,func(): if P.beacon.visible: Net.send(id,"dest",P.target); snt.call())); g.add_child(B2.call(G.t("unmute") if Voice.muted.has(id) else G.t("mute"),UI.RED,_mute.bind(id)))
+			g.add_child(B2.call(G.t("shareloc"),UI.SLT,func(): Net.send(id,"dest",P.me_pos()); snt.call())); g.add_child(B2.call(G.t("sharedest"),UI.SLT,func(): if P.beacon.visible: Net.send(id,"dest",P.target); snt.call())); g.add_child(B2.call(work.A("القافلة","Convoi","Convoy"),UI.PUR,func(): _convoy(id); snt.call())); if Company.has(): g.add_child(B2.call(work.A("توظيف سائقاً","Embaucher","Hire as driver"),UI.YEL,func(): Net.send(id,"hire",0); snt.call()))
+			g.add_child(B2.call(G.t("unmute") if Voice.muted.has(id) else G.t("mute"),UI.RED,_mute.bind(id)))
 		if Net.active: var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation",8); g.add_theme_constant_override("v_separation",8); w.add_child(g); for k in 4: g.add_child(UI.btn(G.t("q%d"%(k+1)),Color(0.16,0.12,0.34),func(): Net.say(k); toast(G.t("sent")),"chat",Vector2(298,44),16,0.0))
 	elif ptab == 1:
 		var me := P.me_pos(); var L: Array = W.dests().duplicate(); if W is GeoWorld: for q in W.places: if q[2] in ["fuel","pharm","hosp","mall","stadium","viewpoint","beach"] and (q[0] != "" or q[1] != ""): L.append([[q[0] if q[0] != "" else q[1],q[1] if q[1] != "" else q[0],q[1] if q[1] != "" else q[0]],Vector3(q[3],0,q[4])])
@@ -380,7 +390,7 @@ func phone() -> void:
 	UI.put(c,p,[0.5,0,0.5,1],[-325,84,325,-14])
 func ask(kind: String, id: int, t: String) -> void: # a friend's request, answered without stopping the game
 	var p := UI.panel(Color(0.05,0.08,0.18,0.96),14,UI.GRN); var v := UI.vb(8); p.add_child(v); v.add_child(UI.label(t,21,true)); var h := UI.hb(10); v.add_child(h); G.snd("ring",0.5)
-	h.add_child(UI.btn(G.t("accept"),UI.GRN,_yes.bind(p,kind,id),"check",Vector2(190,50),20)); h.add_child(UI.btn(G.t("refuse"),UI.RED,func(): p.queue_free(); P.asked.erase(id); Net.send(id,"no"),"x",Vector2(190,50),20)); UI.put(ui,p,[0.5,0,0.5,0],[-215,96,215,210]); await get_tree().create_timer(14.0).timeout; if is_instance_valid(p): p.queue_free()
+	h.add_child(UI.btn(G.t("accept"),UI.GRN,_yes.bind(p,kind,id),"check",Vector2(190,50),20)); h.add_child(UI.btn(G.t("refuse"),UI.RED,func(): p.queue_free(); P.asked.erase(id); Net.send(id,"no"),"x",Vector2(190,50),20)); var ky := 96.0+124.0*get_tree().get_nodes_in_group("asks").size(); p.add_to_group("asks"); UI.put(ui,p,[0.5,0,0.5,0],[-215,ky,215,ky+114]); await get_tree().create_timer(14.0).timeout; if is_instance_valid(p): p.queue_free()
 func dialog(q: Dictionary) -> void: # five choices with a passer-by
 	hud.blocked = true; hud.release(); q.st = "talk"; q.t = 25.0; var d: Vector3 = P.hp-q.p; d.y = 0; q.f = d.normalized(); P.hyaw = atan2(d.x,d.z); scr = "dialog"; var c := clear(); P.say(q,"greet",1.95); var v := UI.vb(8); var bye := func(): q.t = 2.0; clear(); scr = "game"; hud.release(); hud.blocked = false
 	for e in [["dg_hi","wave",UI.BLU],["dg_dir","pin",UI.GRN],["dg_ride","seat",UI.YEL],["dg_joke","chat",UI.PUR],["dg_bye","x",UI.SLT]]: v.add_child(UI.btn(G.t(e[0]),e[2],_dlg.bind(e[0],q,bye),e[1],Vector2(330,50),20))
@@ -393,12 +403,19 @@ func _dlg(k: String, q: Dictionary, bye: Callable) -> void:
 		"dg_joke": q.like += 1; P.say(q,"joke",1.95)
 		"dg_ride": if hud.ask_ride(q): bye.call()
 		"dg_bye": P.say(q,"bye",1.95); bye.call()
+func _convoy(id: int) -> void:
+	if Net.cv == 0: Net.set_convoy(multiplayer.get_unique_id())
+	Net.send(id,"conv",0)
 func _mute(id: int) -> void:
 	if Voice.muted.has(id): Voice.muted.erase(id)
 	else: Voice.muted[id] = true
 	phone()
 func _yes(p: Control, kind: String, id: int) -> void:
 	p.queue_free(); if kind == "ride": P.accept(id)
+	elif kind == "conv": Net.set_convoy(int(Net.peers[id].get("cv",id)) if Net.peers.has(id) and int(Net.peers[id].get("cv",0)) != 0 else id); Net.send(id,"cyes",0)
+	elif kind == "hire": var q: Array = Net.peers[id].info[9]; G.s.emp = {"uid":q[0],"name":q[1],"logo":q[2],"col":q[3]}; G.save(); Net.send(id,"hyes",0); toast(work.A("أنت الآن سائق في ","Vous conduisez pour ","You now drive for ")+str(q[1]))
+	elif kind == "go": _ingame = true; _travel(P.go_reg)
+	elif kind == "ctr": work.accept_task(id)
 	else: Net.send(id,"want")
 func _way(q: Dictionary) -> void: # directions computed from the real road network
 	var L: Array = W.dests().duplicate(); var me := P.me_pos(); L.sort_custom(func(a,b): return a[1].distance_squared_to(me) < b[1].distance_squared_to(me)); L = L.filter(func(x): return x[1].distance_to(me) > 250); if L.is_empty(): return

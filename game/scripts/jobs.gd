@@ -58,16 +58,26 @@ func owned(v: String) -> String: # a suitable vehicle of the player, the present
 func swap(id: String, at: Vector3, yaw: float) -> void: # change vehicle at a depot
 	P.rig.clear(); G.s.car = id; P.refresh(); P.driving = true; P.me.visible = false; P.place_car(at,yaw); P._ignite()
 func take(c: Dictionary, s: Dictionary) -> void:
-	drop_job(false); var v := owned(c.v); c = c.duplicate(true); c.rent = ""; var fl := Company.idle(c.v) if int(c.own) else -1
+	drop_job(false); var v := owned(c.v); c = c.duplicate(true); c.rent = ""; employ(c); var fl := Company.idle(c.v) if int(c.own) else -1
 	if v == "" and fl >= 0: var f: Dictionary = G.s.co.fleet[fl]; v = f.id; c.rent = str(G.s.car); c.fl = 1; f.out = 1; G.s.own[v] = {"c":int(f.col),"w":0,"s":0,"p":0,"rent":1}
 	elif v == "": v = "actros" if needs(c.v) == "tractor" else c.v; c.rent = str(G.s.car); G.s.own[v] = {"c":int(G.car(v).col),"w":int(G.car(v).w),"s":0,"p":0,"rent":1}
 	G.s.job = c; P.clear_mission(); helped = false; if v != G.s.car or not P.driving: var Y := W.depots.yard(s); swap(v,Y.to_g(Vector3(12.0,0,-8.0)),s.yaw)
-	restore(); G.s.jd = int(G.s.get("jd",0)); G.save(); G.snd("coin"); P.toast(G.t("j_signed"))
+	restore(); G.s.jd = int(G.s.get("jd",0)); G.save(); G.snd("coin"); P.toast(G.t("j_signed")); Net.register(G.s.job)
+static func employ(c: Dictionary) -> void: # a driver of a friend's company works for it, unless the contract is their own
+	if int(c.get("own",0)) == 1: c.erase("boss"); return
+	if not c.has("boss") and not G.s.emp.is_empty(): c.boss = G.s.emp.uid; c.bn = G.s.emp.name; c.bl = int(G.s.emp.logo)
+	if c.has("boss"): G.s.tasks = G.s.tasks.filter(func(q): return str(q.get("tid","")) != str(c.get("tid","-")))
+static func share(a: Array, L: Array) -> int: # what the host of the room answered, as lines of the result
+	if a[3] and a[4] != "": L.append([[G.t("n_no"),""],["",""]][0]); return 0
+	if a[1] > 0: L.append([G.t("n_conv"),"+"+G.money(a[1])])
+	if a[2] > 0: L.append([G.t("n_boss"),"-"+G.money(a[2])])
+	return int(a[0])+int(a[1])
 func restore() -> void: # after a contract is signed, a world is loaded or the vehicle has changed
 	if not on(): return
 	if J().t != "cargo": bus.restore(); return
 	var j := J(); if Trailer.SPEC.has(j.v) and trailer() == null:
-		var t := Trailer.new().setup(j.v,G.PAINT[int(j.c) if not int(j.own) else int(G.s.co.get("col",0))] if j.v != "ttank" else Color(0.8,0.82,0.85),int(j.c)%4); P.add_child(t); t.set_meta("job",1); t.livery(str(G.s.co.get("name","WHSTO LOGISTICS")) if int(j.own) else "WHSTO LOGISTICS",G.tr3(Cargo.GOODS[j.g].n)); if int(j.own): t.logo(int(G.s.co.get("logo",0)))
+		var t := Trailer.new().setup(j.v,G.PAINT[int(j.c) if not int(j.own) else int(G.s.co.get("col",0))] if j.v != "ttank" else Color(0.8,0.82,0.85),int(j.c)%4); P.add_child(t); t.set_meta("job",1); t.livery(str(G.s.co.get("name","WHSTO LOGISTICS")) if int(j.own) else str(j.get("bn","WHSTO LOGISTICS")),G.tr3(Cargo.GOODS[j.g].n)); if int(j.own): t.logo(int(G.s.co.get("logo",0)))
+		elif j.has("bl"): t.logo(clampi(int(j.bl),0,Company.LOGOS.size()-1))
 		if int(j.st) >= 2:
 			if fits(G.s.car,j.v): P.rig.attach(t)
 			else: P.rig.park_at(t,P.pos-P.fwd(P.yaw)*9.0,P.yaw)
@@ -273,10 +283,10 @@ static func settle(j: Dictionary) -> Array: # [money, lines]: the only place whe
 func finish(s: Dictionary) -> void:
 	var j: Dictionary = J().duplicate(true); if j.is_empty(): return
 	var r := settle(j); var xp := int(40+minf(float(j.km),900.0)*0.8); var t := P.rig.tl; if t: P.rig.drop(false); t.livery(""); t.remove_meta("job"); t.set_meta("old",1)
-	G.s.job = {}; G.s.jd = int(G.s.jd)+1; note(j,r[0]); var mine := Company.income(j,r[0]); var L := [[G.t("j_goods"),G.tr3(Cargo.GOODS[j.g].n)],[G.t("j_dist"),"%.1f km"%j.km],[G.t("j_cond"),"%d%%"%int(j.cond)]]; for q in r[1]: L.append([G.t(q[0]),("+" if q[1] >= 0 else "-")+G.money(int(absf(q[1])))])
+	G.s.job = {}; G.s.jd = int(G.s.jd)+1; var N := await Net.claim(j,r[0]); var S := []; var got := share(N,S); note(j,got); var mine := Company.income(j,got); var L := [[G.t("j_goods"),G.tr3(Cargo.GOODS[j.g].n)],[G.t("j_dist"),"%.1f km"%j.km],[G.t("j_cond"),"%d%%"%int(j.cond)]]; for q in r[1]: L.append([G.t(q[0]),("+" if q[1] >= 0 else "-")+G.money(int(absf(q[1])))])
 	if j.rent != "": _give_back(j,s)
-	P.rig.kg = 0.0; bay = -1; if mine != r[0]: L.append([G.t("c_cash"),G.money(int(G.s.co.cash))])
-	Net.claim(j); P._win(mine,xp,L)
+	L.append_array(S); P.rig.kg = 0.0; bay = -1; if mine != got: L.append([G.t("c_cash"),G.money(int(G.s.co.cash))])
+	P._win(mine,xp,L)
 func _give_back(j: Dictionary, s: Dictionary) -> void: # the hired truck stays at the depot
 	var h: String = G.s.car; if G.s.own.get(h,{}).has("rent"): G.s.own.erase(h)
 	for k in G.s.own.keys(): if G.s.own[k].has("rent"): G.s.own.erase(k)
