@@ -1,7 +1,7 @@
 // DZ DRIVE room relay: players who know the room code exchange game packets through this server.
 // It keeps nothing on disk and never looks inside a packet; accounts (accounts.js) are offered only when DATABASE_URL is set. The sender's number is written here, so it cannot be forged.
 import http from 'node:http'; import crypto from 'node:crypto'; import { WebSocketServer } from 'ws'; import { accounts } from './accounts.js';
-const PORT = +process.env.PORT || 10000, VER = +process.env.GAME_VER || 9, MAXP = 8, MAXR = +process.env.MAX_ROOMS || 40;
+const PORT = +process.env.PORT || 10000, VER = +process.env.GAME_VER || 10, MAXP = 8, MAXR = +process.env.MAX_ROOMS || 40;
 const PER_IP = +process.env.PER_IP || 16, MSGS = 400, BYTES = 160_000; // per player and second
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; const rooms = new Map(), ips = new Map(), bad = new Map();
 const ipOf = r => r.headers['cf-connecting-ip'] || r.socket.remoteAddress || '?';

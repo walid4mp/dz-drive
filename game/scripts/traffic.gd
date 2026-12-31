@@ -4,8 +4,10 @@ var P: Play; var W: World; var rng := RandomNumberGenerator.new(); var near := P
 const IDS := ["symbol","atlas","taxi","scooter","hilux","hino","clio","urbain","logan","actros","p301","golf7","boxer","vespa","picanto","isuzu","taxi","inter","clio4","symbol","p208","liberty","ranger","accent"]
 func setup(p: Play) -> void:
 	P = p; W = p.W; rng.randomize()
-	for k in [9,13,18,24][int(G.s.q)]:
-		var c := CarVis.new().setup(IDS[k],Color(1,0.68,0.02) if IDS[k] == "taxi" else G.PAINT[rng.randi()%10],[0,5,3,1,2][k%5],0,rng.randi()%8); add_child(c); c.light(); if c.bike: c.set_rider(G.look(G.rand_look(rng)),true)
+	var mw := W is Motorway; var F: Array = W.fleet() if mw else IDS
+	for k in ([12,18,26,34] if mw else [9,13,18,24])[int(G.s.q)]:
+		var c := CarVis.new().setup(F[k],Color(1,0.68,0.02) if F[k] == "taxi" else W.tone(rng) if mw else G.PAINT[rng.randi()%10],[0,5,3,1,2][k%5],0,rng.randi()%8); add_child(c); c.light(); if mw: c.thin()
+		if c.bike: c.set_rider(G.look(G.rand_look(rng)),true)
 		var h: bool = c.heavy; if h: cheap(c.body,Vector3(c.spec.W*0.94,c.spec.H*0.78,c.spec.L*0.97),Vector3(0,c.spec.H*0.58,0))
 		if h: c.paint([Color(0.92,0.92,0.94),Color(0.10,0.25,0.55),Color(0.75,0.12,0.10),Color(0.95,0.62,0.08)][k%4])
 		P.traffic.append({"n":c,"v":0.0,"p":Vector3(0,-500,0),"d":Vector3.FORWARD,"on":false,"bike":c.bike,"cool":0.0,"kind":"car"})
@@ -39,7 +41,7 @@ func _tow(t: Dictionary, dt: float) -> void: # the trailer follows the kingpin
 func spawn(t: Dictionary, any := false) -> void:
 	hide_car(t); if t.has("co"): t.gone = true; return # a company vehicle: its own timetable brings it back
 	if near.is_empty(): return
-	var c := P.me_pos(); var far := 230.0 if W.scale_km == 1 else 420.0
+	var c := P.me_pos(); var far := 185.0 if W is Motorway else 230.0 if W.scale_km == 1 else 420.0
 	for k in 14:
 		var e := near[rng.randi()%near.size()]; if W.ecls(e) == 5 and rng.randf() < 0.45: continue
 		if t.has("tl") and W.ecls(e) > 3 and W.ecls(e) != 9 and k < 12: continue # long lorries keep to the main roads
@@ -47,6 +49,7 @@ func spawn(t: Dictionary, any := false) -> void:
 		var i := rng.randi()%(pts.size()-1); var q := pts[i].lerp(pts[i+1],rng.randf()); var p := Vector3(q.x,W.eground(e,q.x,q.y),q.y); var d := p.distance_to(c)
 		if d > far or d < (22.0 if any else 85.0): continue
 		if not any and P.vel.length() > 14 and (p-c).dot(P.vel) < 0 and rng.randf() < 0.8: continue
+		if W is Motorway and (p-c).dot(P.fwd(P.yaw)) < 10.0 and rng.randf() < 0.75: continue # most of them ahead of the player
 		var free := true; for o in P.traffic: if o.on and o.p.distance_to(p) < (13 if not o.n.heavy and not t.n.heavy else 24): free = false
 		if not free: continue
 		t.merge({"e":e,"dir":dir,"ln":ln,"pts":pts,"i":i+1,"p":p,"on":true,"v":7.0,"sh":0.0,"shw":0.0,"wait":0.0,"stuck":0.0,"stop":-1,"block":0.0,"honk":0.0,"rush":0.0,"halt":0.0},true); var dd := (pts[i+1]-pts[i]).normalized(); t.d = Vector3(dd.x,0,dd.y); t.n.visible = true; return

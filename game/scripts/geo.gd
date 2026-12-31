@@ -74,7 +74,7 @@ var keep := []; var gt := []; var J_line := []; var rlast := {}; var fuel := []
 func pumps() -> Array: return fuel
 func _mats() -> void:
 	mdeck = StandardMaterial3D.new(); mdeck.vertex_color_use_as_albedo = true; mdeck.vertex_color_is_srgb = true; mdeck.roughness = 0.9; mdeck.disable_receive_shadows = true; mdeck.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mroad = ShaderMaterial.new(); mroad.shader = load("res://shaders/road2.gdshader"); mroad.set_shader_parameter("tex",load("res://tex/ph_asphalt.jpg")); mroad.set_shader_parameter("pav",load("res://tex/ph_paver.jpg"))
+	mroad = ShaderMaterial.new(); mroad.shader = load("res://shaders/road2.gdshader"); mroad.set_shader_parameter("tex",load("res://tex/ph_asphalt.jpg")); mroad.set_shader_parameter("wear",load("res://tex/wear.png")); mroad.set_shader_parameter("pav",load("res://tex/ph_paver.jpg"))
 	var im: Array[Image] = []
 	for k in 18:
 		var i: Image = load("res://tex/fac_%d.png"%k).get_image(); if i.is_compressed(): i.decompress()

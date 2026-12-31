@@ -162,6 +162,60 @@ func t_guard() -> void: # weak phones are recognised, a start that was cut short
 	ok(G.is_weak(1900,"Adreno (TM) 640") and G.is_weak(3800,"PowerVR Rogue GE8322") and G.is_weak(0,"PowerVR Rogue GE8320") and not G.is_weak(5600,"Mali-G57 MC2") and not G.is_weak(7800,"Adreno (TM) 730"),"which phones are weak"); print(G.device()); ok(G.ram() > 100,"memory size known")
 	G.mark("x"); G.mark(""); G.fell = ""; G.weak = false; G.s.q = 2; G.s.qa = true; G.guard(); var a := G.safe; G.mark("map oran"); G.guard(); ok(a == 0 and G.safe == 1 and G.fell == "map oran" and int(G.s.q) == 0 and G.weak,"cut short while loading: light graphics"); G.mark("vehicles and people"); G.guard(); ok(G.safe == 2,"second time in a row"); var h := Human.new().setup(G.look(Wear.DEF),true); ok(h.sk.get_child(0).skin == null,"people without moving skeletons"); h.free()
 	G.mark("first picture"); G._notification(NOTIFICATION_APPLICATION_PAUSED); G.safe = 0; G.guard(); ok(G.safe == 0,"leaving the game while it loads is no crash"); G._notification(NOTIFICATION_APPLICATION_RESUMED); G.guard(); ok(G.safe == 1,"back again: watched again"); G.mark(""); G.guard(); ok(G.safe == 0,"a good start clears it"); G.fell = "map oran"; M.stab = 1; M.settings(); await wait(0.3); var sc: ScrollContainer = M.cur.find_children("*","ScrollContainer",true,false)[0]; sc.scroll_vertical = 9999; await wait(0.2); await shot("dev")
+func t_vid() -> void: # the four pictures of the reference film: motorway behind the car, side view with tyre smoke, front view, night
+	G.s.q = int(OS.get_environment("Q")) if OS.get_environment("Q") != "" else 2; hot(OS.get_environment("CAR") if OS.get_environment("CAR") != "" else "golf7"); await M.play(); var W = P.W; var e := 0
+	for k in W.ecount(): if W.edual(k) and W.elen[k] > W.elen[e]: e = k
+	var pts: PackedVector2Array = W.lane(e,1,Traffic.offs(W,e,0)); var i := pts.size()/3; var d := (pts[i+1]-pts[i]).normalized(); P.place_car(Vector3(pts[i].x,0,pts[i].y),atan2(-d.x,-d.y)); await W.warm(P.pos); P.vel = P.fwd(P.yaw)*22.0; H.inp.gas = 1.0; await wait(2.0); print("cars ",P.traffic.filter(func(t): return t.on).size()); await shot("back")
+	for q in 14: P.fx.puff(P.pos-P.fwd(P.yaw)*(1.6+q*0.25)); P.fx.tick(0.05)
+	var r := Vector3(-P.fwd(P.yaw).z,0,P.fwd(P.yaw).x); await _cam(P.pos+r*5.0-P.fwd(P.yaw)*2.0+Vector3.UP*1.3,P.pos+Vector3.UP*1.0,"side"); await _cam(P.pos+P.fwd(P.yaw)*6.0-r*1.2+Vector3.UP*1.2,P.pos+Vector3.UP*1.0,"front")
+	G.s.tod = 2; P.sky.reset(); P.set_physics_process(true); await wait(0.4); await shot("night")
+func t_mway() -> void: # one picture in every landscape, the drive itself, cones and close passes
+	G.s.q = int(OS.get_environment("Q")) if OS.get_environment("Q") != "" else 2; hot(OS.get_environment("CAR") if OS.get_environment("CAR") != "" else "golf7"); await M.play(); var W: Motorway = P.W; print("length %.0f m, spawn %s"%[W.total,P.pos])
+	for q in [["dz",0.075,7.7],["kab",0.30,3.5],["jij",0.50,7.7],["wah",0.70,7.7],["sah",0.87,3.5]]:
+		P.place_car(W.at(q[1]*W.M,q[2]),W.yaw_at(q[1]*W.M)); W.tick(P.pos); P.sky.t = W.hour(); P.sky.last = -1.0; P.sky.tick(0.0); for t in P.traffic: P.tr.spawn(t,true)
+		P.vel = P.fwd(P.yaw)*24.0; H.inp.gas = 1.0; await wait(1.6); print(q[0]," v %.0f h %.1f lat %.1f cars %d tris %d calls %d"%[P.vel.length()*3.6,P.sky.t,W.loc(P.pos.x,P.pos.z).y,P.traffic.filter(func(t): return t.on).size(),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)]); await shot(q[0])
+		if q[0] == "jij":
+			var T := func() -> int:
+				RenderingServer.render_loop_enabled = true; for k in 4: await RenderingServer.frame_post_draw
+				RenderingServer.render_loop_enabled = false; return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+			P.set_physics_process(false); print("all ",await T.call()); P.tr.visible = false; print("no traffic ",await T.call()); P.car.visible = false; print("no car ",await T.call()); for n in W.get_children(): if n is MultiMeshInstance3D: n.visible = false
+			print("no plants ",await T.call()); for n in W.get_children(): if n is MultiMeshInstance3D: n.visible = true
+			P.tr.visible = true; P.car.visible = true; P.set_physics_process(true)
+func t_mwdrive() -> void: # ten seconds of real driving in every quality, new cars from close
+	G.s.q = int(OS.get_environment("Q")); hot("livo"); await M.play(); var W: Motorway = P.W; var U: float = 0.022 if OS.get_environment("U") == "" else float(OS.get_environment("U")); if U > 0.1: P.sky.t = 22.3; P.sky.last = -1.0
+	P.place_car(W.at(U*W.M,7.7),W.yaw_at(U*W.M)); P.tr.scan(true); for t in P.traffic: P.tr.spawn(t,true)
+	P.vel = P.fwd(P.yaw)*25.0; H.inp.gas = 1.0; var hits := 0; var ah := 0.0; var n := 0; var top := 0
+	for k in 60*14:
+		var l := W.loc(P.pos.x,P.pos.z); var a := angle_difference(P.yaw,W.yaw_at(l.x+3.0)); var want := 7.7+sin(k*0.012)*4.2; H.inp.steer = clampf(-a*3.0+(want-l.y)*0.12,-1,1); if P.bump > 0.35: hits += 1
+		top = maxi(top,P.zz.n)
+		if k%60 == 0: n += 1; ah += P.traffic.filter(func(t): return t.on and (t.p-P.pos).dot(P.fwd(P.yaw)) > 0 and t.p.distance_to(P.pos) < 150).size()
+		if k in [240,480,780]: await shot("d%d"%k)
+		await get_tree().physics_frame
+	print("top series ",top," hits ",hits," cars ahead within 150 m: %.1f"%(ah/n)," tris %d calls %d v %.0f"%[RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),P.vel.length()*3.6]," u %.3f"%(W.loc(P.pos.x,P.pos.z).x/W.M)); H.inp.gas = 0.0; H.inp.steer = 0.0
+	P.vel = Vector3.ZERO; clear_road(); P.set_physics_process(false); var K := W.loc(P.pos.x,P.pos.z).x; var i := 0
+	for id in ["maruta","kamio","livo"]: var c := CarVis.new().setup(id,Color(0.93,0.93,0.92) if id != "maruta" else Color(0.62,0.05,0.04),5,0,i); add_child(c); c.position = W.at(K+4.0+i*0.05,3.0+i*3.0); c.rotation.y = W.yaw_at(K)+PI+0.5; i += 1
+	P.car.visible = false; var f: Vector3 = P.fwd(W.yaw_at(K)); var c0 := W.at(K+4.0,6.0); await _cam(c0-f*7.5+Vector3.UP*1.9,c0+Vector3.UP*0.5,"cars"); await _cam(c0+f*7.5+Vector3.UP*1.9,c0+Vector3.UP*0.5,"rear")
+func t_mwmenu() -> void: # the motorway in the menus, by button from the map of Algeria
+	await M.play(); M.algeria(); await wait(0.3); await shot("alg"); ok(_press("الطريق السريع"),"button in the map of Algeria"); await wait(0.3); await shot("alg2"); ok(_press(G.t("travel")),"travel button"); for k in 60*60: if M.busy or G.region != 8: await get_tree().process_frame
+	ok(G.region == 8 and M.W is Motorway,"arrived"); P = M.P; H = M.hud; await wait(0.5); M.citymap(); await wait(0.5); await shot("map"); M.home(); await wait(0.4); await shot("home")
+	P = M.P; await M.play(); var W: Motorway = P.W; P.place_car(W.gates()[1][0],W.yaw_at(0.52*W.M)); await wait(0.6); ok(H.gate.size() > 0,"exit offers the city"); await shot("gate")
+func t_mwlife() -> void: # barriers fly, the officer jumps, a series of close passes pays, the wall in the middle holds
+	G.s.q = 1; hot("golf7"); await M.play(); var W: Motorway = P.W; clear_road(); var ds: float = W.total/W.M; var K: float = 0.196*W.M
+	P.place_car(W.at(K-95.0/ds,13.0),W.yaw_at(K-95.0/ds)); await wait(0.5); var L: Dictionary = W.life.L[0]; ok(L.on and L.it.size() == 24 and L.o != null,"the check is on the road"); await shot("check"); P.vel = P.fwd(P.yaw)*26.0; H.inp.gas = 1.0
+	for k in 60*5: if W.life.knocked < 4: await get_tree().physics_frame
+	await wait(0.25); await shot("fly"); ok(W.life.knocked >= 4,"cones and barriers knocked over: %d"%W.life.knocked); ok(L.it.any(func(e): return e.n.position.y > W.ground(e.n.position.x,e.n.position.z)+0.4),"they fly"); ok(W.life.jumped == 1,"the officer jumped aside"); ok(P.police.heat > 0.0,"the police noticed"); await wait(4.0); ok(L.it.is_empty() or L.it.all(func(e): return is_finite(e.n.position.y) and e.n.position.y > W.ground(e.n.position.x,e.n.position.z)-0.1),"they come to rest on the ground"); P.police.clear(); H.inp.gas = 0.0
+	P.place_car(W.at(100.0,3.5),W.yaw_at(100.0)+0.5); P.vel = P.fwd(P.yaw)*25.0; await wait(2.0); ok(W.loc(P.pos.x,P.pos.z).y > 0.5,"the middle wall holds: %.1f"%W.loc(P.pos.x,P.pos.z).y)
+	P.place_car(W.at(100.0,14.0),W.yaw_at(100.0)-0.5); P.vel = P.fwd(P.yaw)*25.0; await wait(2.0); ok(W.loc(P.pos.x,P.pos.z).y < W.HW,"the outer wall holds")
+	P.place_car(W.at(200.0,7.7),W.yaw_at(200.0)); P.vel = P.fwd(P.yaw)*30.0; P.bump = 0.0; P.zz.n = 0; var c0: int = G.s.coins
+	while P.traffic.size() < 3: P.traffic.append({"n":CarVis.new().setup("maruta",Color.WHITE,5),"on":false,"kind":"car","bike":false,"cool":0.0}); P.add_child(P.traffic[-1].n)
+	P.tr.scan(true); var pt := []; for k in 3: while not P.traffic[k].on: P.tr.spawn(P.traffic[k],true)
+	for k in 3: pt.append(P.pos+P.fwd(P.yaw)*(26.0+k*22.0)+Vector3(-P.fwd(P.yaw).z,0,P.fwd(P.yaw).x)*(2.7 if k%2 else -2.7))
+	var top := 0
+	for k in 60*4:
+		for q in 3: P.traffic[q].on = true; P.traffic[q].p = pt[q]; P.traffic[q].v = 0.0; P.traffic[q].d = P.fwd(W.yaw_at(203.0))
+		top = maxi(top,P.zz.n); await get_tree().physics_frame
+	print("series ",top," coins ",c0," -> ",G.s.coins); ok(top >= 2,"close passes counted"); await wait(3.0); ok(G.s.coins > c0,"the series was paid")
+	ok(W.route(P.pos,W.at(700,7.7)).size() > 100,"GPS follows the motorway"); ok(W.gates().size() == 4 and W.pumps().size() == 4,"exits and pumps")
 func t_acc() -> void: # sign up, friends, room, invitation, cloud save against a real account server (DZ_CLOUD)
 	Cloud.forget(); G.s = G.defaults(); G.unlock(); G.s.region = G.region; G.s.coins = 12345; G.s.km = 7.5; var u := "t"+str(randi_range(100000,999999))+str(Time.get_ticks_usec()%1000); M.profile(); await wait(0.3); await shot("profile"); M.multi(); await wait(0.3); await shot("multi"); ok(_press("الأصدقاء والدعوات"),"button in the online screen"); await wait(0.3)
 	_press("حساب جديد"); await wait(0.2); var e := _edits(); e[0].text = u; e[1].text = "short"; _press("إنشاء الحساب"); await _wall(func(): return M.acc.say != "",10); ok(not Cloud.has() and M.acc.say.begins_with("كلمة السر"),"short password explained"); await shot("sign")

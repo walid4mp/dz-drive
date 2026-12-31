@@ -49,7 +49,7 @@ func _clash(c: Control) -> void:
 	v.add_child(UI.btn(A("استعمل تقدم السحابة","Prendre celle du cloud","Use the cloud one"),UI.BLU,_cloud,"",Vector2(830,54),22))
 	v.add_child(UI.btn(A("احتفظ بتقدم هذا الهاتف","Garder celle du téléphone","Keep this phone's"),UI.GRN,_phone,"",Vector2(830,54),22))
 func _apply() -> void: # the progress has changed: city, car and clothes too
-	if int(G.s.region) != G.region: M.unstage(); await M._load(clampi(int(G.s.region),0,7)); M.scr = "account"
+	if int(G.s.region) != G.region: M.unstage(); await M._load(clampi(int(G.s.region),0,8)); M.scr = "account"
 	else: M.P.refresh(); M.P.pose_menu()
 func _erase(c: Control) -> void:
 	var v := _box(c,860,280); txt(v,A("حذف الحساب نهائيا","Supprimer le compte","Delete the account"),26,true,UI.RED.lightened(0.3)); txt(v,A("يُحذف الاسم والأصدقاء ونسخة السحابة. يبقى تقدمك على هذا الهاتف.","Nom, amis et copie cloud supprimés. La progression reste sur ce téléphone.","Name, friends and cloud copy are removed. Progress stays on this phone."),20)
@@ -77,7 +77,7 @@ func _lists(asks: Control, list: Control) -> void:
 	for f in Cloud.st.friends: list.add_child(card(f,false))
 func card(f: Dictionary, ing: bool) -> Control: # one friend: where they are, join their room, invite them
 	var p := UI.panel(Color(0.08,0.15,0.28,0.9),12); var h := UI.hb(9); p.add_child(h); var on: bool = f.on; var v := UI.vb(1); h.add_child(UI.Ico.new("person",34,UI.GRN.lightened(0.3) if on else Color(0.5,0.55,0.65))); h.add_child(v); v.add_child(UI.label(str(f.name),20,true))
-	var m := int(f.ago)/60; v.add_child(UI.label((G.tr3(G.REG[clampi(int(f.region),0,7)].n)+(A(" · في غرفة"," · en salon"," · in a room") if f.room != null else "")) if on else A("غير متصل","Hors ligne","Offline")+(" · %d "%m+A("د","min","min") if m < 60 else " · %d "%(m/60)+A("س","h","h") if m < 1440 else " · %d "%(m/1440)+A("يوم","j","d")),15,false,Color(0.75,0.84,1))); h.add_child(UI.spacer())
+	var m := int(f.ago)/60; v.add_child(UI.label((G.tr3(G.REG[clampi(int(f.region),0,8)].n)+(A(" · في غرفة"," · en salon"," · in a room") if f.room != null else "")) if on else A("غير متصل","Hors ligne","Offline")+(" · %d "%m+A("د","min","min") if m < 60 else " · %d "%(m/60)+A("س","h","h") if m < 1440 else " · %d "%(m/1440)+A("يوم","j","d")),15,false,Color(0.75,0.84,1))); h.add_child(UI.spacer())
 	if on and f.room != null and f.room != Cloud.room(): h.add_child(UI.btn(A("انضم","Rejoindre","Join"),UI.YEL if f.inv else UI.GRN,_go.bind(str(f.room),ing),"",Vector2(130,44),17,0.0))
 	elif on and f.room == null: h.add_child(UI.btn(A("ادعُه","Inviter","Invite"),UI.PUR,_invite.bind(f.id,ing),"",Vector2(130,44),17,0.0))
 	if not ing: h.add_child(UI.btn(A("تأكيد؟","Sûr ?","Sure?") if sure == str(f.id) else "",UI.RED if sure == str(f.id) else UI.SLT,_rem.bind(str(f.id)),"" if sure == str(f.id) else "x",Vector2(100 if sure == str(f.id) else 50,44),16,0.0))

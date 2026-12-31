@@ -10,7 +10,7 @@ var eng: EngineSnd; var plk := {}; var yr := 0.0; var near := []; var nearT := 0
 var ms := ""; var stage := 0; var target := Vector3.ZERO; var tleft := 0.0; var telap := 0.0; var cps := []; var beacon: MeshInstance3D; var route := PackedVector2Array(); var rtT := 0.0; var fare: Human; var dname := []
 var rpath: PackedVector3Array; var rivals := []; var ridx := 0; var count := 0.0; var place := 6; var wrong := 0.0
 # driving extras
-var eon := false; var eT := 0.0; var drift := 0.0; var slip := 0.0; var dscore := 0.0; var dtot := 0.0; var dhold := 0.0; var burn := false; var wh := 0.0; var hop := 0.0; var locked := false; var lit := 2; var flash := 0.0; var head: SpotLight3D; var tune := [0,0,0,0]; var dsum := 0.0
+var zz := Zigzag.new(); var eon := false; var eT := 0.0; var drift := 0.0; var slip := 0.0; var dscore := 0.0; var dtot := 0.0; var dhold := 0.0; var burn := false; var wh := 0.0; var hop := 0.0; var locked := false; var lit := 2; var flash := 0.0; var head: SpotLight3D; var tune := [0,0,0,0]; var dsum := 0.0
 # seats: index 0 is the driver. Entries: {"k":"npc","q":ped,"h":Human} or {"k":"peer","id":int}
 var seats := [null,null,null,null]; var seat := -1; var ride_id := 0; var asked := {}; var chatT := 0.0; var drv: Human
 # health and equipment
@@ -24,10 +24,11 @@ func toast(t: String) -> void: note.emit(t)
 func setup(w: World) -> void:
 	W = w; plc = Places.new().build(w); rng.randomize(); cam = Camera3D.new(); cam.near = 0.3 if W.geo else 0.25; cam.far = 30000 if W.geo else 3200; cam.fov = 64; add_child(cam); cam.current = true
 	car = CarVis.new(); add_child(car); me = Human.new(); add_child(me); eng = EngineSnd.new(); add_child(eng); rig = Rig.new(); add_child(rig); rig.setup(self); refresh(); skid = _loop("skid")
-	head = SpotLight3D.new(); head.spot_range = 42; head.spot_angle = 34; head.light_energy = 0.0; head.light_color = Color(1,0.95,0.84); add_child(head); torch = SpotLight3D.new(); torch.spot_range = 22; torch.spot_angle = 24; torch.light_energy = 0.0; add_child(torch)
+	head = SpotLight3D.new(); head.spot_range = 75; head.spot_angle = 34; head.light_energy = 0.0; head.light_color = Color(1,0.95,0.84); add_child(head); torch = SpotLight3D.new(); torch.spot_range = 22; torch.spot_angle = 24; torch.light_energy = 0.0; add_child(torch)
 	beacon = MeshInstance3D.new(); var b := ML.MB.new(); b.loft(Transform3D(),[[0,3,3],[14,3,3]],28,Color.WHITE,[Color(1,0.78,0.1,0.75),Color(1,0.78,0.1,0.0)]); b.loft(Transform3D(),[[0.15,3.2,3.2],[0.15,2.6,2.6]],28,Color(1,0.8,0.1,0.95)); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true; beacon.mesh = b.commit(ArrayMesh.new(),m); beacon.visible = false; add_child(beacon)
 	place_car(W.spawn,W.spawn_yaw); fx = Fx.new(); add_child(fx); fx.setup(self); police = Police.new(); add_child(police); police.setup(self); pulse = Pulse.new(); pulse.setup(self); crowd = Crowd.new(); add_child(crowd); crowd.setup(self); tr = Traffic.new(); add_child(tr); tr.setup(self); sky = Weather.new(); add_child(sky); sky.setup(self); gear = Gear.new(); add_child(gear); gear.setup(self); shops = W.shops; jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	var r2 := RandomNumberGenerator.new(); r2.seed = 11
+	if W is Motorway: W.entered.connect(func(q: int): hud.ttl = [Motorway.Z[q][0],G.tr3(Motorway.Z[q][1]),4.0]; G.snd("ding",0.5))
 	if W is GeoWorld: W.streamed.connect(_streamed); for k in W.chunks: _streamed(k,W.chunks[k].park)
 	for p in W.parked:
 		if r2.randf() < 0.62: continue
@@ -53,11 +54,11 @@ func fwd(y: float) -> Vector3: return Vector3(-sin(y),0,-cos(y))
 # ------------------------------------------------------------ menu poses
 func pose_menu() -> void:
 	active = false; hud.visible = false; eng.mute(); skid.volume_db = -80; driving = true; leave_ride(); var p := Vector3(-3.6,0.02,-52); if W.P.get("small",false): p = Vector3(-3.6,0.02,-110)
-	if W.geo: p = W.spawn
+	if W.geo or W is Motorway: p = W.spawn
 	for t in traffic: t.n.visible = false
 	for c in police.cars: c.n.visible = false
 	for q in crowd.peds: q.n.visible = false
-	var y0 := 0.0 if not W.geo else W.spawn_yaw+PI; place_car(p,0.75+y0); car.set_rider(null); for q in near: q.volume_db = -80
+	var y0 := 0.0 if not W.geo and not W is Motorway else W.spawn_yaw+PI; place_car(p,0.75+y0); car.set_rider(null); for q in near: q.volume_db = -80
 	var B := Basis(Vector3.UP,y0); me.visible = true; hp = p+B*Vector3(1.75,0,-1.0); me.position = Vector3(hp.x,W.ground(hp.x,hp.z),hp.z); me.rotation = Vector3(0,0.12+y0,0); look_menu(B*Vector3(1.5,1.35,-8.2),B*Vector3(0.0,1.75,0)); beacon.visible = false
 func look_menu(off: Vector3, aim: Vector3) -> void: var o := pos; cam.fov = 50; cam.look_at_from_position(o+off,o+aim)
 func start() -> void:
@@ -89,7 +90,8 @@ func _physics_process(dt: float) -> void:
 	elif seat >= 0: _passenger(dt)
 	elif driving: _drive(dt,frozen)
 	else: _walk(dt)
-	gear.tick(dt); if shops: shops.tick(self)
+	gear.tick(dt); zz.tick(self,dt); if W is Motorway: W.life.tick(self,dt)
+	if shops: shops.tick(self)
 	if W.depots: W.depots.tick(self,dt)
 	tr.tick(dt); crowd.tick(dt); police.tick(dt); fx.tick(dt); sky.tick(dt); _seatvis(); if out <= 0: _mission(dt); jobs.tick(dt); _camera(dt)
 	_remote(dt); _parkvis(); _world(dt); _bubbles(); plc.tick(dt,self)
@@ -99,13 +101,13 @@ func lights() -> bool: return lit == 1 or lit == 2 and sky.night > 0.35
 func _status(dt: float) -> void:
 	if eT > 0: eT -= dt; if eT <= 0: eon = true
 	limp = maxf(0,limp-dt); hurtT = maxf(0,hurtT-dt); hop = maxf(0,hop-dt); flash = maxf(0,flash-dt); if life < 100 and life > 0 and hurtT <= 0: life = minf(100,life+dt*1.2)
-	var on := lights() and (driving and eon) or flash > 0 and fmod(flash,0.3) > 0.15; car.lamp.set_shader_parameter("lights",1.0 if on or sky.night < 0.35 and lit == 2 else 0.0); head.light_energy = 34.0*sky.night if on and driving else 0.0; torch.light_energy = 9.0 if item == "torch" and not driving else 0.0
+	var on := lights() and (driving and eon) or flash > 0 and fmod(flash,0.3) > 0.15; car.lamp.set_shader_parameter("lights",1.0 if on or sky.night < 0.35 and lit == 2 else 0.0); head.light_energy = 75.0*sky.night if on and driving else 0.0; torch.light_energy = 9.0 if item == "torch" and not driving else 0.0
 	if out > 0:
 		out -= dt; me.visible = true; me.position = hp; me.animate(dt,0,6)
 		if out <= 0: respawn()
 	if fall > 0:
 		fall -= dt; if fall <= 0: me.rotation = Vector3(0,hyaw,0)
-	head.global_transform = car.global_transform*Transform3D(Basis(Vector3.RIGHT,-0.17),Vector3(0,1.0,-1.2)); torch.global_transform = me.global_transform*Transform3D(Basis(Vector3.RIGHT,-0.05),Vector3(0.2,1.3,-0.35)); chatT -= dt; if driving and car.op and car.op.on and vel.length() > 1.5 and not car.heavy: car.op.shut_all()
+	head.global_transform = car.global_transform*Transform3D(Basis(Vector3.RIGHT,-0.09),Vector3(0,1.0,-1.6)); torch.global_transform = me.global_transform*Transform3D(Basis(Vector3.RIGHT,-0.05),Vector3(0.2,1.3,-0.35)); chatT -= dt; if driving and car.op and car.op.on and vel.length() > 1.5 and not car.heavy: car.op.shut_all()
 	if chatT < 0:
 		chatT = rng.randf_range(11,19); var c := seats.filter(func(s): return s != null and s.k == "npc"); if c.size() > 0 and driving: var s: Dictionary = c[rng.randi()%c.size()]; say({"seat":s,"p":pos},"chat",2.3)
 func hurt(a: float) -> void: # races are never lost by fainting
@@ -181,7 +183,7 @@ func _drive(dt: float, frozen: bool) -> void:
 				rig.hit(-into); if into < -9: hurt((-into-9)*(2.2 if not bike else 4.5))
 				if bike and into < -8 and out <= 0: tumble()
 				if hitc is Dictionary: if hitc.get("kind","") == "police": crime(1.0)
-				if hitc is Dictionary: if hitc.get("kind","") == "car": tr.bumped(hitc,-into); crime(0.12 if into > -8 else 0.45)
+				if hitc is Dictionary: if hitc.get("kind","") == "car": tr.bumped(hitc,-into); crime((0.12 if into > -8 else 0.45)*(0.3 if W is Motorway else 1.0))
 	if not driving: return
 	rig.drive(dt,vf,yr,thr,brk); bump -= dt; pos = W.inside(pos); h = W.ground(pos.x,pos.z,pos.y); var pr := pos.y+vy*dt-9*dt*dt
 	if pr > h+0.03 and pos.y > o.y-9: pos.y = pr; vy -= 18*dt
@@ -357,12 +359,12 @@ func on_net(id: int, k: String, v) -> void: # events between friends; the owner 
 		"hire": ask.emit("hire",id,nm+"  "+tr3x("يعرض عليك العمل في شركة ","vous propose un poste chez ","offers you a job at ")+str(Net.peers[id].info[9][1]))
 		"hyes": Company.member(str(Net.peers[id].info[9][0]),nm); toast(nm+"  "+tr3x("أصبح سائقاً في شركتك","est devenu votre chauffeur","is now your driver"))
 		"go":
-			if not v is int or v < 0 or v > 7 or v == G.region: return
+			if not v is int or v < 0 or v > 8 or v == G.region: return
 			if ride_id == id: gone.emit(id,v)
 			elif Net.cv != 0 and int(Net.peers[id].get("cv",0)) == Net.cv: go_reg = v; ask.emit("go",id,nm+"  "+tr3x("انتقل مع القافلة إلى ","part avec le convoi vers ","leaves with the convoy for ")+G.tr3(G.REG[v].n))
 		"back": if driving and Net.pas.has(id) and not seats.any(func(q): return q != null and q.k == "peer" and q.id == id): accept(id)
 		"meet":
-			if not v is Array or v.size() != 3 or v[0] < 0 or v[0] > 7: return
+			if not v is Array or v.size() != 3 or v[0] < 0 or v[0] > 8: return
 			var r := int(v[0]); var q := Vector3(v[1],0,v[2]); if not Claims.inside(r,q): return
 			var e: Dictionary = plc.at_point(q) if r == G.region else Places.make(r,G.REG[r].n,"point",q); if r == G.region: for x in plc.L: if x.p.distance_to(q) < 30.0: e = x; break
 			meet[id] = e; ask.emit("meet",id,nm+"  "+tr3x("يدعوك إلى ","vous invite à ","invites you to ")+G.tr3(e.n))
@@ -390,9 +392,9 @@ func _camera(dt: float) -> void:
 		if cammode == 4: var sd := Vector3(-f.z,0,f.x).rotated(Vector3.UP,look.x); var o: Vector3 = pos-f*(ln*0.5-car.spec.L*0.5 if big else 0.0); var w2: Vector3 = o+sd*(5.6+ln*0.62)+Vector3.UP*(1.6+H*0.35+look.y*4); w2.y = maxf(w2.y,W.ground(w2.x,w2.z,w2.y)+0.6); cam.look_at_from_position(w2+jit,o+Vector3.UP*H*0.5); cam.fov = 60; return
 		var dir := f; if v > 4 and vel.dot(f) > 0: dir = (f*0.62+vel.normalized()*0.38).normalized()
 		if rig.tl and look_t < 0: dir = (dir*0.45+fwd(rig.tl.yaw)*0.55).normalized()
-		var ex := 0.0 if not big else (ln-4.6)*0.62+1.6; var ang := atan2(-dir.x,-dir.z)+look.x if cammode != 5 else look.x; var dist := ((6.0 if cammode == 0 else 8.6)-(1.7 if car.bike else 0.0))+v*0.018+ex*(1.0 if cammode == 0 else 1.25); var hh := H+(0.95 if cammode == 0 else 2.1)+look.y*(4.0+ex)+(ex*0.12 if big else 0.0); var ctr := Vector3(pos.x,cy,pos.z); if rig.tl: ctr -= f*3.0
+		var ex := 0.0 if not big else (ln-4.6)*0.62+1.6; var ang := atan2(-dir.x,-dir.z)+look.x if cammode != 5 else look.x; var dist := ((5.3 if cammode == 0 else 8.2)-(1.7 if car.bike else 0.0))+v*0.018+ex*(1.0 if cammode == 0 else 1.25); var hh := H+(0.50 if cammode == 0 else 1.9)+look.y*(4.0+ex)+(ex*0.12 if big else 0.0); var ctr := Vector3(pos.x,cy,pos.z); if rig.tl: ctr -= f*3.0
 		var want := ctr-fwd(ang)*dist+Vector3.UP*hh
-		cpos = cpos.lerp(want,1-exp(-(9.0+v*0.12)*dt)) if cpos.distance_to(want) < 30 else want; want = cpos; want.y = maxf(want.y,W.ground(want.x,want.z,want.y)+0.6); var aim := ctr+Vector3.UP*(H*(0.80 if not big else 0.55)+0.25)+fwd(ang)*3.2*(1.0 if cammode != 5 else 0.0); cam.look_at_from_position(want+jit,aim); cam.fov = lerpf(cam.fov,60+minf(v*0.28,18),1-exp(-4*dt))
+		cpos = cpos.lerp(want,1-exp(-(9.0+v*0.12)*dt)) if cpos.distance_to(want) < 30 else want; want = cpos; want.y = maxf(want.y,W.ground(want.x,want.z,want.y)+0.6); var aim := ctr+Vector3.UP*(H*(0.80 if not big else 0.55)+0.25)+fwd(ang)*3.2*(1.0 if cammode != 5 else 0.0); cam.look_at_from_position(want+jit,aim); cam.fov = lerpf(cam.fov,62+minf(v*0.34,20),1-exp(-4*dt))
 	elif gear.zoom: # binoculars
 		var e := hp+Vector3(0,1.62,0); var a := Vector3(-sin(look.x)*cos(look.y),-sin(look.y),-cos(look.x)*cos(look.y)); cam.look_at_from_position(e+a*0.4,e+a*5.0); cam.fov = 13.0; me.visible = false
 	else:
@@ -573,7 +575,7 @@ func _world(dt: float) -> void:
 		if g[1] and not G.s.found.has(id): g[1].rotation.y += dt*2.0; if d < 2.6: G.s.found.append(id); G.earn(200,15); G.snd("coin"); toast(G.t("gem")+"  %d / 20"%G.s.found.filter(func(x): return x.begins_with(W.id)).size())
 	if disc < 0:
 		disc = 1.0
-		for d in W.dests(): if d[1].distance_to(c) < 130 and not G.s.lm.has(d[0][2]): G.s.lm.append(d[0][2]); G.earn(250,25); G.snd("coin",0.8,0.9); toast(G.t("found")+"  "+G.tr3(d[0])); break
+		for d in W.dests(): if d[1].distance_to(c) < 130 and not G.s.lm.has(d[0][2]): G.s.lm.append(d[0][2]); G.earn(250,25); G.snd("coin",0.8,0.9); if not W is Motorway: toast(G.t("found")+"  "+G.tr3(d[0])); break
 		if life < 100 and not driving and W is GeoWorld: for q in W.places: if q[2] in ["pharm","hosp"] and absf(q[3]-c.x) < 22 and absf(q[4]-c.z) < 22: heal(25); toast(G.t("healed")); break
 func at_gate() -> Array:
 	for g in W.gates(): if Vector2(g[0].x-me_pos().x,g[0].z-me_pos().z).length() < 26: return g

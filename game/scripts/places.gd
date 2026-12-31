@@ -92,4 +92,5 @@ func tick(dt: float, P: Play) -> void: # districts and sights become known by go
 	t = 1.0; var p := P.me_pos()
 	for e in L:
 		if not e.k in ["hood","sight","air","trans","sport"] or absf(e.p.x-p.x) > 260 or absf(e.p.z-p.z) > 260 or G.s.disc.has(e.id) or e.p.distance_to(p) > (260.0 if e.k == "hood" else 110.0): continue
-		G.s.disc[e.id] = pack(e); P.toast(G.t("discovered")+"  "+G.tr3(e.n)); G.earn(0,20); return
+		G.s.disc[e.id] = pack(e); if not W is Motorway: P.toast(G.t("discovered")+"  "+G.tr3(e.n))
+		G.earn(0,20); return

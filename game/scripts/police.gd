@@ -51,7 +51,7 @@ func tick(dt: float) -> void:
 		var d: float = c.p.distance_to(me); if d < 130 and (d < 25 or Engine.get_physics_frames()%12 == i): c.see = los(c.p+Vector3.UP,me+Vector3.UP); if c.get("see",false): c.seen = 0.6
 		c.seen = c.get("seen",0.0)-dt; if hunt and c.seen > 0: vis = true
 		if c.mode == "patrol" and c.seen > 0 and P.driving:
-			if P.vel.length()*3.6 > 128 and W.scale_km == 1: crime(1.0)
+			if P.vel.length()*3.6 > 128 and W.scale_km == 1 and not W is Motorway: crime(1.0)
 		_go(c,dt,me)
 	if amb.mode != "off":
 		amb.t -= dt; if amb.mode == "call" and amb.p.distance_to(amb.tg.p) < 13 : amb.mode = "help"; amb.t = 7.0

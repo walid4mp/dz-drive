@@ -25,7 +25,7 @@ static func shadow_mat() -> StandardMaterial3D:
 	return MT["sh"]
 func setup(pid: String, col: Color, wheel := 0, stripe := 0, plate := 0) -> CarVis:
 	for c in get_children(): c.free()
-	tn = []; op = null; swheel = null; dials.clear(); remove_meta("sides"); remove_meta("cab"); wheels.clear(); rider = null; fork = null; id = pid; spec = SPEC[id]; bike = spec.get("bike",0) > 0; heavy = spec.has("heavy"); body = Node3D.new(); add_child(body)
+	tn = []; op = null; halo = null; swheel = null; dials.clear(); remove_meta("sides"); remove_meta("cab"); wheels.clear(); rider = null; fork = null; id = pid; spec = SPEC[id]; bike = spec.get("bike",0) > 0; heavy = spec.has("heavy"); body = Node3D.new(); add_child(body)
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/paint.gdshader"); lamp = ShaderMaterial.new(); lamp.shader = load("res://shaders/lamp.gdshader")
 	mat.set_shader_parameter("env",env()); lamp.set_shader_parameter("env",env())
 	mat.set_shader_parameter("car",0.0 if bike or heavy else 1.0)
@@ -42,8 +42,9 @@ func setup(pid: String, col: Color, wheel := 0, stripe := 0, plate := 0) -> CarV
 			if s < 0: piv.rotation.y = PI
 			wheels.append(piv)
 	for e in [-1,1]:
-		var a: Array = spec.pf if e < 0 else spec.pr; var p := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.46,0.105); p.mesh = q; p.material_override = ML.std("plate%d"%plate,Color.WHITE,0.5,0,"plate%d.png"%plate,false)
+		var a: Array = spec.pf if e < 0 else spec.pr; var p := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.46,0.105); p.mesh = q; var pn := "plate%d"%plate+("y" if e > 0 else ""); p.material_override = ML.std(pn,Color.WHITE,0.5,0,pn+".png",false)
 		p.position = Vector3(spec.px if e > 0 else 0.0,a[0],a[1]); p.rotation.y = PI if e < 0 else 0.0; body.add_child(p)
+	_halo()
 	return self
 func _bike() -> void:
 	fork = Node3D.new(); fork.position = Vector3(0,spec.fy,spec.fz); body.add_child(fork); _part("fork_"+id,fork)
@@ -138,13 +139,24 @@ func animate(dt: float, speed: float, steer: float, brake: bool) -> void:
 			var l: bool = k%2 == 0
 			wheels[k].rotation = Vector3(0,(PI if l else 0.0)+(steer if k < 2 else 0.0),0); wheels[k].get_child(0).rotation.x = -spin if l else spin
 	if swheel: swheel.get_child(0).rotation.z = -steer*4.5
-	lamp.set_shader_parameter("brake",1.0 if brake else 0.0)
+	lamp.set_shader_parameter("brake",1.0 if brake else 0.0); if halo: halo.material_override.set_shader_parameter("brake",1.0 if brake else 0.0)
 
+var halo: MeshInstance3D; static var halos := {}
+func _halo() -> void: # soft light around head and tail lamps
+	if bike or heavy or not spec.has("pf"): return
+	if not halos.has(id):
+		var x: float = spec.W*0.37; var L := []; var yf: float = float(spec.pf[0])+0.20; var yr: float = float(spec.pr[0])+0.18
+		for s in [-1.0,1.0]: L.append([Vector3(s*x,yf,float(spec.pf[1])+0.10),0.42,Color(1.0,0.95,0.82,1.0),Vector3(0,0,-1)]); L.append([Vector3(s*x,yr,float(spec.pr[1])-0.06),0.34,Color(1.0,0.06,0.03,0.0),Vector3(0,0,1)])
+		halos[id] = Motorway.flare(L)
+	halo = MeshInstance3D.new(); halo.mesh = halos[id]; var m: ShaderMaterial = halo.mesh.surface_get_material(0).duplicate(); halo.material_override = m; halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; halo.visibility_range_end = 260; halo.set_meta("halo",1); body.add_child(halo)
 func seat_at(k: int) -> Vector3: # where a person sits, relative to the body
 	if bike: return Vector3(0,spec.seat[0]-0.42,spec.seat[1]+0.36)
 	if spec.has("seats"): var q: Array = spec.seats[clampi(k,0,spec.seats.size()-1)]; return Vector3(q[0],q[1],q[2])
 	return Vector3(-0.36 if k in [0,2] else 0.36,spec.get("Hs",spec.H)-1.50,(0.02 if k < 2 else 0.86)+(spec.d1+0.83)*0.5)
 func nseats() -> int: return 2 if bike else spec.seats.size() if spec.has("seats") else 4
+func thin() -> void: # the many cars of the motorway: coarser at a distance, and only the best quality draws their real shadow
+	for m in body.get_children(): if m is MeshInstance3D: m.lod_bias = [0.10,0.14,0.20,0.40][int(G.s.q)]; if int(G.s.q) < 3: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for w in wheels: for m in w.get_children(): if m is MeshInstance3D: m.lod_bias = 0.18; m.visibility_range_end = 80.0
 func light() -> void: # traffic: wheels and details do not cast shadows, small parts fade out early
 	for w in wheels: for m in w.get_children(): if m is MeshInstance3D: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.lod_bias = 0.4; m.visibility_range_end = 130.0
 	for m in body.get_children(): if m is MeshInstance3D: m.lod_bias = 0.45

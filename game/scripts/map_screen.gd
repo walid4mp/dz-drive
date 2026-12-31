@@ -40,7 +40,7 @@ func fill() -> void:
 	for n in list.get_children(): n.queue_free()
 	var me: Vector3 = M.P.me_pos()
 	if tab == 3 and q.strip_edges().length() < 2:
-		for k in [1,0,2,3,4,5,6,7]: list.add_child(UI.btn(G.tr3(G.REG[k].n),UI.GRN if k == G.region else Color(0.08,0.15,0.28),func(): _city(k),"road" if k == 7 else "pin",Vector2(346,46),17,0.0))
+		for k in [8,1,0,2,3,4,5,6,7]: list.add_child(UI.btn(G.tr3(G.REG[k].n),UI.GRN if k == G.region else Color(0.08,0.15,0.28),func(): _city(k),"road" if k >= 7 else "pin",Vector2(346,46),17,0.0))
 		return
 	var L := entries()
 	if L.is_empty(): var l := UI.label(A("لا توجد نتائج","Aucun résultat","Nothing here") if tab == 0 or q != "" else A("زر الأحياء والمعالم لتظهر هنا","Visitez des lieux pour les voir ici","Visit places to see them here") if tab == 1 else A("اضغط النجمة في بطاقة أي مكان لحفظه","Touchez l'étoile d'un lieu pour le garder","Tap the star on a place to keep it"),16,false,Color(0.8,0.88,1)); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 340; list.add_child(l)

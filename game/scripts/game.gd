@@ -58,6 +58,9 @@ const CARS := [
  {"id":"corniche","k":3,"kg":1560,"hp":450,"dr":"rwd","n":["كورنيش","Corniche","Corniche"],"cls":["رياضية","Sport","Sport"],"price":38000,"v":275,"a":11.5,"b":23,"g":9.0,"col":4,"eng":"v8"},
  {"id":"fennec","k":3,"kg":1420,"hp":610,"dr":"rwd","n":["فنك","Fennec","Fennec"],"cls":["خارقة","Supercar","Supercar"],"price":75000,"v":325,"a":14.5,"b":27,"g":10.0,"col":6,"eng":"v10"},
  {"id":"symbol","dr":"fwd","n":["Renault Symbol","Renault Symbol","Renault Symbol"],"alt":["سمبا","Simba","Simba"],"cls":["شعبية","Populaire","Popular"],"k":0,"price":3800,"v":180,"a":6.4,"b":15,"g":6.5,"col":0,"w":0,"eng":"i4","kg":1040,"hp":82,"ep":1},
+ {"id":"maruta","dr":"fwd","n":["ماروتة 800","Marouta 800","Marouta 800"],"alt":["ماروتة","Marouta","Marouta"],"cls":["شعبية","Populaire","Popular"],"k":0,"price":2100,"v":145,"a":5.4,"b":14,"g":6.2,"col":0,"w":5,"eng":"i3","kg":740,"hp":54,"ep":1.12},
+ {"id":"kamio","dr":"rwd","n":["كاميو بيك أب","Camio pick-up","Camio pickup"],"alt":["كاميو","Camio","Camio"],"cls":["شعبية","Populaire","Popular"],"k":0,"price":3300,"v":130,"a":5.0,"b":13,"g":5.8,"col":0,"w":5,"eng":"i4","kg":1020,"hp":78,"ep":0.96},
+ {"id":"livo","dr":"fwd","n":["ليفو كروس","Livo Cross","Livo Cross"],"alt":["ليفو","Livo","Livo"],"cls":["كروس أوفر","Crossover","Crossover"],"k":4,"price":13800,"v":190,"a":7.3,"b":17,"g":7.1,"col":0,"w":3,"eng":"turbo","kg":1420,"hp":147,"ep":1.05},
  {"id":"clio","dr":"fwd","n":["Renault Clio 5","Renault Clio 5","Renault Clio 5"],"alt":["كليمة","Klima","Klima"],"cls":["سيتادين","Citadine","City car"],"k":1,"price":6800,"v":187,"a":6.9,"b":17,"g":7.4,"col":5,"w":1,"eng":"i3","kg":1150,"hp":100,"ep":1},
  {"id":"p208","dr":"fwd","n":["Peugeot 208","Peugeot 208","Peugeot 208"],"alt":["بهجة 20","Bahja 20","Bahja 20"],"cls":["سيتادين","Citadine","City car"],"k":1,"price":7200,"v":188,"a":7,"b":17,"g":7.5,"col":7,"w":3,"eng":"i3","kg":1090,"hp":100,"ep":1.05},
  {"id":"p301","dr":"fwd","n":["Peugeot 301","Peugeot 301","Peugeot 301"],"alt":["بهجة 30","Bahja 30","Bahja 30"],"cls":["شعبية","Populaire","Popular"],"k":0,"price":5200,"v":180,"a":6.6,"b":16,"g":6.9,"col":1,"w":0,"eng":"diesel","kg":1090,"hp":92,"ep":1.03},
@@ -119,7 +122,8 @@ const REG := [
  {"id":"tlemcen","n":["تلمسان","Tlemcen","Tlemcen"],"ll":[-1.32,34.88],"d":["المنصورة والجبال الخضراء","Mansourah et montagnes","Mansourah and green hills"]},
  {"id":"ghardaia","n":["غرداية","Ghardaïa","Ghardaia"],"ll":[3.67,32.49],"d":["وادي مزاب والواحة","Vallée du M'Zab","The M'Zab valley"]},
  {"id":"sahara","n":["تمنراست والصحراء","Tamanrasset, Sahara","Tamanrasset, Sahara"],"ll":[5.53,22.79],"d":["الكثبان والهقار والواحات","Dunes, Hoggar et oasis","Dunes, Hoggar and oases"]},
- {"id":"dz","n":["الطرق السريعة بين الولايات","Autoroutes entre wilayas","Highways between wilayas"],"ll":[2.6,35.4],"d":["53 ولاية مرتبطة بطرق حقيقية المسار، المسافات مصغّرة 10 مرات","53 wilayas reliées, vrais tracés, distances divisées par 10","53 wilayas linked by real routes, distances cut to 1/10"]}]
+ {"id":"dz","n":["الطرق السريعة بين الولايات","Autoroutes entre wilayas","Highways between wilayas"],"ll":[2.6,35.4],"d":["53 ولاية مرتبطة بطرق حقيقية المسار، المسافات مصغّرة 10 مرات","53 wilayas reliées, vrais tracés, distances divisées par 10","53 wilayas linked by real routes, distances cut to 1/10"]},
+ {"id":"mway","n":["الطريق السريع","L'autoroute","The motorway"],"ll":[-5.2,37.2],"d":["10 كم من السرعة: الجزائر، القبائل، جيجل، وهران والصحراء. مسار من تصميمنا وليس خريطة حقيقية","10 km de vitesse : Alger, Kabylie, Jijel, Oran, Sahara. Parcours imaginé, pas une vraie carte","10 km of speed: Algiers, Kabylia, Jijel, Oran, Sahara. A designed route, not a real map"]}]
 var from := 1; var race_seed := 0
 var s := {}; var dirty := false # not yet copied to the account
 var region := 0; var pending := ""; var toast := ""
@@ -132,7 +136,7 @@ func _ready() -> void:
 		var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if d is Dictionary: take(d)
 	if not OS.has_environment("AUTOTEST"): guard() # several test games run side by side
-	unlock(); region = clampi(int(s.region),0,7); day_check()
+	unlock(); region = clampi(int(s.region),0,8); day_check()
 	music = AudioStreamPlayer.new(); var st: AudioStreamWAV = load("res://snd/music.wav"); st.loop_mode = AudioStreamWAV.LOOP_FORWARD; st.loop_end = int(st.get_length()*st.mix_rate); music.stream = st; add_child(music); music.play(); vol()
 	for k in 5: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
 	apply_q()

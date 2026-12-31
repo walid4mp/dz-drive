@@ -1,7 +1,7 @@
 class_name Hud extends Control
 # Adaptive controls: the buttons follow the state (car, bike, on foot, passenger) and can be moved and resized
 var play: Play; var inp := {"gas":0.0,"brake":0.0,"steer":0.0,"hand":0.0,"drift":0.0,"whe":0.0,"jx":0.0,"jy":0.0,"run":0.0}; var touch := {}; var B := {}; var stick := Vector2.ZERO; var mm: ColorRect; var over: Control
-var msgs := []; var chatopen := false; var runlock := false; var bag := false; var blocked := false; var edit := false; var esel := ""; var eg := Vector2.INF; var wa := 0.0; var wl := {}; var pop := ["",0.0]; var whel := 0.0; var lines := []; var flash := 0.0; var black := 0.0; var toasts := []; var gate := []; var depot := {}; var ped := {}; var ct := 0.0; var street := ""; var hint := []; var tilt := 0.0; var tsrc := Callable(); var rev := false
+var msgs := []; var chatopen := false; var runlock := false; var bag := false; var blocked := false; var edit := false; var esel := ""; var eg := Vector2.INF; var wa := 0.0; var wl := {}; var pop := ["",0.0]; var zpop := ["",0.0]; var whel := 0.0; var lines := []; var flash := 0.0; var black := 0.0; var toasts := []; var gate := []; var depot := {}; var ped := {}; var ct := 0.0; var street := ""; var hint := []; var tilt := 0.0; var tsrc := Callable(); var rev := false
 signal site; signal pause; signal mapreq; signal jobs; signal phone; signal edited; signal invreq
 func _init(p: Play) -> void: play = p; set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; layout_direction = Control.LAYOUT_DIRECTION_LTR
 func _ready() -> void:
@@ -141,7 +141,7 @@ func calibrate() -> void:
 	G.s.tcal = atan2(g.x,Vector2(g.y,g.z).length()) if g.length() > 1.0 else 0.0
 func _process(d: float) -> void:
 	if not visible: return
-	ct -= d
+	ct -= d; zpop[1] -= d; ttl[2] -= d
 	if ct < 0 and play.active: ct = 0.3; play.shopat = play.shops.at(play.me_pos()) if play.shops and play.seat < 0 else {}; play.pumpat = play.at_pump(); gate = play.at_gate(); depot = play.jobs.at_site(); street = play.W.street(play.me_pos()); hint = play.turn_hint(); ped = play.crowd.nearest(play.me_pos(),3.0 if not play.driving else 7.0) if play.seat < 0 else {}
 	layout(); var h := touch.values(); var K := func(a: int) -> float: return 1.0 if Input.is_key_pressed(a) else 0.0
 	if not "wheel" in h: wa = move_toward(wa,0.0,d*7.5)
@@ -157,6 +157,7 @@ func _ang() -> float: return play.look.x if not play.driving and play.seat < 0 e
 func _zm() -> float: return (430.0 if play.driving or play.seat >= 0 else 235.0)*(1.6 if play.W.scale_km > 1 else 1.0)
 func _txt(t: String, p: Vector2, fs: int, c := Color.WHITE, al := 1, w := 400.0) -> void:
 	var f := UI.font(); var o := Vector2(p.x-(w/2 if al == 1 else (w if al == 2 else 0.0)),p.y); var A: int = [HORIZONTAL_ALIGNMENT_LEFT,HORIZONTAL_ALIGNMENT_CENTER,HORIZONTAL_ALIGNMENT_RIGHT][al]; over.draw_string_outline(f,o,t,A,w,fs,6,Color(0,0,0,0.55)); over.draw_string(f,o,t,A,w,fs,c)
+var ttl := ["","",0.0]
 func _paint() -> void:
 	if not B.has("map"): return
 	var h := touch.values(); var o := over; if black > 0: o.draw_rect(Rect2(Vector2.ZERO,size),Color(0,0,0,minf(1,black)))
@@ -173,6 +174,8 @@ func _paint() -> void:
 		if on: bg = Color(1,0.76,0.1,0.8) if k in h else Color(0.70,0.50,0.05,0.75)
 		o.draw_circle(b[0],b[1],bg); o.draw_arc(b[0],b[1],0,TAU,40,Color(1,1,1,0.5),2,true); UI.ico(o,b[2],b[0],b[1]*0.56,Color.WHITE)
 		var cap: String = {"inv":G.t("dg_ride"),"talk":G.t("talk"),"ride":G.t("askride"),"help":G.t("help"),"lid":G.t("hood" if play.lid() == 5 else "boot"),"gate":G.tr3(gate[2]) if k == "gate" else "","shop":G.tr3(play.shopat.n) if k == "shop" else "","fuel":G.t("refuel"),"assist":G.t("j_help"),"site":G.t("r_rest" if depot.get("k","") == "rest" else "j_office"),"hook":G.t("unhook" if play.rig.tl else "hook"),"i_kit":str(int(G.s.items.kit)),"i_paint":str(int(G.s.items.paint)),"i_smoke":str(int(G.s.items.smoke)),"i_cone":str(int(G.s.items.cone))}.get(k,""); if cap != "": _txt(cap,b[0]+Vector2(0,b[1]+20),17,Color.WHITE,1,360)
+	if zpop[1] > 0.0: _txt(zpop[0],Vector2(size.x*0.5,size.y*0.335-24.0*maxf(0.0,zpop[1]-1.2)),34,Color(1.0,0.80,0.15,clampf(zpop[1]*2.0,0,1)),1,700)
+	if ttl[2] > 0.0: var al := clampf(minf(ttl[2],4.0-ttl[2])*1.6,0,1); _txt(ttl[0],Vector2(size.x*0.5,size.y*0.42),92,Color(1,1,1,al),1,1100); _txt(ttl[1],Vector2(size.x*0.5,size.y*0.42+46),34,Color(1.0,0.82,0.25,al),1,900)
 	# minimap overlay
 	var c: Vector2 = B.map[0]; var R: float = B.map[1]; var p := play.me_pos(); var a := _ang(); var sc := 2*R/_zm(); var X := func(q: Vector2) -> Vector2: return c+((q-Vector2(p.x,p.z)).rotated(a))*sc
 	if play.route.size() > 1:
