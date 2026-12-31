@@ -1,6 +1,6 @@
 // node test.js [api base] [publishable key]: checks the account server from outside, the way the game talks to it
 const base = process.argv[2] || 'http://127.0.0.1:18200', key = process.argv[3], live = !!key; let bad = 0, ipn = 1;
-const f = async (fn, a, ip = '10.0.0.1') => { const r = await fetch(`${base}/rpc/${fn}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(live ? { apikey: key } : { 'x-forwarded-for': ip }) }, body: JSON.stringify(a) }); return { s: r.status, ...(await r.json().catch(() => ({}))) }; };
+const f = async (fn, a, ip = '10.0.0.1') => { const r = await fetch(`${base}/rpc/${fn}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(live ? { apikey: key } : { 'x-forwarded-for': ip, 'cf-connecting-ip': ip }) }, body: JSON.stringify(a) }); return { s: r.status, ...(await r.json().catch(() => ({}))) }; };
 const ok = (c, t, x) => { console.log(c ? 'PASS' : 'FAIL', t, c ? '' : JSON.stringify(x)); if (!c) bad++; };
 const u = 'zz' + Math.random().toString(36).slice(2, 8), A = u + 'a', B = u + 'b', C = u + 'c', pw = 'pass-' + Math.random();
 let r = await f('dz_signup', { name: 'a b', pass: pw }); ok(r.err === 'name', 'bad name refused', r);

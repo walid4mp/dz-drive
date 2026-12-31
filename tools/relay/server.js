@@ -1,12 +1,13 @@
 // DZ DRIVE room relay: players who know the room code exchange game packets through this server.
-// It keeps nothing on disk, knows no accounts and never looks inside a packet. The sender's number is written here, so it cannot be forged.
-import http from 'node:http'; import crypto from 'node:crypto'; import { WebSocketServer } from 'ws';
+// It keeps nothing on disk and never looks inside a packet; accounts (accounts.js) are offered only when DATABASE_URL is set. The sender's number is written here, so it cannot be forged.
+import http from 'node:http'; import crypto from 'node:crypto'; import { WebSocketServer } from 'ws'; import { accounts } from './accounts.js';
 const PORT = +process.env.PORT || 10000, VER = +process.env.GAME_VER || 9, MAXP = 8, MAXR = +process.env.MAX_ROOMS || 40;
 const PER_IP = +process.env.PER_IP || 16, MSGS = 400, BYTES = 160_000; // per player and second
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; const rooms = new Map(), ips = new Map(), bad = new Map();
 const ipOf = r => r.headers['cf-connecting-ip'] || r.socket.remoteAddress || '?';
 const code = () => { let c; do c = Array.from(crypto.randomBytes(6), b => ABC[b % ABC.length]).join(''); while (rooms.has(c)); return c; };
-const srv = http.createServer((q, s) => { const ok = q.url === '/' || q.url === '/health'; s.writeHead(ok ? 200 : 404, { 'content-type': 'application/json' }); s.end(ok ? JSON.stringify({ ok: true, game: 'DZ DRIVE', ver: VER, rooms: rooms.size }) : '{}'); });
+const acc = accounts(ipOf);
+const srv = http.createServer((q, s) => { if (q.url.startsWith('/rpc/')) return acc.serve(q, s); const ok = q.url === '/' || q.url === '/health'; s.writeHead(ok ? 200 : 404, { 'content-type': 'application/json' }); s.end(ok ? JSON.stringify({ ok: true, game: 'DZ DRIVE', ver: VER, rooms: rooms.size, accounts: acc.state() }) : '{}'); });
 const wss = new WebSocketServer({ server: srv, path: '/room', maxPayload: 65536, perMessageDeflate: false });
 const say = (w, o) => w.readyState === 1 && w.send(JSON.stringify(o));
 const no = (w, m) => { say(w, { t: 'err', m }); w.close(4000, m); };

@@ -162,5 +162,5 @@ do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'dz\_%' loop
     execute format('revoke all on function %s from public', f);
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('revoke all on function %s from authenticated', f); end if;
-    execute format('grant execute on function %s to anon', f);
+    if exists (select 1 from pg_roles where rolname = 'anon') then execute format('grant execute on function %s to anon', f); end if; -- Supabase; elsewhere only the game server connects
   end loop; end $$;

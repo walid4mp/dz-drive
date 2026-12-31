@@ -13,8 +13,8 @@ func on() -> bool: return base != ""
 func has() -> bool: return base != "" and token != ""
 func keep() -> void:
 	var f := FileAccess.open(FILE,FileAccess.WRITE); if f: f.store_string(JSON.stringify({"token":token,"nick":nick,"rev":rev}))
-func rpc_(fn: String, a: Dictionary) -> Dictionary: # {"err":"net"} when the server cannot be reached
-	var h := HTTPRequest.new(); h.timeout = 20.0; add_child(h); var hd := ["Content-Type: application/json"]; if key != "": hd.append("apikey: "+key)
+func rpc_(fn: String, a: Dictionary) -> Dictionary: # {"err":"net"} when the server cannot be reached; a sleeping free server needs about a minute
+	var h := HTTPRequest.new(); h.timeout = 80.0; add_child(h); var hd := ["Content-Type: application/json"]; if key != "": hd.append("apikey: "+key)
 	if h.request(base+"/rpc/"+fn,hd,HTTPClient.METHOD_POST,JSON.stringify(a)) != OK: h.queue_free(); return {"err":"net"}
 	var r: Array = await h.request_completed; h.queue_free(); if r[0] != HTTPRequest.RESULT_SUCCESS or r[1] != 200: return {"err":"net"}
 	var d = JSON.parse_string((r[3] as PackedByteArray).get_string_from_utf8()); return d if d is Dictionary else {"err":"net"}
