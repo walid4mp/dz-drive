@@ -1,7 +1,7 @@
 // DZ DRIVE room relay: players who know the room code exchange game packets through this server.
 // It keeps nothing on disk and never looks inside a packet; accounts (accounts.js) are offered only when DATABASE_URL is set. The sender's number is written here, so it cannot be forged.
 import http from 'node:http'; import crypto from 'node:crypto'; import { WebSocketServer } from 'ws'; import { accounts } from './accounts.js'; import { phones } from './phone.js';
-const PORT = +process.env.PORT || 10000, VER = +process.env.GAME_VER || 10, MAXP = 8, MAXR = +process.env.MAX_ROOMS || 40;
+const PORT = +process.env.PORT || 10000, VER = +process.env.GAME_VER || 11, OLD = +process.env.GAME_MIN || 10, MAXP = 8, MAXR = +process.env.MAX_ROOMS || 40;
 const PER_IP = +process.env.PER_IP || 24, MSGS = 400, BYTES = 160_000; // per player and second
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; const rooms = new Map(), ips = new Map(), bad = new Map();
 const ipOf = r => r.headers['cf-connecting-ip'] || r.socket.remoteAddress || '?';
@@ -16,14 +16,15 @@ wss.on('connection', (w, q) => {
   w.on('error', () => {}); const ip = ipOf(q), n = (ips.get(ip) || 0) + 1; ips.set(ip, n);
   w.on('close', () => { const k = ips.get(ip) - 1; k > 0 ? ips.set(ip, k) : ips.delete(ip); });
   if (n > PER_IP) return no(w, 'busy');
-  const u = new URL(q.url, 'http://x').searchParams; if (+u.get('v') !== VER) return no(w, 'version');
+  const u = new URL(q.url, 'http://x').searchParams; const v = +u.get('v'); if (!(v >= OLD && v <= VER)) return no(w, 'version');
   let r; const c = (u.get('code') || '').toUpperCase();
   if (c) {
     if ((bad.get(ip) || 0) > 12) return no(w, 'slow'); // guessing codes
     r = rooms.get(c); if (!r) { bad.set(ip, (bad.get(ip) || 0) + 1); return no(w, 'none'); }
+    if (r.v !== v) return no(w, 'version'); // the maps differ between versions: each room stays with its own
     if (r.p.size >= MAXP) return no(w, 'full');
     do w.id = crypto.randomInt(2, 2 ** 31 - 1); while (r.p.has(w.id));
-  } else { if (rooms.size >= MAXR) return no(w, 'busy'); r = { code: code(), p: new Map() }; rooms.set(r.code, r); w.id = 1; }
+  } else { if (rooms.size >= MAXR) return no(w, 'busy'); r = { code: code(), v, p: new Map() }; rooms.set(r.code, r); w.id = 1; }
   w.live = true; w.m = 0; w.b = 0; w.sec = 0; say(w, { t: 'ok', id: w.id, code: r.code, ids: [...r.p.keys()] });
   for (const o of r.p.values()) say(o, { t: 'in', id: w.id });
   r.p.set(w.id, w); w.on('pong', () => { w.live = true; });

@@ -3,7 +3,7 @@ class_name FleetTrucks extends RefCounted
 # A trip leaves the depot of its city, takes the city gate, crosses the road world and ends at the other town.
 const CITY := 900.0 # seconds to cross a full-size city; TRIP seconds per km outside
 var T: Traffic; var P: Play; var W: World; var plan := {}; var E := {}; var t := 1.5; var pos := []
-static func city(i: int) -> String: return {"Alger":"algiers","Oran":"oran","Constantine":"constantine","Annaba":"annaba"}.get(Jobs.KM.n[i],"")
+static func city(i: int) -> String: return {"Alger":"algiers","Oran":"oran","Constantine":"constantine","Annaba":"annaba","Guelma":"guelma"}.get(Jobs.KM.n[i],"")
 static func phases(j: Dictionary) -> Array: return [30.0,CITY if city(int(j.a)) != "" else 0.0,float(j.km)*Company.TRIP,CITY if city(int(j.b)) != "" else 0.0]
 static func span(j: Dictionary) -> float: var F := phases(j); return F[0]+F[1]+F[2]+F[3]
 static func where(j: Dictionary, now: float) -> Array: # [world, phase 0 loading 1 leaving 2 road 3 arriving, progress 0..1]

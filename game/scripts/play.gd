@@ -359,12 +359,12 @@ func on_net(id: int, k: String, v) -> void: # events between friends; the owner 
 		"hire": ask.emit("hire",id,nm+"  "+tr3x("يعرض عليك العمل في شركة ","vous propose un poste chez ","offers you a job at ")+str(Net.peers[id].info[9][1]))
 		"hyes": Company.member(str(Net.peers[id].info[9][0]),nm); toast(nm+"  "+tr3x("أصبح سائقاً في شركتك","est devenu votre chauffeur","is now your driver"))
 		"go":
-			if not v is int or v < 0 or v > 8 or v == G.region: return
+			if not v is int or v < 0 or v >= G.REG.size() or v == G.region: return
 			if ride_id == id: gone.emit(id,v)
 			elif Net.cv != 0 and int(Net.peers[id].get("cv",0)) == Net.cv: go_reg = v; ask.emit("go",id,nm+"  "+tr3x("انتقل مع القافلة إلى ","part avec le convoi vers ","leaves with the convoy for ")+G.tr3(G.REG[v].n))
 		"back": if driving and Net.pas.has(id) and not seats.any(func(q): return q != null and q.k == "peer" and q.id == id): accept(id)
 		"meet":
-			if not v is Array or v.size() != 3 or v[0] < 0 or v[0] > 8: return
+			if not v is Array or v.size() != 3 or v[0] < 0 or v[0] >= G.REG.size(): return
 			var r := int(v[0]); var q := Vector3(v[1],0,v[2]); if not Claims.inside(r,q): return
 			var e: Dictionary = plc.at_point(q) if r == G.region else Places.make(r,G.REG[r].n,"point",q); if r == G.region: for x in plc.L: if x.p.distance_to(q) < 30.0: e = x; break
 			meet[id] = e; ask.emit("meet",id,nm+"  "+tr3x("يدعوك إلى ","vous invite à ","invites you to ")+G.tr3(e.n))
@@ -582,7 +582,7 @@ func at_gate() -> Array:
 	return []
 func horn() -> void: G.snd("horn" if not car.heavy else "horn_truck",1.0,1.45 if car.bike else 1.0); tr.horn(pos,fwd(yaw)); crowd.horn(pos)
 func city() -> String:
-	if W.id != "dz": return {"algiers":"alger","tlemcen":"tlemcen","sahara":"ghardaia"}.get(W.id,W.id)
+	if W.id != "dz": return {"algiers":"alger","tlemcen":"tlemcen","sahara":"ghardaia","guelma":"annaba"}.get(W.id,W.id)
 	var p := me_pos(); return "ghardaia" if p.z > 2000 else "tlemcen" if p.x < -31500 else "oran" if p.x < -11000 else "alger" if p.x < 20000 else "constantine" if p.x < 43000 else "annaba"
 func say(who: Dictionary, key: String, h: float) -> void: speak(who,Dialect.pick(city(),key),h)
 func speak(who: Dictionary, t: String, h: float) -> void:

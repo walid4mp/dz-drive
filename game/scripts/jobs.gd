@@ -1,5 +1,5 @@
 class_name Jobs extends Node3D
-const OP := ["","",""]; const RG := {"algiers":0,"oran":1,"constantine":2,"annaba":3}; const CT := {"algiers":"Alger","oran":"Oran","constantine":"Constantine","annaba":"Annaba"}
+const OP := ["","",""]; const RG := {"algiers":0,"oran":1,"constantine":2,"annaba":3,"guelma":9}; const CT := {"algiers":"Alger","oran":"Oran","constantine":"Constantine","annaba":"Annaba","guelma":"Guelma"}
 static var KM: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://dz/km.json")) if FileAccess.file_exists("res://dz/km.json") else {}
 var P: Play; var W: World; var wk := {}; var mark: MeshInstance3D; var helped := false; var says := 0.0; var guide: Human; var bus: BusLine; var held := false; var chk := 0.0; var bay := -1; var tw := 0.0; var road: RoadLife
 func setup(p: Play) -> void:
@@ -22,7 +22,7 @@ func here_city(s: Dictionary) -> String: return CT.get(W.id,"") if W.scale_km ==
 static func site_name(w: String, id: String) -> Array:
 	for q in Depots.AT.get(w,[]): if q[0] == id: return [q[2],q[3],q[4]]
 	var i: int = KM.n.find(id.substr(2)); return [KM.ar[i],KM.n[i],KM.n[i]] if i >= 0 else [id,id,id]
-static func city_of(w: String, id: String) -> Array: return {"oran":["وهران","Oran","Oran"],"algiers":["الجزائر","Alger","Algiers"],"constantine":["قسنطينة","Constantine","Constantine"],"annaba":["عنابة","Annaba","Annaba"]}.get(w,site_name(w,id))
+static func city_of(w: String, id: String) -> Array: return {"oran":["وهران","Oran","Oran"],"algiers":["الجزائر","Alger","Algiers"],"constantine":["قسنطينة","Constantine","Constantine"],"annaba":["عنابة","Annaba","Annaba"],"guelma":["قالمة","Guelma","Guelma"]}.get(w,site_name(w,id))
 func full(e: Dictionary) -> String: var n := G.tr3(site_name(e.w,e.id)); return n if e.w == "dz" else G.tr3(city_of(e.w,e.id))+" · "+n
 static func KM_name(j: Dictionary, l: int) -> String: var a := site_name(j.from.w,j.from.id); var b := site_name(j.to.w,j.to.id); return str(a[l])+" - "+str(b[l])
 func road_km(a: Vector3, b: Vector3) -> float: return maxf(0.3,P._rl(a,b)*W.scale_km/1000.0)
@@ -33,7 +33,7 @@ func places(k: String, s: Dictionary, r: RandomNumberGenerator, n_near: int, n_f
 		for x in q.slice(0,n_near): L.append({"w":W.id,"id":x.id,"km":road_km(s.road,x.road)})
 	var F := []; for i in KM.n.size():
 		var c: String = KM.n[i]; var km := city_km(me,c); if c == me or km < 25: continue
-		var w: String = {"Alger":"algiers","Oran":"oran","Constantine":"constantine","Annaba":"annaba"}.get(c,"dz"); if w == "dz" and not KM.s.has(("b_" if k == "bus" else "c_")+c): continue
+		var w: String = {"Alger":"algiers","Oran":"oran","Constantine":"constantine","Annaba":"annaba","Guelma":"guelma"}.get(c,"dz"); if w == "dz" and not KM.s.has(("b_" if k == "bus" else "c_")+c): continue
 		var id := ("b_" if k == "bus" else "c_")+c; if w != "dz": var A: Array = Depots.AT[w].filter(func(x): return x[1] in ks); id = A[r.randi()%A.size()][0]
 		F.append([km*r.randf_range(0.6,1.6)*(0.55 if w != "dz" else 1.0),{"w":w,"id":id,"km":km}])
 	F.sort_custom(func(a,b): return a[0] < b[0]); for q in F.slice(0,n_far): L.append(q[1])

@@ -40,7 +40,7 @@ func fill() -> void:
 	for n in list.get_children(): n.queue_free()
 	var me: Vector3 = M.P.me_pos()
 	if tab == 3 and q.strip_edges().length() < 2:
-		for k in [8,1,0,2,3,4,5,6,7]: list.add_child(UI.btn(G.tr3(G.REG[k].n),UI.GRN if k == G.region else Color(0.08,0.15,0.28),func(): _city(k),"road" if k >= 7 else "pin",Vector2(346,46),17,0.0))
+		for k in [8,1,0,2,3,9,4,5,6,7]: list.add_child(UI.btn(G.tr3(G.REG[k].n),UI.GRN if k == G.region else Color(0.08,0.15,0.28),func(): _city(k),"road" if k in [7,8] else "pin",Vector2(346,46),17,0.0))
 		return
 	var L := entries()
 	if L.is_empty(): var l := UI.label(A("لا توجد نتائج","Aucun résultat","Nothing here") if tab == 0 or q != "" else A("زر الأحياء والمعالم لتظهر هنا","Visitez des lieux pour les voir ici","Visit places to see them here") if tab == 1 else A("اضغط النجمة في بطاقة أي مكان لحفظه","Touchez l'étoile d'un lieu pour le garder","Tap the star on a place to keep it"),16,false,Color(0.8,0.88,1)); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 340; list.add_child(l)
@@ -83,7 +83,7 @@ static func pic(e: Dictionary) -> String: # a picture taken in the game at that 
 	var f := pname(e.r,str(e.n[1])); return f if ResourceLoader.exists(f) else ""
 func picture(e: Dictionary) -> Control:
 	var t := TextureRect.new(); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.custom_minimum_size = Vector2(230,150); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; t.clip_contents = true; var f := pic(e)
-	if e.s == "city": f = pic({"r":e.r,"n":["",{0:"Maqam Echahid",1:"Front de Mer",2:"Pont Sidi M'Cid",3:"Cours de la Révolution"}.get(e.r,""),""]})
+	if e.s == "city": f = pic({"r":e.r,"n":["",{0:"Maqam Echahid",1:"Front de Mer",2:"Pont Sidi M'Cid",3:"Cours de la Révolution",9:"Cascade de Hammam Debagh"}.get(e.r,""),""]})
 	if f != "": t.texture = load(f)
 	elif e.r == G.region and M.W is GeoWorld: # otherwise the map itself around the place
 		var g: GeoWorld = M.W; var i := floori((e.p.x-g.X0)/g.tmpx); var j := floori((e.p.z-g.Z0)/g.tmpx); var im := g.tile_img(i,j)

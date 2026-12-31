@@ -67,7 +67,7 @@ func _streets() -> void: # names lie along their street
 			if an < -PI/2: an += PI
 			draw_set_transform(o,an); draw_string_outline(f,Vector2(-110,5),t,HORIZONTAL_ALIGNMENT_CENTER,220,15,5,Color(1,1,1,0.9)); draw_string(f,Vector2(-110,5),t,HORIZONTAL_ALIGNMENT_CENTER,220,15,Color(0.16,0.18,0.26)); draw_set_transform(Vector2.ZERO)
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO,size),Color(0.10,0.30,0.42)); var full := W is GeoWorld and W.scale_km == 1
+	draw_rect(Rect2(Vector2.ZERO,size),Color(0.10,0.30,0.42) if not W is GeoWorld or not W.M.get("dry",0) else Color(0.80,0.77,0.68)); var full := W is GeoWorld and W.scale_km == 1
 	if W is GeoWorld:
 		var g: GeoWorld = W; var o: Vector2 = w2s(Vector2(g.X0,g.Z0)); draw_texture_rect(g.over,Rect2(o,Vector2((g.NX-1)*g.CE,(g.NZ-1)*g.CE)*z),false)
 		if z > 0.07:

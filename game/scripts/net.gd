@@ -1,6 +1,6 @@
 extends Node
 # Rooms: on the same Wi-Fi (ENet, UDP broadcast for discovery) or over the internet with a code (RelayPeer).
-const PORT := 27015; const DPORT := 27016; const VER := 10
+const PORT := 27015; const DPORT := 27016; const VER := 11
 var peers := {}   # id -> {info:Array, st:Array, t:msec}
 var active := false; var hosting := false; var rooms := {}; var udp: PacketPeerUDP; var tick := 0.0
 signal joined(region: int); signal failed; signal ended; signal said(name: String, idx: int); signal event(id: int, k: String, v); signal paid(a: Array); signal contract(id: int, c: Dictionary); signal comm(a: Array)
@@ -59,7 +59,7 @@ func _process(dt: float) -> void:
 	else:
 		while udp.get_available_packet_count() > 0:
 			var d = JSON.parse_string(udp.get_packet().get_string_from_utf8()); var a := udp.get_packet_ip()
-			if d is Dictionary and d.get("g") == "dzdrive": rooms[a] = {"n":str(d.get("n","?")).left(16),"r":clampi(int(d.get("r",0)),0,8),"p":int(d.get("p",1)),"t":Time.get_ticks_msec()}
+			if d is Dictionary and d.get("g") == "dzdrive": rooms[a] = {"n":str(d.get("n","?")).left(16),"r":clampi(int(d.get("r",0)),0,G.REG.size()-1),"p":int(d.get("p",1)),"t":Time.get_ticks_msec()}
 		for a in rooms.keys(): if Time.get_ticks_msec()-rooms[a].t > 4000: rooms.erase(a)
 func ok() -> bool: return active and multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 func send_state(st: Array) -> void: if ok() and peers.size() > 0: _send(st)
@@ -88,7 +88,7 @@ func _take(id: int, a: Array) -> void:
 	peers[id].t = Time.get_ticks_msec()
 @rpc("any_peer","reliable") func _say(i: int) -> void:
 	var id := multiplayer.get_remote_sender_id(); if peers.has(id) and peers[id].has("info"): said.emit(peers[id].info[0],clampi(i,0,3))
-@rpc("authority","reliable") func _room(r: int, v: int) -> void: if v == VER: joined.emit(clampi(r,0,8))
+@rpc("authority","reliable") func _room(r: int, v: int) -> void: if v == VER: joined.emit(clampi(r,0,G.REG.size()-1))
 
 # seat requests, help, shared destinations: checked by the receiver, never about money
 const EV := ["ask","inv","want","seat","no","left","off","help","dest","call","hang","smoke","ball","splat","conv","cyes","hire","hyes","go","back","meet"]

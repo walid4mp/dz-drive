@@ -9,7 +9,7 @@ const KIND := {"hood":["أحياء","Quartiers","Districts","home",Color(0.98,0.
 const SUB := {"hood":["hood",["حي","Quartier","District"]],"old":["sight",["معلم تاريخي","Site historique","Historic site"]],"viewpoint":["sight",["معلم","Site à voir","Sight"]],"beach":["sight",["شاطئ","Plage","Beach"]],"artwork":["sight",["نصب","Monument","Monument"]],"fuel":["fuel",["محطة وقود","Station-service","Fuel station"]],
 	"hosp":["health",["مستشفى أو عيادة","Hôpital, clinique","Hospital, clinic"]],"pharm":["health",["صيدلية","Pharmacie","Pharmacy"]],"garage":["work",["ورشة سيارات","Garage auto","Car workshop"]],"cars":["work",["معرض سيارات","Vente de voitures","Car dealer"]],"food":["food",["مطعم","Restaurant","Restaurant"]],"cafe":["food",["مقهى","Café","Café"]],
 	"bus_stop":["bus",["موقف حافلات","Arrêt de bus","Bus stop"]],"tram":["bus",["محطة ترامواي","Station de tramway","Tram stop"]],"train":["bus",["محطة قطار","Gare","Railway station"]],"ferry_terminal":["air",["محطة بحرية","Gare maritime","Ferry terminal"]],"air":["air",["مطار","Aéroport","Airport"]],"port":["air",["ميناء","Port","Port"]],
-	"school":["school",["مدرسة","École","School"]],"uni":["school",["جامعة أو معهد","Université, institut","University, institute"]],"mosque":["mosque",["مسجد","Mosquée","Mosque"]],"mall":["shop",["مركز تجاري","Centre commercial","Shopping centre"]],"whsto":["shop",["متجر WHSTO","Magasin WHSTO","WHSTO shop"]],"hotel":["hotel",["فندق","Hôtel","Hotel"]],
+	"school":["school",["مدرسة","École","School"]],"uni":["school",["جامعة أو معهد","Université, institut","University, institute"]],"mosque":["mosque",["مسجد","Mosquée","Mosque"]],"mall":["shop",["مركز تجاري","Centre commercial","Shopping centre"]],"whsto":["shop",["متجر WHSTO","Magasin WHSTO","WHSTO shop"]],"books":["shop",["مكتبة","Librairie","Bookshop"]],"hotel":["hotel",["فندق","Hôtel","Hotel"]],
 	"stadium":["sport",["ملعب","Stade","Stadium"]],"sport":["sport",["قاعة رياضة","Salle de sport","Sports hall"]],"park":["sport",["حديقة","Parc","Park"]],"police":["gov",["شرطة","Police","Police"]],"gov":["gov",["إدارة","Administration","Public office"]],"cem":["gov",["مقبرة","Cimetière","Cemetery"]],"parking":["park",["موقف سيارات","Parking","Car park"]],
 	"depot":["trans",["نقل مهني","Transport professionnel","Professional transport"]],"city":["hood",["مدينة","Ville","City"]],"town":["hood",["مدينة","Ville","Town"]],"gate":["sight",["مدخل مدينة","Entrée de ville","City gate"]],"point":["sight",["نقطة على الخريطة","Point sur la carte","Point on the map"]]}
 var W: World; var L := []; var t := 0.0; static var idx := []
@@ -23,14 +23,18 @@ func build(w: World) -> Places:
 	for d in top:
 		var f := str(d[0][1]); var s := "viewpoint"
 		if f.begins_with("WHSTO"): s = "whsto"
+		elif f.begins_with("Librairie"): s = "books"
 		elif W.scale_km > 1: s = "town"
 		elif f.contains("Aéroport"): s = "air"
 		elif f.begins_with("Port ") or f.contains("Port d"): s = "port"
 		elif f.contains("Stade"): s = "stadium"
+		elif f.begins_with("Hôpital"): s = "hosp"
+		elif f.begins_with("Université"): s = "uni"
+		elif f.contains("Gare routière"): s = "bus_stop"
 		elif f.contains("Mosqu") or f.contains("Djamaa"): s = "mosque"
 		elif f == "Gare maritime": s = "ferry_terminal"
 		elif f.contains("Gare"): s = "train"
-		elif W is GeoWorld and not (f.contains("Fort") or f.contains("Place") or f.contains("Pont") or f.contains("Front") or f.contains("Center") or f.contains("Route") or f.contains("Mont ") or f.contains("Monument") or f.contains("Notre") or f.contains("Maqam") or f.contains("Poste") or f.contains("Jardin") or f.contains("Passerelle") or f.contains("Musée") or f.contains("Palais") or f.contains("Basilique") or f.contains("Phare") or f.contains("Complexe") or f.contains("Cours")): s = "hood"
+		elif W is GeoWorld and not (f.contains("Fort") or f.contains("Place") or f.contains("Pont") or f.contains("Front") or f.contains("Center") or f.contains("Route") or f.contains("Mont ") or f.contains("Monument") or f.contains("Notre") or f.contains("Maqam") or f.contains("Poste") or f.contains("Jardin") or f.contains("Passerelle") or f.contains("Musée") or f.contains("Palais") or f.contains("Basilique") or f.contains("Phare") or f.contains("Complexe") or f.contains("Cours") or f.contains("Cascade") or f.contains("Théâtre") or f.contains("Siège") or f.contains("Maison de")): s = "hood"
 		var e := make(r,d[0],s,d[1]); e.top = 1; L.append(e); seen.append(Vector2(d[1].x,d[1].z))
 	if W is GeoWorld:
 		for q in W.places:

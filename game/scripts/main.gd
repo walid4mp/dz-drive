@@ -115,7 +115,7 @@ func _process(dt: float) -> void:
 	if stage: _orbit(dt)
 	if showme and showme.visible: showme.animate(dt,0,0)
 # ------------------------------------------------------------ garage
-var rental := Rental.new(self); var ht := 0.0; var gback := Callable(); var gfil := -1 # filter: -1 all, 0-5 kinds, 6 favourites
+var rental := Rental.new(self); var books := Books.new(self); var ht := 0.0; var gback := Callable(); var gfil := -1 # filter: -1 all, 0-5 kinds, 6 favourites
 func _gout() -> void:
 	inside = false; dopen = false
 	if gback.is_valid(): gback.call()
@@ -124,6 +124,7 @@ func openshop(k: String) -> void: # a WHSTO shop in the street: the same screens
 	freeze(); _ingame = true; hud.visible = false; gback = func(): hud.visible = true; G.save(); gback = Callable(); unstage(); P.refresh(); _ingame = false; resume()
 	match k:
 		"show": gfil = -1; garage()
+		"kawn": books.open(true,func(): gback.call())
 		"rent": var here := P.shops.L.filter(func(q): return q.k == "rent"); rental.open(here[0] if here.size() > 0 else {})
 		"moto":
 			gfil = 5; for q in G.CARS.size(): if int(G.CARS[q].k) == 5 and (not G.car(G.s.car).id in CarVis.SPEC or not CarVis.SPEC[G.s.car].has("bike")): sel = q; break
@@ -301,18 +302,18 @@ func _inv2() -> void: inventory(true)
 func A3(a: String, b: String, c: String) -> String: return [a,b,c][int(G.s.lang)]
 # ------------------------------------------------------------ maps
 func algeria(back := Callable()) -> void:
-	scr = "algeria"; tab = G.region if tab > 8 or not back.is_valid() and scr != "algeria" else tab; var bk := back if back.is_valid() else home; var c := frame(G.t("algmap"),"pin",bk); var bg := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0,Color(0.06,0.32,0.56)); gr.set_color(1,Color(0.02,0.10,0.22)); gt.gradient = gr; gt.fill_to = Vector2(0.3,1); bg.texture = gt; UI.put(c,bg,[0,0,1,1],[0,0,0,0]); c.move_child(bg,0); _alg(c,bk,G.region)
+	scr = "algeria"; tab = G.region if tab >= G.REG.size() or not back.is_valid() and scr != "algeria" else tab; var bk := back if back.is_valid() else home; var c := frame(G.t("algmap"),"pin",bk); var bg := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0,Color(0.06,0.32,0.56)); gr.set_color(1,Color(0.02,0.10,0.22)); gt.gradient = gr; gt.fill_to = Vector2(0.3,1); bg.texture = gt; UI.put(c,bg,[0,0,1,1],[0,0,0,0]); c.move_child(bg,0); _alg(c,bk,G.region)
 func _alg(c: Control, bk: Callable, s: int) -> void:
 	for n in c.get_children(): if n.has_meta("alg"): n.queue_free()
 	var h := Control.new(); h.set_meta("alg",1); h.layout_direction = Control.LAYOUT_DIRECTION_LTR; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.put(c,h,[0,0,1,1],[0,0,0,0]); var sc := 0.80; var t := TextureRect.new(); t.texture = load("res://tex/algeria.png"); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.size = Vector2(1240,1000)*sc; t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# scrollable map: northern cities first
 	var sl := ScrollContainer.new(); sl.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; sl.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; UI.put(h,sl,[0,0,1,1],[10,84,-400,0]); var inner := Control.new(); inner.custom_minimum_size = Vector2(1000,850); sl.add_child(inner); t.position = Vector2(-60,20); inner.add_child(t)
-	var off := [Vector2(0,-36),Vector2(-52,-22),Vector2(18,34),Vector2(50,-34),Vector2(-52,30),Vector2(0,38),Vector2(0,38),Vector2(0,30),Vector2(0,30)]
-	for k in 9:
+	var off := [Vector2(0,-36),Vector2(-52,-22),Vector2(18,34),Vector2(50,-34),Vector2(-52,30),Vector2(0,38),Vector2(0,38),Vector2(0,30),Vector2(0,30),Vector2(66,16)]
+	for k in G.REG.size():
 		var ll: Array = G.REG[k].ll; var p := Vector2((ll[0]+10.2)*50*0.87+40,(37.9-ll[1])*50+14)*sc+t.position; var b := Button.new(); b.flat = true; b.focus_mode = Control.FOCUS_NONE; b.position = p-Vector2(30,40); b.size = Vector2(60,60); var ic := UI.Ico.new("pin",44 if k == s else 32,UI.YEL if k == s else (UI.GRN.lightened(0.2) if k == G.region else UI.RED)); ic.position = p-(Vector2(22,40) if k == s else Vector2(16,29)); inner.add_child(ic); inner.add_child(b); b.pressed.connect(func(): G.snd("click"); _alg(c,bk,k))
 		var l := UI.label(G.tr3(G.REG[k].n).split(" و")[0].split(",")[0],18,true); l.add_theme_constant_override("outline_size",8); l.add_theme_color_override("font_outline_color",Color(0.02,0.05,0.1)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.size = Vector2(180,28); l.position = p+off[k]-Vector2(90,18); inner.add_child(l)
 	if s == 6: sl.set_deferred("scroll_vertical",260)
-	var pn := UI.panel(); pn.layout_direction = dirn(); var v := UI.vb(7); pn.add_child(v); for k in [8,7,1,0,2,3,4,5,6]: v.add_child(UI.btn(G.tr3(G.REG[k].n),UI.GRN if k == s else (Color(0.45,0.26,0.02) if k >= 7 else Color(0.08,0.15,0.28)),func(): _alg(c,bk,k),"road" if k >= 7 else ("check" if G.s.cities.has(G.REG[k].id) else "pin"),Vector2(320,38),16,0.08))
+	var pn := UI.panel(); pn.layout_direction = dirn(); var v := UI.vb(7); pn.add_child(v); for k in [8,7,1,0,2,3,9,4,5,6]: v.add_child(UI.btn(G.tr3(G.REG[k].n),UI.GRN if k == s else (Color(0.45,0.26,0.02) if k in [7,8] else Color(0.08,0.15,0.28)),func(): _alg(c,bk,k),"road" if k in [7,8] else ("check" if G.s.cities.has(G.REG[k].id) else "pin"),Vector2(320,38),16,0.08))
 	var d := UI.label(G.tr3(G.REG[s].d),18,false,Color(0.82,0.9,1)); d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(d); v.add_child(UI.btn(G.t("here") if s == G.region else G.t("travel"),UI.SLT if s == G.region else UI.YEL,func(): _bytap(s),"car",Vector2(320,60),25)); UI.put(h,pn,[1,0,1,0],[-390,84,-30,560])
 func _bytap(s: int) -> void: # the map of Algeria cannot be used to run from the police or to skip a contract
 	if s == G.region: return

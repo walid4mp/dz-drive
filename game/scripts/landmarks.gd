@@ -19,6 +19,7 @@ static func build(w: GeoWorld) -> void:
 	if w.id == "algiers": _alger(); return
 	if w.id == "constantine": _cst(); return
 	if w.id == "annaba": _ann(); return
+	if w.id == "guelma": _glm(); return
 	if w.id != "oran": _dz(); return
 	var st := Color(0.80,0.66,0.48); var st2 := st*0.88; var wh := Color(0.96,0.95,0.92); var dk := Color(0.24,0.22,0.22); st2.a = 1
 	# Fort Santa Cruz
@@ -258,3 +259,104 @@ static func _dz() -> void:
 		if q[2] == "fuel": _fuel(Vector3(q[3],0,q[4]))
 		elif q[2] in ["city","town"]: # welcome arch board beside the road
 			var l := Label3D.new(); l.text = "%s\n%s"%[q[0],q[1]]; l.font = UI.font(); l.font_size = 150; l.pixel_size = 0.03; l.outline_size = 30; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = Vector3(q[3],W.terr(q[3],q[4])+22,q[4]); l.visibility_range_end = 2500; l.modulate = Color(1,0.9,0.5) if q[2] == "city" else Color.WHITE; W.add_child(l)
+static func _glm() -> void: # own simplified models at the real coordinates; what is not known (exact fronts of the monuments) stays plain
+	_calama(at(7.4301,36.4673)); _cascade(at(7.2686,36.4596)); _stadium(at(7.4461,36.4689),96,66,9,false); _stadium(at(7.4374,36.4585),84,58,8,false); _river()
+	var wh := Color(0.95,0.94,0.90); var st := Color(0.80,0.74,0.62); var dk := Color(0.12,0.13,0.15)
+	# martyrs' monument: a plain white stele on steps
+	var o := at(7.4356,36.4732); var b := ML.MB.new(); W.skipb.append(Vector3(o.x,o.z,12)); W.keep.append(Vector3(o.x,o.z,10)); for k in 3: b.bx(Vector3(0,-0.6+k*0.35,0),Vector3(11-k*2.4,1.4,11-k*2.4),st*(1.0-k*0.04))
+	b.loft(Transform3D(),[[0.6,1.5,1.5],[13,0.75,0.75],[13.6,0.05,0.05]],4,wh); put(b,o,PI/4,2500); circ(o,4.4)
+	# the three clocks: a post at the roadside with a dial on each of its three faces
+	o = _island(at(7.4332,36.4625),14.0); b = ML.MB.new(); b.bx(Vector3(0,0.2,0),Vector3(1.5,0.6,1.5),st); b.loft(Transform3D(),[[0.4,0.22,0.22],[4.2,0.14,0.14]],10,dk)
+	for k in 3:
+		var B := Basis(Vector3.UP,TAU*k/3.0); b.loft(Transform3D(B*Basis(Vector3.RIGHT,PI/2),Vector3(0,4.9,0)+B*Vector3(0,0,0.42)),[[0,0.62,0.62],[0.16,0.62,0.62],[0.16,0.54,0.54],[0.17,0.02,0.02]],22,dk); b.loft(Transform3D(B*Basis(Vector3.RIGHT,PI/2),Vector3(0,4.9,0)+B*Vector3(0,0,0.585)),[[0,0.53,0.53],[0.01,0.02,0.02]],22,Color(1.4,1.38,1.3))
+		b.box(Transform3D(B,Vector3(0,4.9,0)+B*Vector3(0,0.17,0.61)),Vector3(0.05,0.36,0.02),dk); b.box(Transform3D(B*Basis(Vector3.BACK,-1.2),Vector3(0,4.9,0)+B*Vector3(0.11,0.05,0.61)),Vector3(0.05,0.26,0.02),dk)
+	b.ball(Vector3(0,5.75,0),Vector3(0.18,0.28,0.18),dk); put(b,o,0.4,700); circ(o,0.8)
+	# fountain of the 19 March square
+	o = _side(at(7.4335,36.4626)); b = ML.MB.new(); b.loft(Transform3D(),[[-0.4,2.7,2.7],[0.55,2.7,2.7],[0.55,2.4,2.4],[0.3,2.35,2.35]],24,st); b.loft(Transform3D(),[[0.3,2.4,2.4],[0.34,0.01,0.01]],24,Color(0.22,0.45,0.52)); b.loft(Transform3D(),[[0.2,0.3,0.3],[1.3,0.2,0.2],[1.4,1.0,1.0],[1.55,1.05,1.05],[1.5,0.1,0.1],[2.1,0.12,0.12]],16,st); put(b,o,0,700); circ(o,2.8)
+	for q in W.places: if q[2] == "fuel": _fuel(Vector3(q[3],0,q[4]))
+static func _island(p: Vector3, r: float) -> Vector3: # the spot near p that is farthest from every carriageway: the middle of a roundabout
+	var o := p; var best := 0.0
+	for a in 16:
+		for rr in [3.0,6.0,9.0,12.0,r]:
+			var q: Vector3 = p+Vector3(cos(TAU*a/16.0),0,sin(TAU*a/16.0))*rr; var m := 1e9; var hit := 0
+			for e in W.edges_near(q,40.0): m = minf(m,_off(e,Vector2(q.x,q.z))-W.ew(e)*0.5)
+			for d in 8: if not _roadfree(Vector2(q.x+cos(TAU*d/8.0)*16.0,q.z+sin(TAU*d/8.0)*16.0),2.0): hit += 1
+			if hit >= 6 and m > best: best = m; o = q
+	o.y = hgt(o.x,o.z); W.keep.append(Vector3(o.x,o.z,6)); W.skipb.append(Vector3(o.x,o.z,3)); return o
+static func _side(p: Vector3, m := 2.9) -> Vector3: # off the carriageway, on the nearest pavement
+	for r in [0.0,3.0,6.0,9.0,12.0,16.0,20.0]: for a in 12:
+		var q: Vector3 = p+Vector3(cos(TAU*a/12.0),0,sin(TAU*a/12.0))*r; if _roadfree(Vector2(q.x,q.z),m): q.y = hgt(q.x,q.z); W.skipb.append(Vector3(q.x,q.z,3.4)); W.keep.append(Vector3(q.x,q.z,6)); return q
+	return p
+static func _roadfree(p: Vector2, m: float) -> bool: # no carriageway within m metres of its edge
+	for e in W.edges_near(Vector3(p.x,0,p.y),40.0): if _off(e,p) < W.ew(e)*0.5+m: return false
+	return true
+static func _off(e: int, p: Vector2) -> float:
+	var ps := W.edge_pts(e); var d := 1e9; for i in range(1,ps.size()): d = minf(d,p.distance_to(Geometry2D.get_closest_point_to_segment(p,ps[i-1],ps[i])))
+	return d
+static func _down(o: Vector3, s: float) -> Vector2: # where the ground falls to
+	return Vector2(hgt(o.x-s,o.z)-hgt(o.x+s,o.z),hgt(o.x,o.z-s)-hgt(o.x,o.z+s)).normalized()
+static func _calama(o: Vector3) -> void: # Roman theatre: half circle of steps against the slope, stage wall with columns
+	var st := Color(0.80,0.70,0.54); var d := _down(o,24.0); var yaw := atan2(d.x,d.y); var b := ML.MB.new(); W.skipb.append(Vector3(o.x,o.z,33)); W.keep.append(Vector3(o.x,o.z,32)); var lo := 1e9; for k in 12: lo = minf(lo,hgt(o.x+cos(TAU*k/12.0)*28,o.z+sin(TAU*k/12.0)*28))
+	var g := hgt(o.x,o.z); var prof := [[8.0,0.5]]
+	for k in 12: prof.append([9.0+k*1.45,0.5+k*0.62]); prof.append([9.0+k*1.45,0.5+(k+1)*0.62])
+	prof.append_array([[27.6,7.94],[27.6,9.6],[29.0,9.6],[29.0,lo-g-2.0]])
+	for i in range(1,prof.size()): # flat shading of every step
+		for a in 32: var t0 := PI+PI*a/32.0; var t1 := PI+PI*(a+1)/32.0; var p: Array = prof[i-1]; var q: Array = prof[i]; b.quad(Vector3(cos(t0)*p[0],p[1],sin(t0)*p[0]),Vector3(cos(t1)*p[0],p[1],sin(t1)*p[0]),Vector3(cos(t1)*q[0],q[1],sin(t1)*q[0]),Vector3(cos(t0)*q[0],q[1],sin(t0)*q[0]),st*(1.0 if absf(p[1]-q[1]) < 0.01 else 0.80 if a%8 else 0.62)) if i < prof.size()-1 else b.quad(Vector3(cos(t0)*q[0],q[1],sin(t0)*q[0]),Vector3(cos(t1)*q[0],q[1],sin(t1)*q[0]),Vector3(cos(t1)*p[0],p[1],sin(t1)*p[0]),Vector3(cos(t0)*p[0],p[1],sin(t0)*p[0]),st*(0.95 if a%4 else 0.80))
+	b.bx(Vector3(0,lo-g,1.0),Vector3(58,2.0*(g-lo)+1.0,17),st*0.86); b.bx(Vector3(0,0.9,6.5),Vector3(36,1.2,5.5),st*0.94); b.bx(Vector3(0,(lo-g)*0.5+4.6,11.6),Vector3(46,10.4-(lo-g),2.6),st*0.92)
+	for s in [-1,1]: b.bx(Vector3(s*26.0,(lo-g)*0.5+4.0,4.0),Vector3(6.0,9.0-(lo-g),14),st*0.9)
+	for x in [-11.0,0.0,11.0]: b.bx(Vector3(x,3.2,10.2),Vector3(3.4,5.2,0.4),Color(0.16,0.13,0.11)); b.loft(Transform3D(Basis(Vector3.RIGHT,PI/2),Vector3(x,5.8,10.0)),[[0,1.7,1.7],[0.4,1.7,1.7]],18,Color(0.16,0.13,0.11))
+	for k in 10: var x := -18.0+k*4.0; b.loft(Transform3D(Basis(),Vector3(x,1.5,8.9)),[[0,0.55,0.55],[0.35,0.42,0.42],[5.0,0.36,0.36],[5.2,0.6,0.6],[5.6,0.6,0.6]],10,Color(0.90,0.86,0.78))
+	for k in 9: b.bx(Vector3(-20.0+k*5.0,(lo-g)*0.5+4.2,13.05),Vector3(1.1,9.6-(lo-g),0.6),st*0.78)
+	b.bx(Vector3(0,7.5,8.9),Vector3(38,0.8,1.5),Color(0.86,0.80,0.68)); _show(b,o,2600); var N: Node3D = W.get_child(W.get_child_count()-1); N.rotation.y = yaw
+	for k in 15: var t := PI+PI*k/14.0; circ(o+Vector3(cos(t)*20.0,0,sin(t)*20.0).rotated(Vector3.UP,yaw),8.6)
+	for k in 9: circ(o+Vector3(-24+k*6.0,0,9.5).rotated(Vector3.UP,yaw),4.2)
+static func stand(w: World, to: Vector3) -> Array: # [spot, yaw]: on foot in the meadow, in front of the fall
+	if w.id != "guelma": return []
+	var c := at(7.2686,36.4596); return [c+Vector3(13,0,-58),PI-0.24] if Vector2(to.x-c.x,to.z-c.z).length() < 130.0 else []
+static func _cascade(c: Vector3) -> void: # Hammam Debagh: white and rust travertine wall, sheets of hot water, steam, the petrified cones in the meadow
+	var o := Vector3(c.x,0,c.z-10.0); var top0 := hgt(c.x,c.z+100.0)-0.6; W.skipb.append(Vector3(o.x,o.z+16.0,46)); W.keep.append(Vector3(o.x,o.z+20.0,44)); var b := ML.MB.new(); var wt := ML.MB.new(); var U := 112; var hw := 38.0; var r := RandomNumberGenerator.new(); r.seed = 7
+	var nz := FastNoiseLite.new(); nz.seed = 3; nz.frequency = 0.09; var nc := FastNoiseLite.new(); nc.seed = 9; nc.frequency = 0.16
+	var P: Array = []; var F := [[0.0,0.0],[0.7,0.10],[1.0,0.26],[1.9,0.30],[2.3,0.52],[2.9,0.56],[3.3,0.80],[4.2,0.84],[4.6,0.97],[5.6,1.0]] # depth in metres, share of the height: ledges
+	var F2 := []; for k in F.size()-1: F2.append(F[k]); F2.append([lerpf(F[k][0],F[k+1][0],0.5),lerpf(F[k][1],F[k+1][1],0.5)])
+	F2.append(F[-1]); F = F2
+	for f in F.size():
+		var row := []
+		for i in U+1:
+			var u: float = lerpf(-hw,hw,float(i)/U); var s := 1.0-pow(absf(u)/hw,5.0); var x: float = o.x+u; var bend := 7.0*pow(absf(u)/hw,2.0); var z: float = o.z+bend+F[f][0]*(1.4+nz.get_noise_2d(u,F[f][1]*40.0)*1.5)+nz.get_noise_1d(u*2.0)*2.2; var g := hgt(x,z); row.append(Vector3(x,g-0.8+(top0+nz.get_noise_2d(u*0.6,90.0)*1.2-g+0.8)*F[f][1]*s,z))
+		P.append(row)
+	for back in [22.0,48.0,78.0,112.0]:
+		var row := []
+		for i in U+1: var u: float = lerpf(-hw,hw,float(i)/U)*(1.0+back*0.006); var s := 1.0-pow(minf(1.0,absf(u)/(hw*(1.0+back*0.006))),5.0); var x: float = o.x+u; var z: float = o.z+back; var g := hgt(x,z)-0.5; row.append(Vector3(x,g+maxf(0.0,top0-0.02*back-g)*s*(1.0-smoothstep(70.0,112.0,back)),z))
+		P.append(row)
+	var G2 := []; for f in P.size(): var row := PackedVector3Array(); for i in U+1: row.append(P[f][i]-o); if i == U: G2.append(row)
+	b.grid(G2,1.0)
+	for f in P.size(): # rust, moss and fresh white lime run down in streaks
+		for i in U+1:
+			var u: float = P[f][i].x-o.x; var k := nc.get_noise_2d(u*3.4,f*0.55)+0.45*nc.get_noise_2d(u*9.0,f*0.9+50.0); var col := Color(0.74,0.71,0.64).lerp(Color(0.52,0.30,0.13),clampf(k*2.6-0.05,0.0,0.85)).lerp(Color(0.27,0.31,0.17),clampf(-k*2.6-0.15,0.0,0.8))
+			if f >= F.size(): col = Color(0.50,0.46,0.31).lerp(Color(0.74,0.71,0.64),0.5 if f == F.size() else 0.12)
+			b.c[f*(U+1)+i] = col
+	_show(b,o,5000)
+	for f in range(1,F.size()):
+		for i in range(8,U-8):
+			var e := Vector3(0,0.06,-0.16); var y0: float = top0-P[f-1][i].y; var y1: float = top0-P[f][i].y; var x := float(i)*2.0*hw/U; wt.quad(P[f-1][i]-o+e,P[f-1][i+1]-o+e,P[f][i+1]-o+e,P[f][i]-o+e,Color.WHITE,Vector2(x,y0),Vector2(x+2.0*hw/U,y1))
+	var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/fall.gdshader"); var m := MeshInstance3D.new(); m.mesh = wt.commit(ArrayMesh.new(),wm); m.position = o; m.visibility_range_end = 900; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; W.add_child(m)
+	for i in range(2,U,6): for f in [4,12,18]: var q: Vector3 = P[f][i]; if q.y-hgt(q.x,q.z) > 1.0: circ(q,3.0)
+	for i in range(6,U-4,10): for z in [18.0,30.0,42.0,54.0]: var q := Vector3(P[18][i].x,0,o.z+z); if top0-hgt(q.x,q.z) > 1.2: circ(q,6.0)
+	# basin at the foot and the brook that leaves it, downhill as far as the first road
+	var pm := StandardMaterial3D.new(); pm.albedo_color = Color(0.16,0.30,0.29); pm.roughness = 0.08; pm.metallic_specular = 0.7; pm.cull_mode = BaseMaterial3D.CULL_DISABLED; var pb := ML.MB.new(); var py := -1e9; for u in [-16.0,-8.0,0.0,8.0,16.0]: py = maxf(py,hgt(o.x+u,o.z-5.0)); pb.loft(Transform3D(Basis(),Vector3(0,hgt(o.x,o.z-5.0)+0.28,-5.0)),[[0,17.0,5.0],[0.02,0.01,0.01]],30,Color.WHITE)
+	var p := Vector2(o.x,o.z-9.0); var pr := []; var dir := Vector2(0,-1)
+	for k in 46:
+		var g := _down(Vector3(p.x,0,p.y),14.0); dir = (dir*2.0+g).normalized(); if k > 1 and not _roadfree(p,2.5): break
+		var n := Vector2(-dir.y,dir.x)*(1.3+0.4*sin(k*0.9)); var y := maxf(maxf(hgt(p.x+n.x,p.y+n.y),hgt(p.x-n.x,p.y-n.y)),hgt(p.x,p.y))+0.07; pr.append([Vector3(p.x-n.x,y,p.y-n.y)-o,Vector3(p.x+n.x,y,p.y+n.y)-o]); if k > 0: pb.quad(pr[-2][0],pr[-2][1],pr[-1][1],pr[-1][0],Color.WHITE)
+		p += dir*4.0
+	m = MeshInstance3D.new(); m.mesh = pb.commit(ArrayMesh.new(),pm); m.position = o; m.visibility_range_end = 1500; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; W.add_child(m)
+	# the cones that the legend calls a wedding turned to stone
+	var cb := ML.MB.new(); var n := 0
+	for k in 90:
+		if n >= 16: break
+		var a := r.randf()*TAU; var q := Vector3(o.x-52.0+cos(a)*r.randf_range(2,26),0,o.z-6.0+sin(a)*r.randf_range(2,22)); if not _roadfree(Vector2(q.x,q.z),4.5) or W.skipb.any(func(s): return s.z < 5.0 and Vector2(s.x-q.x,s.y-q.z).length() < 4.2): continue
+		var h := r.randf_range(1.8,5.4); var w := h*r.randf_range(0.36,0.52); q.y = hgt(q.x,q.z); cb.loft(Transform3D(Basis(Vector3.UP,a),q-o-Vector3(0,0.5,0)),[[0,w*1.1,w],[h*0.4,w*0.72,w*0.66],[h*0.75,w*0.42,w*0.36],[h*0.95,w*0.2,w*0.2],[h,0.02,0.02]],11,Color(0.74,0.69,0.58)*r.randf_range(0.85,1.05)); circ(q,w*0.8); W.skipb.append(Vector3(q.x,q.z,4.0)); n += 1
+	put(cb,o,0,1500)
+	for v in [[Vector3(o.x,top0+0.4,o.z+9.0),Vector3(30,0.3,4)],[Vector3(o.x,hgt(o.x,o.z-4.0)+0.5,o.z-4.0),Vector3(17,0.3,3)]]: # steam
+		var s := CPUParticles3D.new(); s.amount = [8,16,26,34][int(G.s.q)]; s.lifetime = 5.0; s.preprocess = 5.0; s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; s.emission_box_extents = v[1]; s.direction = Vector3(0.25,1,-0.15); s.spread = 14; s.gravity = Vector3(0.12,0.18,0); s.initial_velocity_min = 0.7; s.initial_velocity_max = 1.6; s.scale_amount_min = 3.0; s.scale_amount_max = 6.5; s.position = v[0]
+		var gr := Gradient.new(); gr.set_color(0,Color(1,1,1,0)); gr.set_color(1,Color(1,1,1,0)); gr.add_point(0.25,Color(1,1,1,0.55)); s.color_ramp = gr; var qm := QuadMesh.new(); var sm := StandardMaterial3D.new(); sm.albedo_texture = load("res://tex/smoke.png"); sm.vertex_color_use_as_albedo = true; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX; sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; sm.billboard_keep_scale = true; qm.material = sm; s.mesh = qm; s.visibility_range_end = 420; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; W.add_child(s)

@@ -34,7 +34,7 @@ def one(a):
         elif sub in('industrial','military') or cls in('warehouse','hangar','storage_tank','supermarket'): st=4; n=2.4
         elif cls=='stadium': st=9; n=4
         elif do<city.OLDR and A<900: st=6; n=2+int(r*3)
-        elif dc<1700 and A>70: st=1; n=3+int(r*4)+(A>350)
+        elif dc<getattr(city,'CENR',1700) and A>70: st=1; n=3+int(r*4)+(A>350)
         elif cls=='apartments' or (A>170 and 8<wd<19 and fill>.6 and ln>17) :
             st=3 if ea and r2<.6 else 2; n=5+(int(r*5)+3 if ea and wd>14 else 0) if dc>1700 else 6
         elif A>2200: st=4 if not ea else 3; n=2.6 if st==4 else 5
@@ -67,7 +67,9 @@ def one(a):
 PA,PB=(P(city.PORT[0]),P(city.PORT[1])) if city.PORT else (None,None)
 def QUAY(c): return PA is not None and PA[0]<c[0]<PB[0] and PA[1]<c[1]<PB[1] and H[int((c[1]-Z0)/CELL),int((c[0]-X0)/CELL)]<13   # the port
 def height(p): # 2023 height above ground (Open Buildings 2.5D), upper quarter inside the footprint
-    x0,z0,x1,z1=p.bounds; i0,i1=int((x0-X0)/2),int((x1-X0)/2)+1; j0,j1=int((z0-Z0)/2),int((z1-Z0)/2)+1; a=HG[max(0,j0):j1,max(0,i0):i1]
+    x0,z0,x1,z1=p.bounds; i0,i1=int((x0-X0)/2),int((x1-X0)/2)+1; j0,j1=int((z0-Z0)/2),int((z1-Z0)/2)+1
+    if i1<1 or j1<1: return None   # outside the map
+    a=HG[max(0,j0):j1,max(0,i0):i1]
     if a.size==0: return None
     X,Z=np.meshgrid(np.arange(max(0,i0),max(0,i0)+a.shape[1])*2+X0+1,np.arange(max(0,j0),max(0,j0)+a.shape[0])*2+Z0+1); m=shapely.contains_xy(p,X,Z); v=a[m] if m.sum()>2 else a.ravel(); v=v[v>8]
     return float(np.percentile(v,75))/4 if len(v)>1 else None

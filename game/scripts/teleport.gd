@@ -46,7 +46,9 @@ static func land(P: Play, to: Vector3, foot: bool) -> bool: # put the player dow
 	if s.is_empty(): return false
 	for k in range(1,P.seats.size()): if P.seats[k] != null: P.unboard(k)
 	P.vel = Vector3.ZERO; P.fall = 0; P.route = PackedVector2Array(); P.rtT = 0.0
-	if foot: _walk(P,s.foot,s.yaw)
+	var sd := Landmarks.stand(W,to) if foot else [] # a sight with a place to look at it from
+	if sd.size() > 0 and W.resolve(sd[0].x,sd[0].z,0.4,W.ground(sd[0].x,sd[0].z)).length() < 0.05: _walk(P,sd[0],sd[1])
+	elif foot: _walk(P,s.foot,s.yaw)
 	else: P.driving = true; P.me.visible = false; P.place_car(s.car,s.yaw); P._ignite()
 	for t in P.traffic: if t.p.distance_to(P.me_pos()) < 60.0: P.tr.hide_car(t)
 	last = Time.get_ticks_msec(); return true

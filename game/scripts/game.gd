@@ -123,20 +123,22 @@ const REG := [
  {"id":"ghardaia","n":["غرداية","Ghardaïa","Ghardaia"],"ll":[3.67,32.49],"d":["وادي مزاب والواحة","Vallée du M'Zab","The M'Zab valley"]},
  {"id":"sahara","n":["تمنراست والصحراء","Tamanrasset, Sahara","Tamanrasset, Sahara"],"ll":[5.53,22.79],"d":["الكثبان والهقار والواحات","Dunes, Hoggar et oasis","Dunes, Hoggar and oases"]},
  {"id":"dz","n":["الطرق السريعة بين الولايات","Autoroutes entre wilayas","Highways between wilayas"],"ll":[2.6,35.4],"d":["53 ولاية مرتبطة بطرق حقيقية المسار، المسافات مصغّرة 10 مرات","53 wilayas reliées, vrais tracés, distances divisées par 10","53 wilayas linked by real routes, distances cut to 1/10"]},
- {"id":"mway","n":["الطريق السريع","L'autoroute","The motorway"],"ll":[-5.2,37.2],"d":["10 كم من السرعة: الجزائر، القبائل، جيجل، وهران والصحراء. مسار من تصميمنا وليس خريطة حقيقية","10 km de vitesse : Alger, Kabylie, Jijel, Oran, Sahara. Parcours imaginé, pas une vraie carte","10 km of speed: Algiers, Kabylia, Jijel, Oran, Sahara. A designed route, not a real map"]}]
+ {"id":"mway","n":["الطريق السريع","L'autoroute","The motorway"],"ll":[-5.2,37.2],"d":["10 كم من السرعة: الجزائر، القبائل، جيجل، وهران والصحراء. مسار من تصميمنا وليس خريطة حقيقية","10 km de vitesse : Alger, Kabylie, Jijel, Oran, Sahara. Parcours imaginé, pas une vraie carte","10 km of speed: Algiers, Kabylia, Jijel, Oran, Sahara. A designed route, not a real map"]},
+ {"id":"guelma","n":["قالمة","Guelma","Guelma"],"ll":[7.43,36.46],"d":["خريطة قالمة الحقيقية بحجمها الكامل: المدينة وهيليوبوليس وبلخير والفجوج وحمام دباغ","Le vrai plan de Guelma, taille réelle, jusqu'à Hammam Debagh","The real map of Guelma at full size, as far as Hammam Debagh"]}]
+const CITY1 := [0,1,2,3,9] # the cities with their real map
 var from := 1; var race_seed := 0
 var s := {}; var dirty := false # not yet copied to the account
 var region := 0; var pending := ""; var toast := ""
 var music: AudioStreamPlayer; var pool := []
 func defaults() -> Dictionary:
-	return {"lang":0,"name":"Player DZ","coins":8000,"xp":0,"car":"nour","own":{"nour":{"c":0,"w":0,"s":0,"p":0}},"look":Wear.DEF.duplicate(),"fits":[],"km":0.0,"races":0,"wins":0,"mdone":0,"vmax":0.0,"cities":[],"music":0.6,"sfx":0.8,"q":1,"sens":1.0,"auto":false,"day":"","dk":0.0,"dm":0,"dc":[],"dcl":[],"region":1,"mirr":true,"mdam":true,"job":{},"jlog":[],"owner":false,"emp":{},"tasks":[],"uid":"","tired":0.0,"co":{},"jd":0,"jp":0,"cm":0,"assist":true,"autoeng":true,"items":{"kit":3,"paint":60},"dbest":0,"lm":[],"found":[],"tod":0,"wx":0,"hud":{},"tsens":1.0,"tinv":false,"tcal":0.0,"wsize":1.0,"splat":true,"drv":[],"friends":[],"fav":[],"wfav":[],"wd":{},"eq":["kit","torch","paint"],"icol":{},"gear":true,"man":false,"fuel":{},"fuelon":true,"disc":{},"favp":{},"back":[],"qa":false}
+	return {"lang":0,"name":"Player DZ","coins":8000,"xp":0,"car":"nour","own":{"nour":{"c":0,"w":0,"s":0,"p":0}},"look":Wear.DEF.duplicate(),"fits":[],"km":0.0,"races":0,"wins":0,"mdone":0,"vmax":0.0,"cities":[],"music":0.6,"sfx":0.8,"q":1,"sens":1.0,"auto":false,"day":"","dk":0.0,"dm":0,"dc":[],"dcl":[],"region":1,"mirr":true,"mdam":true,"job":{},"jlog":[],"owner":false,"emp":{},"tasks":[],"uid":"","tired":0.0,"co":{},"jd":0,"jp":0,"cm":0,"assist":true,"autoeng":true,"items":{"kit":3,"paint":60},"dbest":0,"lm":[],"found":[],"tod":0,"wx":0,"hud":{},"tsens":1.0,"tinv":false,"tcal":0.0,"wsize":1.0,"splat":true,"drv":[],"friends":[],"fav":[],"wfav":[],"wd":{},"eq":["kit","torch","paint"],"icol":{},"gear":true,"man":false,"fuel":{},"fuelon":true,"disc":{},"favp":{},"books":{},"bsz":24,"back":[],"qa":false}
 func _ready() -> void:
 	s = defaults()
 	if FileAccess.file_exists(SAVE):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if d is Dictionary: take(d)
 	if not OS.has_environment("AUTOTEST"): guard() # several test games run side by side
-	unlock(); region = clampi(int(s.region),0,8); day_check()
+	unlock(); region = clampi(int(s.region),0,REG.size()-1); day_check()
 	music = AudioStreamPlayer.new(); var st: AudioStreamWAV = load("res://snd/music.wav"); st.loop_mode = AudioStreamWAV.LOOP_FORWARD; st.loop_end = int(st.get_length()*st.mix_rate); music.stream = st; add_child(music); music.play(); vol()
 	for k in 5: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
 	apply_q()
