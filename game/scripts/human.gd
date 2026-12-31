@@ -24,7 +24,8 @@ func hold(id: String, c := Color.WHITE) -> void: # shows a piece of equipment in
 var low := false; var L := {}; var cloak: MeshInstance3D
 func _hair(i: MeshInstance3D) -> void: hairs.append(i) # everything that comes off under a helmet
 func _add(n: String, m: Material, near := false) -> MeshInstance3D:
-	var i := MeshInstance3D.new(); i.mesh = res(("lo_" if low else "")+tag+"_"+n+".res"); i.material_override = m; i.name = n; sk.add_child(i); i.skin = RS[tag+"skin"]; i.skeleton = NodePath(".."); i.lod_bias = 0.7
+	var i := MeshInstance3D.new(); i.mesh = res(("lo_" if low else "")+tag+"_"+n+".res"); i.material_override = m; i.name = n; sk.add_child(i); i.lod_bias = 0.7
+	if G.safe < 2: i.skin = RS[tag+"skin"]; i.skeleton = NodePath("..") # after two failed starts people are drawn stiff: moving skeletons crash some graphics drivers
 	if near: i.visibility_range_end = 26.0; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return i
 func setup(k: Dictionary, lo := false) -> Human:

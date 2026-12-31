@@ -1,6 +1,6 @@
 extends Node
 # Player account over the internet: name and password, friends, a copy of the progress. The address is in data/online.json; empty = not offered.
-const FILE := "user://account.json"; const DEV := ["lang","music","sfx","q","sens","hud","tsens","tinv","tcal","wsize","cm"] # these stay on the phone
+const FILE := "user://account.json"; const DEV := ["lang","music","sfx","q","sens","hud","tsens","tinv","tcal","wsize","cm","qa"] # these stay on the phone
 signal changed; signal invited(nick: String); signal kicked
 var base := ""; var key := ""; var token := ""; var nick := ""; var rev := 0; var st := {"friends":[],"asks":[],"sent":[]}; var clash := {}; var at := 0; var tb := 0.0; var tp := 0.0; var work := false; var live := false; var inv := []
 func _ready() -> void:

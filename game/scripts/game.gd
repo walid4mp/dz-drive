@@ -18,7 +18,7 @@ const TX := {
 "daily":["التحديات اليومية","Défis du jour","Daily challenges"],"dc_km":["قُد 5 كم","Roulez 5 km","Drive 5 km"],"dc_m":["أكمل مهمتين","Terminez 2 missions","Finish 2 missions"],"dc_c":["زر مدينتين","Visitez 2 villes","Visit 2 cities"],"claim":["استلام","Récupérer","Claim"],"claimed":["تم الاستلام","Récupéré","Claimed"],
 "a_first":["أول مهمة","Première mission","First mission"],"a_km":["سائق 25 كم","25 km parcourus","25 km driver"],"a_win":["ملك الكورنيش","Roi de la corniche","King of the corniche"],"a_all":["مستكشف الجزائر","Explorateur","Explorer of Algeria"],"a_car":["جامع السيارات","Collectionneur","Car collector"],"a_200":["فوق 200 كم/س","Plus de 200 km/h","Over 200 km/h"],
 "language":["اللغة","Langue","Language"],"music":["الموسيقى","Musique","Music"],"sfx":["المؤثرات","Effets","Effects"],"quality":["جودة الرسومات","Qualité","Graphics"],"low":["منخفضة","Basse","Low"],"med":["متوسطة","Moyenne","Medium"],"high":["عالية","Haute","High"],"ultra":["فائقة","Ultra","Ultra"],"sens":["حساسية التوجيه","Sensibilité","Steering"],"autogas":["تسارع تلقائي","Accélération auto","Auto throttle"],"on":["مفعّل","Activé","On"],"off":["معطّل","Désactivé","Off"],
-"lan":["اللعب مع أصدقائك على نفس شبكة WiFi","Jouez avec vos amis sur le même WiFi","Play with friends on the same WiFi"],"host":["إنشاء غرفة","Créer un salon","Create room"],"join":["انضمام","Rejoindre","Join"],"rooms":["الغرف القريبة","Salons proches","Nearby rooms"],"search":["جاري البحث عن غرف...","Recherche...","Searching for rooms..."],"ip":["أو اكتب عنوان المضيف","Ou adresse de l'hôte","Or type the host address"],"youraddr":["عنوانك","Votre adresse","Your address"],"players":["اللاعبون","Joueurs","Players"],"connfail":["تعذر الاتصال بالغرفة","Connexion impossible","Could not join the room"],"lost":["انقطع الاتصال بالغرفة","Connexion perdue","Room connection lost"],"online_note":["الغرف والصوت يعملان على نفس شبكة WiFi. اللعب عبر الإنترنت يحتاج إلى خادم لم يُشغّل بعد.","Salons et voix sur le même WiFi. Le jeu en ligne nécessite un serveur, pas encore lancé.","Rooms and voice work on the same WiFi. Online play needs a server that is not running yet."],
+"lan":["اللعب مع أصدقائك على نفس شبكة WiFi","Jouez avec vos amis sur le même WiFi","Play with friends on the same WiFi"],"host":["إنشاء غرفة","Créer un salon","Create room"],"join":["انضمام","Rejoindre","Join"],"rooms":["الغرف القريبة","Salons proches","Nearby rooms"],"search":["جاري البحث عن غرف...","Recherche...","Searching for rooms..."],"ip":["أو اكتب عنوان المضيف","Ou adresse de l'hôte","Or type the host address"],"youraddr":["عنوانك","Votre adresse","Your address"],"players":["اللاعبون","Joueurs","Players"],"connfail":["تعذر الاتصال بالغرفة","Connexion impossible","Could not join the room"],"lost":["انقطع الاتصال بالغرفة","Connexion perdue","Room connection lost"],"online_note":["الصوت يعمل بين لاعبي الغرفة الواحدة، عبر الإنترنت أو على نفس شبكة WiFi.","La voix fonctionne entre joueurs du même salon, par internet ou sur le même WiFi.","Voice works between players in the same room, over the internet or on the same WiFi."],
 "nomoney":["رصيد العملات غير كافٍ","Pas assez de pièces","Not enough coins"],"enter":["ركوب","Monter","Enter"],"exit":["نزول","Sortir","Exit"],"run":["ركض","Courir","Run"],"wave":["تحية","Saluer","Wave"],"sit":["جلوس","S'asseoir","Sit"],
 "q1":["مرحباً بالجميع","Salut tout le monde","Hello everyone"],"q2":["لنبدأ سباقاً؟","On fait la course ?","Shall we race?"],"q3":["نعم","Oui","Yes"],"q4":["اتبعوني","Suivez-moi","Follow me"],"welcome":["قيادة حرة في عالم مفتوح","Conduite libre en monde ouvert","Free driving in an open world"],
 "nowfree":["مجاني","Gratuit","Free"],"was":["السعر السابق","Ancien prix","Former price"],"freeall":["كل شيء مجاني للتجربة","Tout est gratuit à l'essai","Everything is free to try"],"engine":["المحرك","Moteur","Engine"],"susp":["خفض السيارة","Rabaissement","Ride height"],"wing":["الجناح الخلفي","Aileron","Rear wing"],"stock":["أصلي","Origine","Stock"],
@@ -125,16 +125,40 @@ var s := {}; var dirty := false # not yet copied to the account
 var region := 0; var pending := ""; var toast := ""
 var music: AudioStreamPlayer; var pool := []
 func defaults() -> Dictionary:
-	return {"lang":0,"name":"Player DZ","coins":8000,"xp":0,"car":"nour","own":{"nour":{"c":0,"w":0,"s":0,"p":0}},"look":Wear.DEF.duplicate(),"fits":[],"km":0.0,"races":0,"wins":0,"mdone":0,"vmax":0.0,"cities":[],"music":0.6,"sfx":0.8,"q":1,"sens":1.0,"auto":false,"day":"","dk":0.0,"dm":0,"dc":[],"dcl":[],"region":1,"mirr":true,"mdam":true,"job":{},"jlog":[],"owner":false,"emp":{},"tasks":[],"uid":"","tired":0.0,"co":{},"jd":0,"jp":0,"cm":0,"assist":true,"autoeng":true,"items":{"kit":3,"paint":60},"dbest":0,"lm":[],"found":[],"tod":0,"wx":0,"hud":{},"tsens":1.0,"tinv":false,"tcal":0.0,"wsize":1.0,"splat":true,"drv":[],"friends":[],"fav":[],"wfav":[],"wd":{},"eq":["kit","torch","paint"],"icol":{},"gear":true,"man":false,"fuel":{},"fuelon":true,"disc":{},"favp":{},"back":[]}
+	return {"lang":0,"name":"Player DZ","coins":8000,"xp":0,"car":"nour","own":{"nour":{"c":0,"w":0,"s":0,"p":0}},"look":Wear.DEF.duplicate(),"fits":[],"km":0.0,"races":0,"wins":0,"mdone":0,"vmax":0.0,"cities":[],"music":0.6,"sfx":0.8,"q":1,"sens":1.0,"auto":false,"day":"","dk":0.0,"dm":0,"dc":[],"dcl":[],"region":1,"mirr":true,"mdam":true,"job":{},"jlog":[],"owner":false,"emp":{},"tasks":[],"uid":"","tired":0.0,"co":{},"jd":0,"jp":0,"cm":0,"assist":true,"autoeng":true,"items":{"kit":3,"paint":60},"dbest":0,"lm":[],"found":[],"tod":0,"wx":0,"hud":{},"tsens":1.0,"tinv":false,"tcal":0.0,"wsize":1.0,"splat":true,"drv":[],"friends":[],"fav":[],"wfav":[],"wd":{},"eq":["kit","torch","paint"],"icol":{},"gear":true,"man":false,"fuel":{},"fuelon":true,"disc":{},"favp":{},"back":[],"qa":false}
 func _ready() -> void:
 	s = defaults()
 	if FileAccess.file_exists(SAVE):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if d is Dictionary: take(d)
+	if not OS.has_environment("AUTOTEST"): guard() # several test games run side by side
 	unlock(); region = clampi(int(s.region),0,7); day_check()
 	music = AudioStreamPlayer.new(); var st: AudioStreamWAV = load("res://snd/music.wav"); st.loop_mode = AudioStreamWAV.LOOP_FORWARD; st.loop_end = int(st.get_length()*st.mix_rate); music.stream = st; add_child(music); music.play(); vol()
 	for k in 5: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
 	apply_q()
+# ------------------------------------------------------------ weak phones and starts that did not finish
+const BOOT := "user://boot.json"; var weak := false; var safe := 0; var fell := ""; var stage := "" # safe: how many starts in a row were cut short, fell: where the last one stopped
+static func ram() -> int: # MB, 0 = unknown
+	var m := int(int(OS.get_memory_info().get("physical",-1))/1048576.0); if m > 0: return m
+	var f := FileAccess.open("/proc/meminfo",FileAccess.READ); return f.get_line().get_slice(":",1).strip_edges().to_int()/1024 if f else 0
+static func gpu() -> String: return RenderingServer.get_video_adapter_name()
+static func is_weak(mb: int, g: String) -> bool: # up to 3 GB of memory, or an entry-level graphics chip
+	return (mb > 0 and mb < 3300) or ["PowerVR Rogue GE","PowerVR Rogue G6","Mali-T","Mali-4","Mali-G31","Mali-G51","Adreno (TM) 3","Adreno (TM) 4","Adreno (TM) 50"].any(func(k): return g.begins_with(k))
+func guard() -> void:
+	if FileAccess.file_exists(BOOT):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(BOOT)); if d is Dictionary and str(d.get("stage","")) != "": safe = int(d.get("n",0))+1; fell = str(d.stage)
+	weak = is_weak(ram(),gpu()) or safe > 0
+	if weak and not s.qa: s.q = 0; s.qa = true
+	if safe > 0: s.q = 0; _wipe("user://shader_cache") # compiled shaders are rebuilt: a damaged one is a known cause
+static func _wipe(p: String) -> void:
+	var d := DirAccess.open(p); if d == null: return
+	for f in d.get_files(): d.remove(f)
+	for q in d.get_directories(): _wipe(p+"/"+q) # the folders stay, the engine writes there again
+func mark(t: String) -> void: # "" = everything on the screen works
+	if t == stage: return
+	stage = t; if t == "": safe = 0
+	var f := FileAccess.open(BOOT,FileAccess.WRITE); if f: f.store_string(JSON.stringify({"stage":t,"n":safe,"was":fell}))
+func device() -> String: return "DZ DRIVE %s · %s · %s · %d MB%s"%[ProjectSettings.get_setting("application/config/version"),OS.get_model_name(),gpu(),ram()," · stop: "+fell if fell != "" else ""]
 func take(d: Dictionary) -> void: # a stored progress, from this phone or from the account
 	for k in d: if s.has(k): s[k] = d[k]
 	unlock(); day_check(); if not s.own.has(s.car) or not CARS.any(func(c): return c.id == s.car): s.car = "nour" # a vehicle of a newer version
@@ -155,7 +179,8 @@ func save() -> void:
 	var f := FileAccess.open(SAVE,FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(s)); dirty = true
 func _notification(w: int) -> void:
-	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_CLOSE_REQUEST: save()
+	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_CLOSE_REQUEST: save(); var k := stage; mark(""); stage = "" if k == "" else "?"+k # leaving during loading is not a crash
+	elif w == NOTIFICATION_APPLICATION_RESUMED and stage.begins_with("?"): mark(stage.substr(1))
 func t(k: String) -> String: return TX[k][int(s.lang)] if TX.has(k) else k
 func tr3(a: Array) -> String: return a[int(s.lang)]
 func rtl() -> bool: return int(s.lang) == 0
@@ -164,7 +189,7 @@ func snd(n: String, v := 1.0, pitch := 1.0) -> void:
 	for p in pool:
 		if not p.playing: p.stream = load("res://snd/%s.wav"%n); p.volume_db = linear_to_db(maxf(0.0001,s.sfx*v)); p.pitch_scale = pitch; p.play(); return
 func apply_q() -> void:
-	var vp := get_viewport(); vp.msaa_3d = [Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X,Viewport.MSAA_4X][int(s.q)]; vp.mesh_lod_threshold = [7.0,4.0,1.5,0.6][int(s.q)]; vp.scaling_3d_scale = [0.7,0.9,1.0,1.25][int(s.q)]; get_viewport().use_occlusion_culling = int(s.q) >= 1; RenderingServer.directional_shadow_atlas_set_size([1024,2048,3072,4096][int(s.q)],true)
+	var vp := get_viewport(); vp.msaa_3d = [Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X,Viewport.MSAA_4X][int(s.q)]; vp.mesh_lod_threshold = [7.0,4.0,1.5,0.6][int(s.q)]; vp.scaling_3d_scale = [0.55 if weak else 0.7,0.9,1.0,1.25][int(s.q)]; get_viewport().use_occlusion_culling = int(s.q) >= 1; RenderingServer.directional_shadow_atlas_set_size([1024,2048,3072,4096][int(s.q)],true)
 func pay(n: int) -> bool: # one place decides whether something can be bought
 	if FREE: return true
 	if int(s.coins) < n: toast = "nomoney"; return false
