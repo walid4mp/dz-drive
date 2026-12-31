@@ -146,7 +146,7 @@ func _enter() -> void:
 	if not OS.has_environment("NETCODE"): Net.join("127.0.0.1"); return
 	await _until(func(): return FileAccess.file_exists(OS.get_environment("NETCODE")),40); print("code ",FileAccess.get_file_as_string(OS.get_environment("NETCODE"))); Net.net_join(FileAccess.get_file_as_string(OS.get_environment("NETCODE")))
 func t_netui() -> void: # the screen, wrong code, server not there
-	M.multi(); await wait(0.5); await shot("multi"); M._netjoin("ZZZZZZ"); await _until(func(): return not Net.active,15); ok(Net.why == "none","unknown code: "+Net.why); await wait(0.2); await shot("wrong")
+	M.multi(); await wait(0.5); await shot("multi"); M._netjoin("ZZZZZZ"); var t8 := Time.get_ticks_msec(); await _until(func(): return not Net.active or Time.get_ticks_msec()-t8 > 15000,900); print("ms ",Time.get_ticks_msec()-t8); ok(Net.why == "none","unknown code: "+Net.why); await wait(0.2); await shot("wrong")
 	await M._nethost(); await wait(1.0); ok(Net.hosting and Net.ok() and M.scr == "game" and Net.online().code.length() == 6,"room opened from the button"); M.pause(); await shot("code"); Net.leave()
 	Net.base = "ws://127.0.0.1:9"; Net.net_join("ABCDEF"); await wait(3.0); ok(Net.active and not Net.ok(),"keeps trying while the server wakes up"); Net.leave(); ok(not Net.active,"can be cancelled")
 func t_lana() -> void: # host: starts first, waits for the guest, answers its ride request
