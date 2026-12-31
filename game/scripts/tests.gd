@@ -159,7 +159,7 @@ func t_lana() -> void: # host: starts first, waits for the guest, answers its ri
 	Voice.mode = 2; Voice.feed(pk,44100.0); await wait(6.0); print("voice sent ",Voice.sent," mode ",Voice.mode," chan ",Voice.chan); var fl := false; var k9 := 0
 	while k9 < 60*30 and not (fl and P.gear.clouds.size() > 0) and Net.peers.size() > 0:
 		k9 += 1; await get_tree().physics_frame; if P.remotes.has(id) and P.remotes[id].hum.hid == "flag" and P.remotes[id].hum.held: fl = true
-	ok(fl,"guest's flag is seen in the hand"); ok(P.gear.clouds.size() > 0,"guest's smoke arrives"); print("host end peers ",Net.peers.size())
+	ok(fl,"guest's flag is seen in the hand"); ok(P.gear.clouds.size() > 0,"guest's smoke arrives"); print("host end peers ",Net.peers.size()); if Net.online(): print("sent kB %.1f got kB %.1f in %.0f s"%[Net.online().outb/1024.0,Net.online().inb/1024.0,(Time.get_ticks_msec()-Net.online().t0)/1000.0]); var z := [Vector3(1,2,3),0.5,true,12.0,6,Vector3(4,5,6),0.25,615069949,3,5,0.75,4,7,1.5,16]; ok(Net.unpack(Net.pack(z)) == z,"short form of a position is exact")
 func t_lanb() -> void: # guest
 	await wait(4.0); var js := []; Net.joined.connect(func(r): js.append(r)); await _enter(); for k in 60*8: if js.is_empty(): await get_tree().physics_frame
 	ok(js.size() == 1 and js[0] == int(G.s.region),"joined the host's region"); if js.is_empty(): return

@@ -1,6 +1,6 @@
 extends Node
 # Rooms: on the same Wi-Fi (ENet, UDP broadcast for discovery) or over the internet with a code (RelayPeer).
-const PORT := 27015; const DPORT := 27016; const VER := 8
+const PORT := 27015; const DPORT := 27016; const VER := 9
 var peers := {}   # id -> {info:Array, st:Array, t:msec}
 var active := false; var hosting := false; var rooms := {}; var udp: PacketPeerUDP; var tick := 0.0
 signal joined(region: int); signal failed; signal ended; signal said(name: String, idx: int); signal event(id: int, k: String, v); signal paid(a: Array); signal contract(id: int, c: Dictionary); signal comm(a: Array)
@@ -23,7 +23,7 @@ func join(ip: String) -> bool:
 	leave(); var p := ENetMultiplayerPeer.new(); if p.create_client(ip,PORT) != OK: return false
 	multiplayer.multiplayer_peer = p; active = true; return true
 # the address of the relay is in data/online.json; empty = online rooms are not offered
-var base := ""; var far := {}
+var base := ""; var far := {}; var lst := []
 func online() -> RelayPeer: return multiplayer.multiplayer_peer as RelayPeer
 func relay() -> String:
 	if base == "": var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/online.json")); base = OS.get_environment("DZ_RELAY") if OS.has_environment("DZ_RELAY") else str(d.get("relay","")) if d is Dictionary else ""
@@ -34,6 +34,13 @@ func _net(c: String) -> bool:
 	leave(); if relay() == "" or c != "" and c.length() != 6: return false
 	var p := RelayPeer.new(); if not p.start(relay(),VER,c): return false
 	multiplayer.multiplayer_peer = p; active = true; hosting = c == ""; why = ""; return true
+static func pack(a: Array) -> PackedByteArray: # one position in 60 bytes: free servers count every megabyte
+	var b := PackedByteArray(); b.resize(60); for k in 3: b.encode_float(k*4,a[0][k]); b.encode_float(12+k*4,a[5][k])
+	b.encode_float(24,a[1]); b.encode_float(28,a[3]); b.encode_float(32,a[6]); b.encode_float(36,a[10]); b.encode_float(40,a[13]); b.encode_s32(44,int(a[7])); b.encode_s32(48,int(a[14])); b.encode_u16(52,int(a[9])); b[54] = int(a[4])&255; b[55] = int(a[8])&255; b[56] = int(a[11])&255; b[57] = int(a[12])&255; b[58] = 1 if a[2] else 0; return b
+static func unpack(b: PackedByteArray) -> Array:
+	if b.size() != 60: return []
+	return [Vector3(b.decode_float(0),b.decode_float(4),b.decode_float(8)),b.decode_float(24),b[58] == 1,b.decode_float(28),int(b[54]),Vector3(b.decode_float(12),b.decode_float(16),b.decode_float(20)),b.decode_float(32),b.decode_s32(44),int(b[55]),b.decode_u16(52),b.decode_float(36),int(b[56]),int(b[57]),b.decode_float(40),b.decode_s32(48)]
+@rpc("any_peer","unreliable_ordered") func _zip(b: PackedByteArray) -> void: _take(multiplayer.get_remote_sender_id(),unpack(b))
 var why := "" # reason of the last failure: none, full, version, busy, slow, server, lost, end
 func leave() -> void:
 	if online(): why = online().why; online().close()
@@ -58,8 +65,13 @@ func ok() -> bool: return active and multiplayer.multiplayer_peer != null and mu
 func send_state(st: Array) -> void: if ok() and peers.size() > 0: _send(st)
 func _send(st: Array) -> void:
 	if online() == null: _state.rpc(st); return
+	var b := PackedByteArray(); var still: bool = lst.size() == 15 and lst[0].distance_to(st[0]) < 0.02 and absf(lst[1]-st[1]) < 0.01 and lst.slice(7,10) == st.slice(7,10) and lst[4] == st[4] and lst[2] == st[2] and lst.slice(11,13) == st.slice(11,13) and lst[14] == st[14]; lst = st
 	var n := Time.get_ticks_msec() # over the internet: ten a second to friends close by, two a second to the others
-	for id in peers: var o: Array = peers[id].st; var cl: bool = o.size() == 15 and int(o[12]) == int(st[12]) and o[0].distance_to(st[0]) < 900.0; if n-int(far.get(id,0)) >= (95 if cl else 480): far[id] = n; _state.rpc_id(id,st)
+	for id in peers:
+		var o: Array = peers[id].st; var cl: bool = o.size() == 15 and int(o[12]) == int(st[12]) and o[0].distance_to(st[0]) < 900.0
+		if n-int(far.get(id,0)) < (950 if still else 95 if cl else 480): continue
+		far[id] = n; if b.is_empty(): b = pack(st)
+		_zip.rpc_id(id,b)
 func push_info() -> void: if ok(): _info.rpc(my_info())
 func say(i: int) -> void: if ok(): _say.rpc(i); said.emit(G.s.name,i)
 func set_region(_r: int) -> void: pass # everyone may be in another city now; newcomers are told the host's in _greet, passengers and the convoy follow by the event "go"
@@ -67,8 +79,9 @@ func set_region(_r: int) -> void: pass # everyone may be in another city now; ne
 	var id := multiplayer.get_remote_sender_id(); if a.size() != 10 or not a[9] is Array or a[9].size() != 4 or not a[9][2] is int or not a[9][3] is int or not a[7] is Array or a[7].size() < 5 or a[7].size() > 10 or not a[8] is Array or a[8].size() != Gear.ITEMS.size() or not a[6] is Dictionary or not CarVis.SPEC.has(str(a[1])): return
 	var lk := Wear.clean(a[6])
 	var e: Dictionary = peers.get(id,{"st":[],"t":0}); e["info"] = [str(a[0]).left(16),str(a[1]),clampi(int(a[2]),0,9),clampi(int(a[3]),0,7),clampi(int(a[4]),0,3),clampi(int(a[5]),0,7),lk,range(10).map(func(k): return clampi(int(a[7][k]),0,3 if k < 5 else 10 if k < 7 else 16) if k < a[7].size() and (a[7][k] is int or a[7][k] is float) else 0),a[8].map(func(x): return clampi(int(x),0,15) if x is int or x is float else 0),[str(a[9][0]).left(24),str(a[9][1]).left(24),clampi(a[9][2],0,Company.LOGOS.size()-1),clampi(a[9][3],0,G.PAINT.size()-1)]]; e["dirty"] = true; peers[id] = e
-@rpc("any_peer","unreliable_ordered") func _state(a: Array) -> void:
-	var id := multiplayer.get_remote_sender_id(); if a.size() != 15 or not a[0] is Vector3 or not a[0].is_finite() or not a[5] is Vector3 or not a[5].is_finite() or not peers.has(id): return
+@rpc("any_peer","unreliable_ordered") func _state(a: Array) -> void: _take(multiplayer.get_remote_sender_id(),a)
+func _take(id: int, a: Array) -> void:
+	if a.size() != 15 or not a[0] is Vector3 or not a[0].is_finite() or not a[5] is Vector3 or not a[5].is_finite() or not peers.has(id): return
 	for k in [1,3,4,6,7,8,9,10,11,12,13,14]: if not (a[k] is float or a[k] is int) or not is_finite(a[k]): return
 	if not a[2] is bool: return
 	peers[id].st = a; if hosting: _odo(id,a)

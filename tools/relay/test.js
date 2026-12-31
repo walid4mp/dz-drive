@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'; import WebSocket from 'ws';
-const P = 18099, U = `ws://127.0.0.1:${P}/room?v=8`; const s = spawn('node', ['server.js'], { env: { ...process.env, PORT: P, PER_IP: 40 }, stdio: 'inherit' }); let bad = 0;
+const P = 18099, U = `ws://127.0.0.1:${P}/room?v=9`; const s = spawn('node', ['server.js'], { env: { ...process.env, PORT: P, PER_IP: 40 }, stdio: 'inherit' }); let bad = 0;
 const ok = (c, t) => { console.log(c ? 'PASS' : 'FAIL', t); if (!c) bad++; }; const zz = ms => new Promise(r => setTimeout(r, ms)); await zz(600);
 const open = u => new Promise(r => { const w = new WebSocket(u); w.t = []; w.b = []; w.on('message', (d, b) => { b ? w.b.push(d) : w.t.push(JSON.parse(d)); if (w.t.length === 1 && !b) r(w); }); w.on('close', c => { w.c = c; }); w.on('error', () => {}); });
 const pk = (to, mode, txt) => { const b = Buffer.alloc(6 + txt.length); b.writeInt32LE(to, 0); b[5] = mode; b.write(txt, 6); return b; };
