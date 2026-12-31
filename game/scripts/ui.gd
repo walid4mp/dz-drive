@@ -66,6 +66,7 @@ static func ico(o: CanvasItem, n: String, p: Vector2, s: float, c: Color) -> voi
 		"reset": o.draw_arc(p,0.6*s,-PI*0.35,PI*1.35,24,c,0.2*s,true); _pg(o,[-0.05,-0.95,0.62,-0.72,0.1,-0.22],p,s,c)
 		"box": _pg(o,[0,-0.85,0.8,-0.45,0,-0.05,-0.8,-0.45],p,s,c); _pg(o,[-0.8,-0.3,-0.07,0.08,-0.07,0.9,-0.8,0.5],p,s,c.darkened(0.15)); _pg(o,[0.8,-0.3,0.07,0.08,0.07,0.9,0.8,0.5],p,s,c.darkened(0.3))
 		"phone": o.draw_style_box(box(c,int(0.2*s)),Rect2(p+Vector2(-0.52,-0.92)*s,Vector2(1.04,1.84)*s)); o.draw_rect(Rect2(p+Vector2(-0.36,-0.66)*s,Vector2(0.72,1.14)*s),Color(0,0,0,0.5)); o.draw_circle(p+Vector2(0,0.70)*s,0.10*s,Color(0,0,0,0.5))
+		"call": o.draw_arc(p+Vector2(0.50,-0.50)*s,1.02*s,PI*0.52,PI*0.98,16,c,0.30*s,true); _pg(o,[-0.88,-0.78,-0.42,-0.92,-0.20,-0.42,-0.52,-0.20,-0.78,-0.40],p,s,c); _pg(o,[0.78,0.88,0.92,0.42,0.42,0.20,0.20,0.52,0.40,0.78],p,s,c)
 		"mic": o.draw_line(p+Vector2(0,-0.55)*s,p+Vector2(0,0.05)*s,c,0.52*s); o.draw_circle(p+Vector2(0,-0.55)*s,0.26*s,c); o.draw_circle(p+Vector2(0,0.05)*s,0.26*s,c); o.draw_arc(p+Vector2(0,0.05)*s,0.50*s,0,PI,16,c,0.13*s,true); o.draw_line(p+Vector2(0,0.55)*s,p+Vector2(0,0.9)*s,c,0.14*s)
 		"key": o.draw_arc(p,0.62*s,-PI*0.32,PI*1.32,28,c,0.18*s,true); o.draw_line(p+Vector2(0,-0.88)*s,p+Vector2(0,-0.1)*s,c,0.18*s,true)
 		"jump": _pg(o,[0,-0.9,0.6,-0.25,0.24,-0.25,0.24,0.35,-0.24,0.35,-0.24,-0.25,-0.6,-0.25],p,s,c); o.draw_line(p+Vector2(-0.6,0.72)*s,p+Vector2(0.6,0.72)*s,c,0.2*s,true)

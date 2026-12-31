@@ -11,7 +11,7 @@ func layout() -> void:
 	var s := size; var ins := 26.0; B = {}; B.pause = [Vector2(s.x-52,44),27.0,"pause"]; B.cam = [Vector2(s.x-52,108),24.0,"cam"]; B.mis = [Vector2(s.x-52,166),24.0,"flag"]; B.phone = [Vector2(s.x-52,224),24.0,"phone"]; B.map = [Vector2(ins+88,96),74.0,""]
 	if Net.active: B.chat = [Vector2(s.x-52,282),24.0,"chat"]
 	if chatopen and Net.active: for k in 4: B["q%d"%k] = [Vector2(s.x-250,258+k*50),24.0,""]
-	if Net.active and Voice.mode == 1: B.ptt = [Vector2(ins+218,150),28.0,"mic"]
+	if Net.active and Voice.mode == 1 or Phone.incall() and Phone.d.set.ptt: B.ptt = [Vector2(ins+218,150),28.0,"mic"]
 	var cm := int(G.s.cm); var bike := play.car != null and play.car.bike
 	if play.out > 0: return
 	if play.seat >= 0: B.door = [Vector2(s.x-92,s.y-110),50.0,"door"]

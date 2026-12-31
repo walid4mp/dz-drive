@@ -19,6 +19,12 @@ create index on dz.friends(b);
 create table dz.saves(pid uuid primary key references dz.players on delete cascade, data jsonb not null, rev int not null default 1, at timestamptz not null default now());
 create table dz.tries(k text not null, at timestamptz not null default now());
 create index on dz.tries(k, at);
+-- phones: only the game server reads these (phone.js). num is an invented number of the game, never a real one
+create table dz.phones(num int primary key, pid uuid not null unique references dz.players on delete cascade, made timestamptz not null default now());
+create table dz.mail(id bigint generated always as identity primary key, num int not null, data jsonb not null, at timestamptz not null default now()); create index on dz.mail(num, id);
+create table dz.groups(id text primary key, data jsonb not null);
+create table dz.reports(id bigint generated always as identity primary key, who int not null, num int not null, why text, note text, at timestamptz not null default now());
+alter table dz.phones enable row level security; alter table dz.mail enable row level security; alter table dz.groups enable row level security; alter table dz.reports enable row level security;
 alter table dz.players enable row level security; alter table dz.sessions enable row level security; alter table dz.friends enable row level security;
 alter table dz.saves enable row level security; alter table dz.tries enable row level security;
 

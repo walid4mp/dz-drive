@@ -1,7 +1,7 @@
 extends Node
 var W: World; var P: Play; var hud: Hud; var ui: Control; var cur: Control; var L: CanvasLayer; var scr := ""; var busy := false; var room: Node3D; var stage: Node3D; var showcar: CarVis; var showme: Human; var work := Work.new(self); var acc := Account.new(self); var sel := 0; var tab := 0; var spin := 0.0; var toastl: PanelContainer
 func _ready() -> void:
-	L = CanvasLayer.new(); L.layer = 5; add_child(L); ui = Control.new(); ui.set_anchors_preset(Control.PRESET_FULL_RECT); ui.theme = UI.theme(); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; L.add_child(ui); get_tree().quit_on_go_back = false
+	L = CanvasLayer.new(); L.layer = 5; add_child(L); ui = Control.new(); ui.set_anchors_preset(Control.PRESET_FULL_RECT); ui.theme = UI.theme(); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; L.add_child(ui); tel = PhoneUI.new(self); add_child(tel); get_tree().quit_on_go_back = false
 	Net.event.connect(func(id,k,v): if P: P.on_net(id,k,v)); Net.gm = self; Net.joined.connect(func(r): _join_region(r); await get_tree().create_timer(2.5).timeout; if not G.s.job.is_empty(): Net.register(G.s.job)); Net.contract.connect(func(id,c): work.task(id,c)); Net.comm.connect(func(a): Company.commission(a); toast(str(a[1])+"  +"+G.money(int(a[0])))); Net.failed.connect(func(): _nfail("connfail")); Net.ended.connect(func(): _nfail("lost")); await _load(G.region); splash()
 func dirn() -> int: return Control.LAYOUT_DIRECTION_RTL if G.rtl() else Control.LAYOUT_DIRECTION_LTR
 func clear() -> Control:
@@ -429,28 +429,8 @@ func hudedit(ing: bool) -> void: # drag any button, resize it, reset
 	scr = "hudedit"; var c := clear(); hud.edit = true; hud.esel = ""; hud.visible = true; P.driving = true; var done := func(): hud.edit = false; hud.visible = ing; G.save(); settings(ing)
 	var v := UI.vb(8); var l := UI.label(G.t("hudhint"),22,true); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_constant_override("outline_size",8); l.add_theme_color_override("font_outline_color",Color(0,0,0,0.7)); v.add_child(l); var h := UI.hb(10); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(UI.btn("+",UI.BLU,func(): hud.resize(0.1),"",Vector2(70,54),30)); h.add_child(UI.btn("−",UI.BLU,func(): hud.resize(-0.1),"",Vector2(70,54),30)); h.add_child(UI.btn(G.t("resetb"),UI.RED,func(): G.s.hud = {},"reset",Vector2(210,54),20)); h.add_child(UI.btn(G.t("save"),UI.YEL,done,"check",Vector2(190,54),22)); v.add_child(h); UI.put(c,v,[0.5,0.30,0.5,0.30],[-320,0,320,110])
 # ------------------------------------------------------------ phone, requests, talking to people
-var ptab := 0
-func phone() -> void:
-	freeze(); _ingame = true; scr = "phone"; var c := frame(G.t("phone"),"phone",func(): _ingame = false; resume(),0.55); var p := UI.panel(Color(0.03,0.05,0.10,0.97),26,Color(0.5,0.6,0.8,0.5)); var v := UI.vb(9); p.add_child(v); var tb := UI.hb(8); tb.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(tb)
-	for k in 3: tb.add_child(UI.btn(G.t(["contacts","places","voice"][k]),UI.YEL if ptab == k else Color(0.10,0.16,0.29),func(): ptab = k; phone(),["users","pin","mic"][k],Vector2(196,46),17,0.0))
-	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; var w := UI.vb(8); w.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(w); v.add_child(sc); var B2 := func(t: String, col: Color, cb: Callable, ic := "") -> Button: return UI.btn(t,col,cb,ic,Vector2(196,44),15,0.0)
-	if ptab == 0:
-		var ids := Net.peers.keys().filter(func(i): return Net.peers[i].has("info"))
-		if Cloud.has(): for f in Cloud.st.friends: if f.on: w.add_child(acc.card(f,true))
-		if ids.is_empty(): var l := UI.label(G.t("nofriends"),19,false,Color(0.8,0.88,1)); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 560; w.add_child(l)
-		for id in ids:
-			var d := 0.0; if P.remotes.has(id): d = P.remotes[id].tag.position.distance_to(P.me_pos())
-			var h := UI.hb(10); h.add_child(UI.Ico.new("person",34,UI.GRN.lightened(0.3))); h.add_child(UI.label(str(Net.peers[id].info[0]),22,true)); h.add_child(UI.spacer()); h.add_child(UI.label("%d %s"%[int(d*W.scale_km),G.t("m")],18,false,Color(0.8,0.88,1))); w.add_child(h); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation",8); g.add_theme_constant_override("v_separation",8); w.add_child(g); var nm: String = Net.peers[id].info[0]; var snt := func(): toast(G.t("sent"))
-			g.add_child(B2.call(G.t("invite"),UI.GRN,func(): P.asked[id] = Time.get_ticks_msec(); Net.send(id,"inv"); snt.call())); g.add_child(B2.call(G.t("askride"),UI.BLU,func(): P.asked[id] = Time.get_ticks_msec(); Net.send(id,"ask"); snt.call())); g.add_child(B2.call(G.t("showmap"),UI.PUR,func(): if P.remotes.has(id): P.go_to(P.remotes[id].tag.position,nm); _ingame = false; resume()))
-			g.add_child(B2.call(G.t("shareloc"),UI.SLT,func(): Net.send(id,"dest",P.me_pos()); snt.call())); g.add_child(B2.call(G.t("sharedest"),UI.SLT,func(): if P.beacon.visible: Net.send(id,"dest",P.target); snt.call())); g.add_child(B2.call(work.A("القافلة","Convoi","Convoy"),UI.PUR,func(): _convoy(id); snt.call())); if Company.has(): g.add_child(B2.call(work.A("توظيف سائقاً","Embaucher","Hire as driver"),UI.YEL,func(): Net.send(id,"hire",0); snt.call()))
-			g.add_child(B2.call(G.t("unmute") if Voice.muted.has(id) else G.t("mute"),UI.RED,_mute.bind(id)))
-		if Net.active: var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation",8); g.add_theme_constant_override("v_separation",8); w.add_child(g); for k in 4: g.add_child(UI.btn(G.t("q%d"%(k+1)),Color(0.16,0.12,0.34),func(): Net.say(k); toast(G.t("sent")),"chat",Vector2(298,44),16,0.0))
-	elif ptab == 1:
-		w.add_child(UI.btn(MapScreen.A("افتح الخريطة: بحث وانتقال فوري","Ouvrir la carte : recherche et voyage","Open the map: search and travel"),UI.GRN,citymap,"pin",Vector2(590,52),18,0.0)); var me := P.me_pos(); var L: Array = W.dests().duplicate(); if W is GeoWorld: for q in W.places: if q[2] in ["fuel","pharm","hosp","mall","stadium","viewpoint","beach"] and (q[0] != "" or q[1] != ""): L.append([[q[0] if q[0] != "" else q[1],q[1] if q[1] != "" else q[0],q[1] if q[1] != "" else q[0]],Vector3(q[3],0,q[4])])
-		L.sort_custom(func(a,b): return a[1].distance_squared_to(me) < b[1].distance_squared_to(me)); for d in L.slice(0,40): w.add_child(UI.btn("%s  ·  %.1f km"%[G.tr3(d[0]).left(38),d[1].distance_to(me)*W.scale_km/1000],Color(0.08,0.15,0.28),func(): P.go_to(d[1],G.tr3(d[0])); _ingame = false; resume(),"pin",Vector2(590,46),17,0.0))
-	else:
-		opts(w,["v_off","v_ptt","v_open"].map(func(q): return G.t(q)),Voice.mode,func(i): Voice.set_mode(i); phone(),3,192); opts(w,["c_near","c_all","c_car"].map(func(q): return G.t(q)),Voice.chan,func(i): Voice.chan = i; phone(),3,192); var l := UI.label(G.t("online_note"),17,false,Color(0.8,0.88,1)); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 560; w.add_child(l)
-	UI.put(c,p,[0.5,0,0.5,1],[-325,84,325,-14])
+var tel: PhoneUI # the phone and its apps (phone_ui.gd); the network side is the autoload Phone
+func phone() -> void: tel.open()
 func ask(kind: String, id: int, t: String) -> void: # a friend's request, answered without stopping the game
 	var p := UI.panel(Color(0.05,0.08,0.18,0.96),14,UI.GRN); var v := UI.vb(8); p.add_child(v); v.add_child(UI.label(t,21,true)); var h := UI.hb(10); v.add_child(h); G.snd("ring",0.5)
 	h.add_child(UI.btn(G.t("accept"),UI.GRN,_yes.bind(p,kind,id),"check",Vector2(190,50),20)); h.add_child(UI.btn(G.t("refuse"),UI.RED,func(): p.queue_free(); P.asked.erase(id); Net.send(id,"no"),"x",Vector2(190,50),20)); var ky := 96.0+124.0*get_tree().get_nodes_in_group("asks").size(); p.add_to_group("asks"); UI.put(ui,p,[0.5,0,0.5,0],[-215,ky,215,ky+114]); await get_tree().create_timer(14.0).timeout; if is_instance_valid(p): p.queue_free()
@@ -469,10 +449,6 @@ func _dlg(k: String, q: Dictionary, bye: Callable) -> void:
 func _convoy(id: int) -> void:
 	if Net.cv == 0: Net.set_convoy(multiplayer.get_unique_id())
 	Net.send(id,"conv",0)
-func _mute(id: int) -> void:
-	if Voice.muted.has(id): Voice.muted.erase(id)
-	else: Voice.muted[id] = true
-	phone()
 func _yes(p: Control, kind: String, id: int) -> void:
 	p.queue_free(); if kind == "ride": P.accept(id)
 	elif kind == "conv": Net.set_convoy(int(Net.peers[id].get("cv",id)) if Net.peers.has(id) and int(Net.peers[id].get("cv",0)) != 0 else id); Net.send(id,"cyes",0)
@@ -524,7 +500,8 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST and not busy:
 		match scr:
 			"game": pause()
-			"pause","citymap","phone": _ingame = false; resume()
+			"phone": tel.back()
+			"pause","citymap": _ingame = false; resume()
 			"home": G.save(); get_tree().quit()
 			"splash","result","loading","hudedit","dialog": pass
 			_: pause() if _ingame else home()

@@ -30,5 +30,6 @@ export function accounts(ipOf) {
       } catch (e) { if (c) await c.query('rollback').catch(() => {}); const mine = /^22|^23/.test(e.code || ''); if (!mine) console.error(fn, e.code || '', e.message); out(s, mine ? 400 : 503, {}); } finally { c?.release(); }
     });
   };
-  return { serve, state: () => state };
+  const sql = async (q, v) => { await ready(); return pool.query(q, v); }; // for phone.js: numbers, waiting messages, groups
+  return { serve, sql, state: () => state };
 }

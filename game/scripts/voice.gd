@@ -1,5 +1,6 @@
 extends Node
 # Live voice between players in the same room (no paid service): 8 kHz mu-law over the game connection.
+# This is the voice inside the world; telephone calls are in phone.gd, which borrows the microphone from here while a call lasts.
 # mode 0 off, 1 push to talk, 2 open microphone. chan 0 nearby (45 m, fades), 1 whole room, 2 same car
 var mode := 0; var chan := 0; var ptt := false; var muted := {}; var vol := 1.0; var P: Play; var out := {}; var cap: AudioEffectCapture; var mic: AudioStreamPlayer; var acc := PackedFloat32Array(); var step := 0.0; var level := 0.0; var talking := 0.0; var got := 0; var sent := 0
 func allowed() -> bool: return not OS.has_feature("android") or OS.get_granted_permissions().has("android.permission.RECORD_AUDIO")
@@ -7,7 +8,7 @@ func set_mode(m: int) -> void:
 	mode = m
 	if m > 0 and not allowed(): OS.request_permission("android.permission.RECORD_AUDIO")
 	if m == 0:
-		if mic: mic.stop()
+		if mic and not Phone.incall(): mic.stop()
 	else: _open()
 func _open() -> void:
 	if cap == null:
@@ -15,9 +16,14 @@ func _open() -> void:
 	if allowed() and not mic.playing: mic.play()
 func live() -> bool: return Net.ok() and (mode == 2 or mode == 1 and ptt)
 func _process(dt: float) -> void:
-	talking = maxf(0,talking-dt); if cap and mode > 0:
+	talking = maxf(0,talking-dt); if Phone.incall() and allowed(): _open()
+	elif mode == 0 and mic and mic.playing: mic.stop()
+	if cap and (mode > 0 or Phone.incall()):
 		if not mic.playing and allowed(): mic.play()
-		var n := cap.get_frames_available(); if n > 0: var b := cap.get_buffer(n); if live(): feed(b,AudioServer.get_mix_rate())
+		var n := cap.get_frames_available(); if n > 0:
+			var b := cap.get_buffer(n)
+			if Phone.incall(): Phone.feed(b,AudioServer.get_mix_rate()) # one microphone, one listener: in a call the world does not hear it
+			elif live(): feed(b,AudioServer.get_mix_rate())
 	for id in out.keys():
 		if not Net.peers.has(id): out[id].queue_free(); out.erase(id); continue
 static func enc(x: float) -> int: var s := 128 if x < 0 else 0; return s|int(clampf(log(1.0+255.0*minf(absf(x),1.0))/log(256.0),0,1)*127.0)

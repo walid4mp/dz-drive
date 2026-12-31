@@ -96,7 +96,7 @@ func t_steer() -> void: # real touch events for the four modes (no AUTOTEST)
 func _x(p: Vector2) -> Vector2: return get_viewport().get_final_transform()*p
 func _t(i: int, p: Vector2, on: bool) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.pressed = on; e.position = _x(p); Input.parse_input_event(e)
 func t_ui() -> void:
-	M.home(); await shot("home"); M.garage(); M.sel = 13; M._garage(); await shot("garage"); G.s.own.corniche.t = [2,1,3,3,1]; M.custom(); M.spin = 0.6; M.showcar.rotation.y = 0.6; await shot("custom"); M.algeria(); await shot("alg"); await M.play(); M.phone(); await shot("phone"); M.ptab = 1; M.phone(); await shot("phone1"); M.ptab = 0; M.resume(); M.citymap(); await shot("map"); M._ingame = false; M.resume(); M.settings(true); await shot("set0"); M.stab = 1; M.settings(true); await shot("set1"); M.stab = 2; M.settings(true); await shot("set2"); M.missions(true); await shot("mis"); M.pause(); await shot("pause")
+	M.home(); await shot("home"); M.garage(); M.sel = 13; M._garage(); await shot("garage"); G.s.own.corniche.t = [2,1,3,3,1]; M.custom(); M.spin = 0.6; M.showcar.rotation.y = 0.6; await shot("custom"); M.algeria(); await shot("alg"); await M.play(); M.phone(); await shot("phone"); M.phone(); M.tel.go("social"); await shot("phone1"); M.tel.close(); M.resume(); M.citymap(); await shot("map"); M._ingame = false; M.resume(); M.settings(true); await shot("set0"); M.stab = 1; M.settings(true); await shot("set1"); M.stab = 2; M.settings(true); await shot("set2"); M.missions(true); await shot("mis"); M.pause(); await shot("pause")
 func t_sky() -> void: await M.play(); G.s.tod = 2; P.sky.reset(); H.inp.gas = 0.6; await wait(3.0); await shot("night"); G.s.wx = 2; P.sky.reset(); G.s.tod = 1; P.sky.reset(); await wait(2.0); await shot("rain"); G.s.tod = 0; P.sky.reset(); P.sky.t = 18.3; await wait(0.2); await shot("dusk"); print("night %.2f rain %.2f"%[P.sky.night,P.sky.rain])
 func t_hot() -> void: # which part of a frame is slow
 	await M.play(); H.inp.gas = 1.0; RenderingServer.render_loop_enabled = false; P.set_physics_process(false); var N := {"crowd":func(): P.crowd.tick(1.0/60),"traffic":func(): P.tr.tick(1.0/60),"park":func(): P._parkvis(),"plc":func(): P.plc.tick(1.0/60,P),"pulse":func(): P.pulse.t = 0.0; P.pulse.at = Vector3(1e9,0,0); P.pulse.tick(0.1),"all":func(): P._physics_process(1.0/60)}
@@ -226,7 +226,7 @@ func t_acc() -> void: # sign up, friends, room, invitation, cloud save against a
 	var o: Dictionary = await Cloud.rpc_("dz_login",{"name":u,"pass":"Secret-123"}); var d: Dictionary = G.s.duplicate(true); d.coins = 23000; d.car = G.CARS[5].id; await Cloud.rpc_("dz_put",{"token":o.token,"data":d,"rev":2}); _press("احفظ التقدم الآن"); await _wall(func(): return not Cloud.clash.is_empty() and M.cur.get_child_count() > 0,10); await wait(0.5); await shot("clash"); ok(int(Cloud.clash.get("coins",0)) == 23000,"another phone saved: the player is asked")
 	_press("استعمل تقدم السحابة"); await _wall(func(): return Cloud.rev == 3 and not M.acc.busy,15); await wait(0.3); ok(int(G.s.coins) == 23000 and G.s.car == G.CARS[5].id,"cloud progress taken"); G.s.coins = 24000; _press("خروج"); await _wall(func(): return not Cloud.has() and not M.acc.busy,10); ok(not Cloud.has(),"signed out")
 	M.acc.mode = 0; M.acc.open(); await wait(0.2); G.s = G.defaults(); G.unlock(); G.s.region = G.region; await Cloud.rpc_("dz_login",{"name":u,"pass":"Secret-123"}); _press("دخول"); await wait(0.1); e = _edits(); e[0].text = u; e[1].text = "Secret-123"; M.cur.find_children("*","Button",true,false).filter(func(x): return x.custom_minimum_size.x > 800)[0].pressed.emit(); await _wall(func(): return Cloud.has() and Cloud.rev > 0 and not M.acc.busy,15); print("rev ",Cloud.rev," coins ",G.s.coins," clash ",Cloud.clash); ok(Cloud.has() and Cloud.rev == 4 and int(G.s.coins) == 24000 and G.s.name == u,"new phone: signed in, progress back")
-	if Net.relay() != "": await Cloud.beat(); await Cloud.rpc_("dz_beat",{"token":f.token,"region":1,"room":null}); await Cloud.beat(); await wait(0.5); ok(_press("ادعُه"),"invite button"); await _wall(func(): return Cloud.room() != null and not M.acc.busy,20); b = await Cloud.rpc_("dz_beat",{"token":f.token,"region":1,"room":null}); ok(b.friends[0].inv and b.friends[0].room == Cloud.room(),"room opened, friend invited with its code"); M.ptab = 0; M.phone(); await wait(0.3); await shot("phone"); Net.leave(); M._ingame = false; M.home()
+	if Net.relay() != "": await Cloud.beat(); await Cloud.rpc_("dz_beat",{"token":f.token,"region":1,"room":null}); await Cloud.beat(); await wait(0.5); ok(_press("ادعُه"),"invite button"); await _wall(func(): return Cloud.room() != null and not M.acc.busy,20); b = await Cloud.rpc_("dz_beat",{"token":f.token,"region":1,"room":null}); ok(b.friends[0].inv and b.friends[0].room == Cloud.room(),"room opened, friend invited with its code"); M.phone(); M.tel.go("social"); await wait(0.3); await shot("phone"); Net.leave(); M._ingame = false; M.home()
 	var x: Dictionary = await Cloud.reset(u,rc,"Secret-789"); ok(x.has("token") and x.code != rc,"new password with the recovery code"); M.acc.mode = 9; Cloud.clash = {}; M.acc.open(); await wait(0.3); await shot("erase"); _edits()[0].text = "Secret-789"; _press("حذف"); await _wall(func(): return not Cloud.has(),10); ok(not Cloud.has(),"account deleted"); await Cloud.rpc_("dz_delete",{"token":f.token,"pass":"Secret-456"})
 	Cloud.base = "http://127.0.0.1:9"; M.acc.mode = 0; M.acc.say = ""; M.acc.open(); await wait(0.2); e = _edits(); e[0].text = u; e[1].text = "Secret-123"; M.cur.find_children("*","Button",true,false).filter(func(q): return q.custom_minimum_size.x > 800)[0].pressed.emit(); await _wall(func(): return M.acc.say != "",10); ok(M.acc.say.begins_with("تعذر"),"no internet explained")
 func t_lana() -> void: # host: starts first, waits for the guest, answers its ride request
@@ -940,3 +940,82 @@ func t_tpb() -> void: # guest: asks the host, travels, is refused twice, accepts
 	Teleport.last = -100000; ok(await M.teleport(ch),"host agrees, travelled"); await _safe("car"); await wait(3.5); var no: String = await Net.tp_ask(1,Vector3(9e6,0,0)); ok(no != "","outside the map: "+no); no = await Net.tp_ask(1,Vector3(-3000,0,-9000)); ok(no != "","in the sea: "+no)
 	ok(await _until(func(): return P.meet.size() > 0,40),"invitation arrived"); var e: Dictionary = P.meet.values()[0] if P.meet.size() > 0 else {}; print(e.get("n")); await shot("invite"); Teleport.last = -100000; await wait(3.0); ok(await M.teleport(e),"went to the friend's place"); await _safe("car"); for q in 40: P.police.heat = 3.0; await wait(0.25)
 	print("heat ",P.police.heat," END tpb")
+# ------------------------------------------------------------ the phone. Five copies of the game: ID=0..4, each in another region (tools/tel5.sh)
+func _tone(f: float, sec: float) -> void: # a voice of one pitch through the whole way: resampling, gate, coding, server, decoding
+	var t0 := Time.get_ticks_usec(); var done := 0
+	while Time.get_ticks_usec()-t0 < sec*1e6:
+		var want := int((Time.get_ticks_usec()-t0)*0.048); var n := want-done
+		if n > 0:
+			var b := PackedVector2Array(); b.resize(n); for k in n: b[k] = Vector2.ONE*0.3*sin(TAU*f*(done+k)/48000.0)
+			done = want; Phone.feed(b,48000.0)
+		await get_tree().process_frame
+func _pitch(x: Array) -> float: # crossings of zero per second
+	if x.size() < 2000: return 0.0
+	var c := 0; for k in range(1,x.size()): if x[k].x >= 0 and x[k-1].x < 0: c += 1
+	return c*12000.0/x.size()
+func _tap(t: String, ic := "") -> bool: # any button on the phone or over the game, by text, mark or icon
+	for r in [M.cur,M.tel._root]: for b in r.find_children("*","Button",true,false): if b.is_visible_in_tree() and (t != "" and str(b.get_meta("t","")) == t or ic != "" and str(b.get_meta("ic","")) == ic or t != "" and str(b.get_meta("app","")) == t): b.pressed.emit(); return true
+	print("no button ",t,ic); return false
+func _wr(k: String, v: String) -> void: var f := FileAccess.open("/tmp/dztel/"+k,FileAccess.WRITE); f.store_string(v); f.close()
+func _rd(k: String) -> String: return FileAccess.get_file_as_string("/tmp/dztel/"+k) if FileAccess.file_exists("/tmp/dztel/"+k) else ""
+func _all(k: String, s := 60.0) -> bool: return await _wall(func(): return range(5).all(func(i): return _rd(k+str(i)) != ""),s)
+func t_tel5() -> void:
+	var id := OS.get_environment("ID").to_int(); var NM := ["Yacine","Nour","Karim","Lina","Omar"]; G.s.name = NM[id]; pre = "tel%d_"%id; Phone.d = Phone.blank(); Phone.num = 0; Phone._drop(); Phone._wait = 0.1; ok(await _wall(func(): return Phone.up,40),"phone %d is on the network"%id); if not Phone.up: return
+	_wr("num"+str(id),str(Phone.num)); ok(await _all("num",60),"all five are there")
+	var U := range(5).map(func(i): return _rd("num"+str(i)).to_int()); var q := {}; for n in U: q[n] = 1
+	ok(q.size() == 5,"five different numbers"); for i in 5: if i != id: Phone.add(U[i],NM[i],true)
+	await M.play(); ok(M.scr == "game","playing in "+G.REG[G.region].n[2]); _wr("play"+str(id),"1"); ok(await _all("play"),"all are playing"); await _wall(func(): return false,0.8)
+	if id == 0: M.phone(); _tap("groups"); _tap("مكالمة أو مجموعة جديدة"); M.tel.draft.gname = "WHSTO Crew"; for i in range(1,5): _tap(NM[i])
+	if id == 0: await get_tree().process_frame; await get_tree().process_frame; _tap("ابدأ المكالمة الآن")
+	else: ok(await _wall(func(): return is_instance_valid(M.tel.bell),60),"it rings"); if Phone.ring.is_empty(): return
+	if id == 1: await shot("ring")
+	if id > 0: ok(str(Phone.ring.title) == "WHSTO Crew","with the name of the group"); _tap("answer")
+	ok(await _wall(func(): return Phone.call.get("m",[]).filter(func(m): return m.s == "in").size() == 5,25),"five are in the call"); if id == 0: M.tel.open("call"); await _wall(func(): return false,0.4); await shot("call"); M.tel.close()
+	_wr("in"+str(id),"1"); await _all("in"); Voice.set_process(false); Phone.tap = {}; H.inp.gas = 0.5; var km0: float = G.s.km # everybody drives while speaking in turn
+	for rd in 10:
+		var i := rd%5; await _wall(func(): return fmod(Time.get_unix_time_from_system(),10.0) >= i*2.0 and fmod(Time.get_unix_time_from_system(),10.0) < i*2.0+0.6,11)
+		if i == id: await _tone(300.0+100.0*id,1.3)
+		if rd == 2 and id == 1: P.begin("delivery")
+		if rd == 2 and id == 2: M.citymap()
+		if rd == 2 and id == 3: M.openshop("show")
+		if rd == 2 and id == 4: M._travel(8)
+	await _wall(func(): return not M.busy and M.scr != "loading",25); await _wall(func(): return false,1.2); P = M.P; H = M.hud; var good := 0
+	for i in 5: if i != id: var f := _pitch(Phone.tap.get(U[i],[])); good += 1 if absf(f-(300+100*i)) < 25 else 0; print("  hears ",NM[i]," at %.0f Hz (sent %d), %.1f s"%[f,300+100*i,Phone.tap.get(U[i],[]).size()/12000.0])
+	ok(good == 4,"hears the four others, each with their own voice"); ok(Phone.incall() and Phone.up,"still in the call: "+M.scr+", "+G.REG[G.region].n[2]); print("  scr ",M.scr," region ",G.region," drove %.0f m, ms %s secs %d players %d"%[(G.s.km-km0)*1000,P.ms,Phone.secs(),Phone.out.size()]); if id in [0,3]: await shot("busy")
+	_wr("heard"+str(id),"1"); ok(await _all("heard"),"all heard"); if id == 1: Phone._cut("net"); Phone._wait = 4.0; ok(is_instance_valid(M.tel.mini) or M.scr != "game","loss is shown"); ok(await _wall(func(): return Phone.up and Phone.lost == 0 and Phone.incall(),15),"back in the call by itself")
+	else: ok(await _wall(func(): return Phone.call.m.any(func(m): return m.s == "lost"),10),"loss of Nour is seen"); ok(await _wall(func(): return Phone.call.m.filter(func(m): return m.s == "in").size() == 5,15),"and the return")
+	_wr("back"+str(id),"1"); await _all("back"); Phone.tap = {}; if id == 2: Phone.set_mic(false); await _wall(func(): return false,0.6); await _tone(500,1.0)
+	else: await _wall(func(): return Phone.call.m.any(func(m): return int(m.n) == U[2] and not m.mic),6); await _wall(func(): return false,2.0); ok(not Phone.tap.has(U[2]),"a closed microphone is silent")
+	_wr("mute"+str(id),"1"); await _all("mute"); if id == 0: Phone.send({"t":"kick","num":U[4]}); await _wall(func(): return Phone.call.m.size() == 4,5); Phone.bye()
+	if id == 4: ok(await _wall(func(): return not Phone.incall(),6),"removed by the host")
+	elif id != 0: ok(await _wall(func(): return Phone.call.get("host",U[0]) != U[0],8),"new host after the first one left"); await _wall(func(): return false,0.5+id*0.4); Phone.bye()
+	ok(await _wall(func(): return not Phone.incall(),8),"call over"); ok(Phone.out.is_empty(),"no voice player left"); _wr("end"+str(id),"1"); await _all("end")
+	if id == 0: Phone.say(str(U[1]),"txt","نلتقي في واجهة البحر"); Phone.say(str(U[1]),"loc",M.tel.here()); Phone.block(U[3],"Lina",true); _wr("blocked","1"); await _wall(func(): return Phone.chat(str(U[1])).m.all(func(m): return int(m.s) == 3),12); ok(Phone.chat(str(U[1])).m.all(func(m): return int(m.s) == 3),"both messages were read")
+	if id == 1: ok(await _wall(func(): return Phone.unread() == 2,10),"two messages came"); M.tel.open("chat",str(U[0])); await _wall(func(): return false,0.5); await shot("chat")
+	if id == 3: await _wall(func(): return _rd("blocked") != "",15); await _wall(func(): return false,0.4); Phone.dial([U[0]]); ok(await _wall(func(): return Phone.d.log[0].get("why","") == "off",5),"blocked: cannot reach Yacine")
+	_wr("fin"+str(id),"1"); await _all("fin",15); ok(id != 0 or not Phone.d.log.any(func(e): return int(e.num) == U[3] and int(e.k) == 2),"the blocked call left no trace")
+func t_telui() -> void: # every app of the phone in pictures; language LG
+	Phone.d = Phone.blank(); Phone.num = 412345678; Phone.up = true; Phone._wait = 1e9; for e in [[523456789,"Nour",true,"on"],[634567891,"Karim",true,"busy"],[745678912,"Lina",false,"dnd"],[856789123,"Omar",false,"off"]]: Phone.d.con[str(e[0])] = {"n":e[1],"fr":e[2]}; Phone.pres[str(e[0])] = {"s":e[3],"name":e[1],"h":""}
+	var now := int(Time.get_unix_time_from_system()); Phone.d.log = [{"k":2,"num":523456789,"n":"Nour","at":now-300,"sec":0,"grp":false,"title":"","g":"","new":true},{"k":1,"num":634567891,"n":"Karim","at":now-4000,"sec":185,"grp":false,"title":"","g":""},{"k":0,"num":745678912,"n":"Lina","at":now-90000,"sec":2405,"grp":true,"title":"WHSTO Crew","g":""}]
+	Phone.d.grps = {"g1":{"g":{"id":"g1","name":"WHSTO Crew","own":412345678,"adm":[412345678],"m":[412345678,523456789,634567891],"inv":[745678912],"any":false,"rev":3,"nm":{}},"sig":""}}; Phone.glive = {"g1":{"id":"x","n":2}}; await M.play(); H.inp.gas = 0.4; await wait(1.5); H.inp.gas = 0.0
+	M.phone(); RenderingServer.render_loop_enabled = true; await M.tel.snap(); RenderingServer.render_loop_enabled = false; ok(Phone.d.shots.size() == 1,"picture taken"); var f: String = Phone.d.shots[0]; ok(FileAccess.get_file_as_bytes(Phone.DIR+"/"+f).size() < 60000,"small enough to send"); Phone.set_face(f); ok(str(Phone.d.pic).length() > 500 and str(Phone.d.pic).length() < 9000,"profile picture")
+	Phone.chat("523456789").m = [{"me":false,"id":"1","num":523456789,"n":"Nour","k":"txt","b":"واش راك؟ وين راك تسوق؟","at":now-200,"s":2},{"me":true,"id":"2","k":"txt","b":"في الكورنيش، تعال","at":now-150,"s":3},{"me":true,"id":"3","k":"img","f":f,"at":now-100,"s":2},{"me":false,"id":"4","num":523456789,"n":"Nour","k":"meet","b":{"r":1,"x":0.0,"y":0.0,"z":0.0,"n":"Oran","at":"10 min"},"at":now-60,"s":2}]; Phone.chat("523456789").un = 1; Phone._note("miss","مكالمة فائتة من Nour",{"q":"z"})
+	get_viewport().disable_3d = true # only the phone is looked at from here: pictures without the city are many times faster
+	var part := OS.get_environment("PRE"); M.tel.home(); await wait(0.3); await shot("a0"); for a in (M.tel.apps() if part == "p1_" else []): M.tel.go(a[0]); await get_tree().process_frame; await wait(0.3); await shot("a_"+a[0]); M.tel.back(); ok(M.tel.app == "home","back from "+a[0])
+	if part == "p1_": return
+	for e in [["chat","523456789"],["person",523456789],["group","g1"],["gnew",null],["meet","523456789"],["photo",f],["sendto",f]]: M.tel.go(e[0],e[1]); await wait(0.3); await shot("a_"+e[0]); M.tel.back()
+	for k in 3: M.tel.tabs.set = k; M.tel.go("settings"); await wait(0.3); await shot("a_set%d"%k); M.tel.back()
+	Phone.sock = null; Phone._on({"t":"call","id":"c","name":"WHSTO Crew","grp":true,"g":"","host":412345678,"open":true,"sec":75,"m":[{"n":412345678,"name":"Player DZ","h":"","s":"in","mic":true,"mut":false,"ix":0},{"n":523456789,"name":"Nour","h":"","s":"in","mic":true,"mut":false,"ix":1},{"n":634567891,"name":"Karim","h":"","s":"lost","mic":true,"mut":false,"ix":2},{"n":745678912,"name":"Lina","h":"","s":"ring","mic":false,"mut":false,"ix":3}]}); Phone.talk[523456789] = Time.get_ticks_msec()+60000; M.tel.go("call"); await wait(0.4); await shot("a_call"); M.tel.close(); ok(M.scr == "game" and P.active,"back in the game"); await wait(0.5); await shot("a_mini"); ok(is_instance_valid(M.tel.mini),"small window over the game"); Phone.ring = {"id":"r","num":634567891,"name":"Karim","h":"","grp":false,"title":"","n":1}; Phone.rang.emit(true); await wait(0.3); await shot("a_ring")
+func t_tel2() -> void: # two copies of the game: one calls the other (tools/tel2.sh)
+	var id := OS.get_environment("ID").to_int(); pre = "two%d_"%id; G.s.name = ["Yacine","Nour"][id]; Phone.d = Phone.blank(); Phone.num = 0; Phone._drop(); Phone._wait = 0.1
+	ok(await _wall(func(): return Phone.up,60),"phone is on the network"); if not Phone.up: return
+	_wr("num"+str(id),str(Phone.num)); await _wall(func(): return _rd("num"+str(1-id)) != "",60); var o := _rd("num"+str(1-id)).to_int(); await M.play(); _wr("play"+str(id),"1"); await _wall(func(): return _rd("play"+str(1-id)) != "",60)
+	if id == 0:
+		Phone.dial([o]); ok(await _wall(func(): return not Phone.incall() and Phone.d.log.size() == 1,20),"first call is over"); ok(str(Phone.d.log[0].get("why","")) == "no","it was refused: "+str(Phone.d.log[0].get("why","")))
+		Phone.dial([o]); ok(await _wall(func(): return Phone.call.get("m",[]).filter(func(m): return m.s == "in").size() == 2,20),"second call is answered"); M.tel.open("call"); await _wall(func(): return false,0.5); await shot("call"); M.tel.close()
+		Voice.set_process(false); await _tone(350,1.5); await _wall(func(): return _rd("heard") != "",15); Phone.bye(); ok(await _wall(func(): return not Phone.incall(),6),"ended by the caller"); ok(int(Phone.d.log[0].sec) >= 1,"length is in the log: %d s"%int(Phone.d.log[0].sec)); _wr("over","1")
+		await _wall(func(): return _rd("dnd") != "",15); Phone.dial([o]); await _wall(func(): return Phone.d.log.size() == 3 and not Phone.incall(),10); ok(str(Phone.d.log[0].get("why","")) == "dnd","do not disturb is told to the caller"); _wr("last","1")
+	else:
+		ok(await _wall(func(): return is_instance_valid(M.tel.bell),20),"it rings"); ok(str(Phone.ring.get("name","")) == "Yacine","name of the caller is shown"); Phone.refuse(); ok(await _wall(func(): return Phone.ring.is_empty(),5),"refused")
+		await _wall(func(): return not is_instance_valid(M.tel.bell),5); ok(await _wall(func(): return is_instance_valid(M.tel.bell) and not Phone.ring.is_empty(),30),"it rings again"); await shot("ring"); Phone.tap = {}; _tap("answer"); ok(await _wall(func(): return Phone.tap.get(o,[]).size() > 14000,30),"voice arrives"); await _wall(func(): return false,0.7); var f := _pitch(Phone.tap.get(o,[])); ok(absf(f-350) < 20,"it is the voice of the caller: %.0f Hz (sent 350)"%f); _wr("heard","1")
+		ok(await _wall(func(): return not Phone.incall(),10),"call ended on this side too"); await _wall(func(): return _rd("over") != "",10); Phone.d.set.dnd = true; Phone.push(); await _wall(func(): return false,1.0); _wr("dnd","1"); await _wall(func(): return _rd("last") != "",15); ok(not is_instance_valid(M.tel.bell) and Phone.ring.is_empty(),"no ringing with do not disturb"); print("log ",Phone.d.log.map(func(e): return [int(e.k),str(e.get("why","")),int(e.sec)]))

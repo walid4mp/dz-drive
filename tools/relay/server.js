@@ -1,14 +1,15 @@
 // DZ DRIVE room relay: players who know the room code exchange game packets through this server.
 // It keeps nothing on disk and never looks inside a packet; accounts (accounts.js) are offered only when DATABASE_URL is set. The sender's number is written here, so it cannot be forged.
-import http from 'node:http'; import crypto from 'node:crypto'; import { WebSocketServer } from 'ws'; import { accounts } from './accounts.js';
+import http from 'node:http'; import crypto from 'node:crypto'; import { WebSocketServer } from 'ws'; import { accounts } from './accounts.js'; import { phones } from './phone.js';
 const PORT = +process.env.PORT || 10000, VER = +process.env.GAME_VER || 10, MAXP = 8, MAXR = +process.env.MAX_ROOMS || 40;
-const PER_IP = +process.env.PER_IP || 16, MSGS = 400, BYTES = 160_000; // per player and second
+const PER_IP = +process.env.PER_IP || 24, MSGS = 400, BYTES = 160_000; // per player and second
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; const rooms = new Map(), ips = new Map(), bad = new Map();
 const ipOf = r => r.headers['cf-connecting-ip'] || r.socket.remoteAddress || '?';
 const code = () => { let c; do c = Array.from(crypto.randomBytes(6), b => ABC[b % ABC.length]).join(''); while (rooms.has(c)); return c; };
-const acc = accounts(ipOf);
-const srv = http.createServer((q, s) => { if (q.url.startsWith('/rpc/')) return acc.serve(q, s); const ok = q.url === '/' || q.url === '/health'; s.writeHead(ok ? 200 : 404, { 'content-type': 'application/json' }); s.end(ok ? JSON.stringify({ ok: true, game: 'DZ DRIVE', ver: VER, rooms: rooms.size, accounts: acc.state() }) : '{}'); });
-const wss = new WebSocketServer({ server: srv, path: '/room', maxPayload: 65536, perMessageDeflate: false });
+const acc = accounts(ipOf), tel = phones({ ipOf, acc, secret: process.env.PHONE_SECRET });
+const srv = http.createServer((q, s) => { if (q.url.startsWith('/rpc/')) return acc.serve(q, s); if (q.url === '/phone/ticket') return tel.http(q, s); const ok = q.url === '/' || q.url === '/health'; s.writeHead(ok ? 200 : 404, { 'content-type': 'application/json' }); s.end(ok ? JSON.stringify({ ok: true, game: 'DZ DRIVE', ver: VER, rooms: rooms.size, accounts: acc.state(), phone: tel.state(), phones: tel.count(), calls: tel.calls() }) : '{}'); });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 65536, perMessageDeflate: false });
+srv.on('upgrade', (q, k, h) => { k.on('error', () => {}); const p = q.url.split('?')[0]; if (p === '/phone') tel.upgrade(q, k, h); else if (p === '/room') wss.handleUpgrade(q, k, h, w => wss.emit('connection', w, q)); else k.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'); });
 const say = (w, o) => w.readyState === 1 && w.send(JSON.stringify(o));
 const no = (w, m) => { say(w, { t: 'err', m }); w.close(4000, m); };
 wss.on('connection', (w, q) => {
@@ -40,4 +41,4 @@ wss.on('connection', (w, q) => {
 setInterval(() => { for (const w of wss.clients) { if (w.live === false) { w.terminate(); continue; } w.live = false; w.ping(); } }, 25000);
 setInterval(() => bad.clear(), 60000);
 srv.listen(PORT, '0.0.0.0', () => console.log('relay on', PORT));
-process.on('SIGTERM', () => { for (const w of wss.clients) w.close(1012, 'restart'); srv.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });
+process.on('SIGTERM', () => { for (const w of wss.clients) w.close(1012, 'restart'); tel.close(); srv.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });

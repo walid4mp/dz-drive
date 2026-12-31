@@ -4,6 +4,7 @@
 |---|---|
 | scripts | `scripts/` |
 | multiplayer | `scripts/net.gd`, `scripts/voice.gd` |
+| phone | `scripts/phone.gd` (الاتصال والصوت والحفظ)، `scripts/phone_ui.gd` (الواجهة)، الخادم `tools/relay/phone.js` |
 | npcs | `scripts/crowd.gd`, `scripts/traffic.gd`, `scripts/police.gd`, `scripts/dialect.gd` |
 | vehicles / motorcycles | `veh/`, `scripts/car_vis.gd`, `scripts/car_open.gd` (الأبواب) |
 | characters / clothing / animations | `human/`, `scripts/human.gd` |
