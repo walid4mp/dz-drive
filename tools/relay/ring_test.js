@@ -1,0 +1,8 @@
+// a phone that rings and says nothing for 16 s must keep ringing; a member of a call that goes silent must be shown as lost. About 35 s
+import { spawn } from 'node:child_process'; import crypto from 'node:crypto'; import WebSocket from 'ws';
+const PORT = +process.env.TP || 18170, H = `127.0.0.1:${PORT}`, zz = ms => new Promise(r => setTimeout(r, ms)); let bad = 0; const ok = (c, t) => { console.log(c ? 'PASS' : 'FAIL', t); if (!c) bad++; };
+const s = spawn('node', ['server.js'], { env: { ...process.env, PORT, PHONE_SECRET: crypto.randomBytes(32).toString('hex') }, stdio: 'ignore' }); await zz(3500);
+const plug = async name => { let r; do { r = await (await fetch(`http://${H}/phone/ticket`, { method: 'POST', body: '{}' })).json(); if (r.err) await zz(700); } while (r.err === 'wait'); const u = { num: r.num, m: [] }, w = new WebSocket(`ws://${H}/phone?t=${r.ticket}`); await new Promise(f => w.on('open', f)); w.on('message', d => u.m.push(JSON.parse(d))); w.on('close', () => { u.shut = true; }); u.send = o => w.send(JSON.stringify(o)); u.send({ t: 'me', name, set: {}, block: [], con: [], pic: '', grps: [] }); await zz(100); return u; };
+const A = await plug('A'), B = await plug('B'); A.beat = setInterval(() => A.shut || A.send({ t: 'p' }), 4000); A.send({ t: 'call', to: [B.num] }); await zz(16000);
+const r = B.m.find(o => o.t === 'ring'); ok(r && !B.shut && !B.m.some(o => o.t === 'stop'), 'still rings after 16 s without a word'); B.send({ t: 'yes', id: r?.id }); await zz(300); ok(A.m.some(o => o.t === 'ev' && o.k === 'join'), 'and can be answered');
+await zz(14500); ok(A.m.some(o => o.t === 'ev' && o.k === 'lost') && !A.shut, 'a silent member is lost within 14 s'); s.kill(); console.log(bad ? 'END failed' : 'END all good'); process.exit(bad);
