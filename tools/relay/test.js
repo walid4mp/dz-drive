@@ -1,0 +1,14 @@
+import { spawn } from 'node:child_process'; import WebSocket from 'ws';
+const P = 18099, U = `ws://127.0.0.1:${P}/room?v=8`; const s = spawn('node', ['server.js'], { env: { ...process.env, PORT: P, PER_IP: 40 }, stdio: 'inherit' }); let bad = 0;
+const ok = (c, t) => { console.log(c ? 'PASS' : 'FAIL', t); if (!c) bad++; }; const zz = ms => new Promise(r => setTimeout(r, ms)); await zz(600);
+const open = u => new Promise(r => { const w = new WebSocket(u); w.t = []; w.b = []; w.on('message', (d, b) => { b ? w.b.push(d) : w.t.push(JSON.parse(d)); if (w.t.length === 1 && !b) r(w); }); w.on('close', c => { w.c = c; }); w.on('error', () => {}); });
+const pk = (to, mode, txt) => { const b = Buffer.alloc(6 + txt.length); b.writeInt32LE(to, 0); b[5] = mode; b.write(txt, 6); return b; };
+const h = await open(U), C = h.t[0].code; ok(h.t[0].id === 1 && /^[A-Z2-9]{6}$/.test(C), 'host gets a code'); const a = await open(`${U}&code=${C.toLowerCase()}`), b = await open(`${U}&code=${C}`); await zz(100);
+ok(a.t[0].ids.join() === '1' && b.t[0].ids.length === 2 && h.t.filter(x => x.t === 'in').length === 2, 'everyone is told who is there');
+a.send(pk(0, 2, 'all')); a.send(pk(1, 2, 'one')); a.send(pk(-1, 2, 'not host')); await zz(150); ok(h.b.length === 2 && b.b.length === 2, 'to all, to one, to all but one'); ok(h.b[0].readInt32LE(0) === a.t[0].id, 'the server writes the sender');
+ok((await open('ws://127.0.0.1:' + P + '/room?v=7')).t[0].m === 'version', 'old version refused'); ok((await open(U + '&code=ZZZZZZ')).t[0].m === 'none', 'unknown code refused');
+const more = []; for (let k = 0; k < 5; k++) more.push(await open(`${U}&code=${C}`)); ok((await open(`${U}&code=${C}`)).t[0].m === 'full', 'ninth player refused');
+for (let k = 0; k < 13; k++) await open(U + '&code=ZZZZZZ'); ok((await open(U + '&code=ZZZZZZ')).t[0].m === 'slow', 'guessing codes is stopped');
+for (let k = 0; k < 2000; k++) b.send(pk(0, 0, 'x'.repeat(100))); await zz(400); ok(b.c === 4000, 'flood is cut'); ok(a.b.length < 500, 'and hardly reaches the others: ' + a.b.length);
+h.close(); await zz(200); ok(a.t.at(-1).t === 'end' && a.c === 4001, 'room ends with the host'); const j = await (await fetch(`http://127.0.0.1:${P}/health`)).json(); ok(j.ok && j.rooms === 0, 'health answers, no room left');
+s.kill(); process.exit(bad ? 1 : 0);

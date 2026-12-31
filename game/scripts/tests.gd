@@ -138,17 +138,30 @@ func t_mission() -> void: # autopilot drives a mission on the real roads: MK=del
 		if t%1200 == 0: print("t",t/60," left ",P.dist_text()," st ",P.stage," tl %.0f v %.0f"%[P.tleft,P.vel.length()]," d %.0f end %.0f rs %d ridx %d/%d on %s yaw %.1f"%[Vector2(P.pos.x-P.target.x,P.pos.z-P.target.z).length(),P.route[-1].distance_to(Vector2(P.target.x,P.target.z)) if P.route.size() else -1.0,P.route.size(),P.ridx,P.rpath.size(),P.W.on_road(P.pos.x,P.pos.z),P.yaw])
 	print("MISSION ",k," t=",t/60," coins+",G.s.coins-c0," ",M.scr," place ",P.place," resets ",un); ok(M.scr == "result" and G.s.coins > c0,k)
 
+func _open() -> bool: # NETCODE=file: over the relay, the code goes through that file; otherwise the local network
+	if not OS.has_environment("NETCODE"): return Net.host()
+	Net.net_host(); await _until(func(): return Net.ok() or not Net.active,20); if not Net.ok(): return false
+	var f := FileAccess.open(OS.get_environment("NETCODE"),FileAccess.WRITE); f.store_string(Net.online().code); f.close(); return true
+func _enter() -> void:
+	if not OS.has_environment("NETCODE"): Net.join("127.0.0.1"); return
+	await _until(func(): return FileAccess.file_exists(OS.get_environment("NETCODE")),40); print("code ",FileAccess.get_file_as_string(OS.get_environment("NETCODE"))); Net.net_join(FileAccess.get_file_as_string(OS.get_environment("NETCODE")))
+func t_netui() -> void: # the screen, wrong code, server not there
+	M.multi(); await wait(0.5); await shot("multi"); M._netjoin("ZZZZZZ"); await _until(func(): return not Net.active,15); ok(Net.why == "none","unknown code: "+Net.why); await wait(0.2); await shot("wrong")
+	await M._nethost(); await wait(1.0); ok(Net.hosting and Net.ok() and M.scr == "game" and Net.online().code.length() == 6,"room opened from the button"); M.pause(); await shot("code"); Net.leave()
+	Net.base = "ws://127.0.0.1:9"; Net.net_join("ABCDEF"); await wait(3.0); ok(Net.active and not Net.ok(),"keeps trying while the server wakes up"); Net.leave(); ok(not Net.active,"can be cancelled")
 func t_lana() -> void: # host: starts first, waits for the guest, answers its ride request
-	await M.play(); ok(Net.host(),"room opened"); Net.set_region(int(G.s.region)); var got := []; Net.event.connect(func(id,k,v): got.append(k); print("host got ",k," ",v)); for k in 60*20: if Net.peers.size() == 0: await get_tree().physics_frame
+	await M.play(); ok(await _open(),"room opened"); Net.set_region(int(G.s.region)); var got := []; Net.event.connect(func(id,k,v): got.append(k); print("host got ",k," ",v)); for k in 60*20: if Net.peers.size() == 0: await get_tree().physics_frame
 	ok(Net.peers.size() == 1,"guest is here"); if Net.peers.is_empty(): return
 	var id: int = Net.peers.keys()[0]; clear_road(); await wait(3.0); ok(P.remotes.has(id),"guest visible in the world")
 	for k in 60*12: if not "ask" in got: await get_tree().physics_frame
 	ok("ask" in got,"ride request arrived"); P.accept(id); for k in 60*6: if not P.seats.any(func(s): return s != null and s.k == "peer" ): await get_tree().physics_frame
 	print("seats ",P.seats); H.inp.gas = 0.7; await wait(4.0); H.inp.gas = 0; P.look = Vector2(2.6,0); P.look_t = 3.0; await shot("lanhost"); print("host moved, v %.0f"%P.vel.length()); var pk := PackedVector2Array(); for k in 44100/2: var f := sin(TAU*440*k/44100.0)*0.4; pk.append(Vector2(f,f))
-	Voice.mode = 2; Voice.feed(pk,44100.0); await wait(6.0); print("voice sent ",Voice.sent," mode ",Voice.mode," chan ",Voice.chan); var fl := false; for k in 60*9: await get_tree().physics_frame; if P.remotes.has(id) and P.remotes[id].hum.hid == "flag" and P.remotes[id].hum.held: fl = true
+	Voice.mode = 2; Voice.feed(pk,44100.0); await wait(6.0); print("voice sent ",Voice.sent," mode ",Voice.mode," chan ",Voice.chan); var fl := false; var k9 := 0
+	while k9 < 60*30 and not (fl and P.gear.clouds.size() > 0) and Net.peers.size() > 0:
+		k9 += 1; await get_tree().physics_frame; if P.remotes.has(id) and P.remotes[id].hum.hid == "flag" and P.remotes[id].hum.held: fl = true
 	ok(fl,"guest's flag is seen in the hand"); ok(P.gear.clouds.size() > 0,"guest's smoke arrives"); print("host end peers ",Net.peers.size())
 func t_lanb() -> void: # guest
-	await wait(4.0); var js := []; Net.joined.connect(func(r): js.append(r)); Net.join("127.0.0.1"); for k in 60*8: if js.is_empty(): await get_tree().physics_frame
+	await wait(4.0); var js := []; Net.joined.connect(func(r): js.append(r)); await _enter(); for k in 60*8: if js.is_empty(): await get_tree().physics_frame
 	ok(js.size() == 1 and js[0] == int(G.s.region),"joined the host's region"); if js.is_empty(): return
 	if M.scr != "game": await M.play()
 	for k in 60*8: if P.remotes.is_empty(): await get_tree().physics_frame
@@ -710,7 +723,7 @@ func _until(f: Callable, s: float) -> bool:
 		await get_tree().physics_frame
 	return false
 func t_wka() -> void: # host: owner of a company; sees the truck, trailer and cargo of the guest, hands over a contract, gets the share
-	await M.play(); G.s.co = {}; Company.create("HOST TRANS",2,3); G.s.owner = false; var cash := int(G.s.co.cash); ok(Net.host(),"room opened"); Net.set_region(int(G.s.region)); await _until(func(): return Net.peers.size() > 0 and Net.peers.values()[0].has("info"),30); ok(Net.peers.size() == 1,"guest is here"); if Net.peers.is_empty(): return
+	await M.play(); G.s.co = {}; Company.create("HOST TRANS",2,3); G.s.owner = false; var cash := int(G.s.co.cash); ok(await _open(),"room opened"); Net.set_region(int(G.s.region)); await _until(func(): return Net.peers.size() > 0 and Net.peers.values()[0].has("info"),30); ok(Net.peers.size() == 1,"guest is here"); if Net.peers.is_empty(): return
 	var id: int = Net.peers.keys()[0]; var A: Dictionary = P.W.depots.L.filter(func(s): return s.k == "cargo")[0]; var B: Dictionary = P.W.depots.L.filter(func(s): return s.k == "cargo")[1]
 	var cc: Array = [0]; Net.comm.connect(func(a): cc[0] = int(a[0]); print("commission ",a)); Net.set_convoy(1); Net.send(id,"conv",0); await wait(1.0); Net.send(id,"hire",0); await wait(1.0)
 	Net.offer(id,P.jobs.contract("food","tbox",{"w":P.W.id,"id":A.id},{"w":P.W.id,"id":B.id},P.jobs.road_km(A.road,B.road),9000.0,false,2)); P.driving = true; P.place_car(P.W.depots.yard(A).to_g(Vector3(20,0,-12)) if P.W.depots.yard(A) else A.road,A.yaw); await P.W.warm(P.pos); P.place_car(P.W.depots.yard(A).to_g(Vector3(20,0,-12)),A.yaw)
@@ -718,7 +731,7 @@ func t_wka() -> void: # host: owner of a company; sees the truck, trailer and ca
 	if P.remotes.has(id) and P.remotes[id].has("tl"): var t: Trailer = P.remotes[id].tl; var c: CarVis = P.remotes[id].car; print("hitch gap %.2f"%t.global_position.distance_to(c.global_transform*Vector3(0,0,c.spec.hitch))); clear_road(); P.cammode = 0; P.look = Vector2(0.3,0.1); P.look_t = 9; await wait(0.4); await shot("host"); ok(await _until(func(): return int(P.remotes[id].st14 if P.remotes[id].has("st14") else Net.peers[id].st[14])&1 == 1,15),"left indicator arrives")
 	ok(await _until(func(): return cc[0] > 0,190),"company share arrives after the delivery"); ok(int(G.s.co.cash) == cash+cc[0],"company account +%d"%cc[0]); print("staff ",G.s.co.staff); await wait(8.0)
 func t_wkb() -> void: # guest: accepts, signs, delivers by driving a simulated way, then tries to cheat
-	await wait(4.0); G.s.co = {}; var js := []; Net.joined.connect(func(r): js.append(r)); Net.join("127.0.0.1"); await _until(func(): return js.size() > 0,10); ok(js.size() == 1,"joined"); if js.is_empty(): return
+	await wait(4.0); G.s.co = {}; var js := []; Net.joined.connect(func(r): js.append(r)); await _enter(); await _until(func(): return js.size() > 0,10); ok(js.size() == 1,"joined"); if js.is_empty(): return
 	if M.scr != "game": await M.play()
 	var yes := func(k: String): var id2: int = Net.peers.keys()[0]; M._yes(Control.new(),k,id2)
 	var got := []; P.ask.connect(func(k,_i,_t): got.append(k)); ok(await _until(func(): return "conv" in got,12),"convoy invitation"); yes.call("conv"); ok(await _until(func(): return "hire" in got,12),"job offer"); yes.call("hire"); ok(G.s.emp.get("name","") == "HOST TRANS","works for "+str(G.s.emp.get("name")))
@@ -730,13 +743,13 @@ func t_wkb() -> void: # guest: accepts, signs, delivers by driving a simulated w
 	M.resume(); await wait(1.0); var fk := J.contract("food","tbox",{"w":"oran","id":A.id},{"w":"algiers","id":"a_oued"},418.0,18000.0,false,1); Net.register(fk); await wait(0.5); fk.cond = 100.0; fk.pay = 9999999; var r: Array = await Net.claim(fk,9999999); print("forged pay -> ",r); ok(r[0] == 0,"forged amount refused"); Net.register(fk); fk.pay = Jobs.fee("food","tbox",418.0,18000.0,false); Net.register(fk); await wait(0.5); r = await Net.claim(fk,int(fk.pay)); print("not driven -> ",r); ok(r[0] == 0,"trip that was not driven is refused")
 	r = await Net.claim(c,99999); print("second claim -> ",r); ok(r[0] == 0,"same delivery cannot be paid twice")
 func t_wpa() -> void: # host drives a bus with a real friend and passengers aboard and leaves the city; the friend travels along
-	await M.play(); ok(Net.host(),"room opened"); Net.set_region(int(G.s.region)); await _until(func(): return Net.peers.size() > 0 and Net.peers.values()[0].has("info"),30); if Net.peers.is_empty(): ok(false,"guest is here"); return
+	await M.play(); ok(await _open(),"room opened"); Net.set_region(int(G.s.region)); await _until(func(): return Net.peers.size() > 0 and Net.peers.values()[0].has("info"),30); if Net.peers.is_empty(): ok(false,"guest is here"); return
 	var id: int = Net.peers.keys()[0]; var A: Dictionary = P.W.depots.L.filter(func(s): return s.k == "bus")[1]; await _at(A); P.jobs.bus.take(P.jobs.bus._job("int",{"w":P.W.id,"id":A.id},{"w":"dz","id":"b_Tlemcen"},143.0,[],BusLine.LONG),A); await wait(1.0)
 	for k in 9: var p: Dictionary = P.jobs.bus._person(700+k); P.car.body.add_child(p.h); p.seat = P.jobs.bus._seat(); p.st = "sit"; P.jobs.bus.px.append(p); P.jobs.bus._place(p)
 	G.s.job.st = 2; P.jobs.bus._keep(); P.car.op.group(-1,true); await wait(5.0); P.accept(id); ok(P.seats.any(func(s): return s != null and s.k == "peer"),"friend has a seat in the bus"); await wait(14.0); P.car.op.group(-1,false); await wait(1.0)
 	var g: Array = P.W.gates()[0]; print("travel to ",g[1]); M._ingame = true; await M._travel(g[1]); P = M.P; H = M.hud; ok(P.W.id == "dz","host is on the country roads"); ok(await _until(func(): return M.P.seats.any(func(s): return s != null and s.k == "peer"),45),"friend is still in the bus after the journey"); print("passengers ",M.P.jobs.bus.px.size()," peers ",Net.peers.keys()," pas ",Net.pas," drv ",M.P.driving," seats ",M.P.seats.slice(0,4)); await wait(18.0)
 func t_wpb() -> void:
-	await wait(4.0); var js := []; Net.joined.connect(func(r): js.append(r)); Net.join("127.0.0.1"); await _until(func(): return js.size() > 0,10); ok(js.size() == 1,"joined"); if js.is_empty(): return
+	await wait(4.0); var js := []; Net.joined.connect(func(r): js.append(r)); await _enter(); await _until(func(): return js.size() > 0,10); ok(js.size() == 1,"joined"); if js.is_empty(): return
 	if M.scr != "game": await M.play()
 	await _until(func(): return P.remotes.size() == 1,10); var id: int = Net.peers.keys()[0]; P.toggle_car(); await wait(0.5); P.asked[id] = Time.get_ticks_msec()+30000; ok(await _until(func(): return P.seat > 0,35),"sits in the bus, seat"); print("seat ",P.seat," bus ",Net.peers[id].info[1]); ok(P.remotes[id].px.size() >= 8,"sees %d other passengers"%P.remotes[id].px.size()); ok(int(Net.peers[id].st[14])&4 != 0,"door is open on this side too"); P.look = Vector2(2.4,0.05); P.look_t = 9; await wait(0.5); await shot("inbus")
 	ok(await _until(func(): return M.P != null and is_instance_valid(M.P) and M.P.W.id == "dz",70),"travels along with the driver"); P = M.P; H = M.hud; ok(await _until(func(): return M.P.seat > 0,45),"seated again"); print("peers ",Net.peers.keys()," reg ",G.region," st ",Net.peers.values().map(func(e): return e.st)); await wait(2.0); await shot("after"); ok(M.P.remotes.has(id) and M.P.remotes[id].car.visible,"bus visible on the country road")
@@ -837,13 +850,13 @@ func t_far() -> void: # travel to another city and back, on foot and in the car,
 	ok(await M.teleport(bk,true),"back to Oran on foot"); P = M.P; H = M.hud; ok(G.region == W0 and not P.driving,"on foot in Oran"); ok(P.me_pos().distance_to(p0) < 120,"%d m from where it started"%int(P.me_pos().distance_to(p0))); await _safe("foot"); ok(P.pos.distance_to(P.hp) < 60,"car parked near, %d m"%int(P.pos.distance_to(P.hp))); await wait(1.0); await shot("back")
 	print("END far")
 func t_tpa() -> void: # host: judges the guest's travel, sees it arrive, then invites it; the host itself is never moved
-	await M.play(); ok(Net.host(),"room opened"); Net.set_region(int(G.s.region)); ok(await _until(func(): return Net.peers.size() > 0 and Net.peers.values()[0].has("info"),40),"guest is here"); if Net.peers.is_empty(): return
+	await M.play(); ok(await _open(),"room opened"); Net.set_region(int(G.s.region)); ok(await _until(func(): return Net.peers.size() > 0 and Net.peers.values()[0].has("info"),40),"guest is here"); if Net.peers.is_empty(): return
 	var id: int = Net.peers.keys()[0]; var p0: Vector3 = P.pos; var ch: Dictionary = P.plc.L.filter(func(e): return e.n[1] == "Chteibo")[0]
 	ok(await _until(func(): return Net.peers.has(id) and Net.peers[id].st.size() == 15 and Net.peers[id].st[0].distance_to(ch.p) < 300.0 if Net.peers[id].st.size() > 0 and Net.peers[id].st[0] is Vector3 else Vector2(Net.peers[id].st[0]-ch.p.x,Net.peers[id].st[2]-ch.p.z).length() < 300.0 if Net.peers[id].st.size() == 15 else false,45),"guest seen in Chteibo"); ok(P.pos.distance_to(p0) < 3,"host did not move")
 	print("judge: chased ",Net.tp_judge(id,1,Vector3(1e9,0,0))," outside ",Net.tp_judge(id,1,Vector3(9e6,0,0))," nan ",Net.tp_judge(id,1,Vector3(NAN,0,0))," sea ",Net.tp_judge(id,1,Vector3(-3000,0,-9000))," region ",Net.tp_judge(id,55,p0)); Net.rec[id] = {"x":1}; ok(Net.tp_judge(id,1,p0) == 1,"refused with a contract"); Net.rec.erase(id)
 	await wait(4.0); M.maps = MapScreen.new(M); var hn: Dictionary = P.plc.L.filter(func(e): return e.n[1] == "Haï Nedjma")[0]; Net.send(id,"meet",[1.0,hn.p.x,hn.p.z]); ok(await _until(func(): return Net.peers.has(id) and Net.peers[id].st.size() == 15 and int(Net.peers[id].st[9])&4,30),"police flag of the guest arrives"); ok(Net.tp_judge(id,1,p0) == 2,"refused while police are after the guest"); await wait(9.0); print("END tpa")
 func t_tpb() -> void: # guest: asks the host, travels, is refused twice, accepts the invitation
-	await wait(6.0); await M.play(); Net.join("127.0.0.1"); ok(await _until(func(): return Net.ok() and Net.peers.size() > 0,30),"joined"); await wait(3.0); var ch: Dictionary = P.plc.L.filter(func(e): return e.n[1] == "Chteibo")[0]
+	await wait(6.0); await M.play(); await _enter(); ok(await _until(func(): return Net.ok() and Net.peers.size() > 0,30),"joined"); await wait(3.0); var ch: Dictionary = P.plc.L.filter(func(e): return e.n[1] == "Chteibo")[0]
 	Teleport.last = -100000; ok(await M.teleport(ch),"host agrees, travelled"); await _safe("car"); await wait(3.5); var no: String = await Net.tp_ask(1,Vector3(9e6,0,0)); ok(no != "","outside the map: "+no); no = await Net.tp_ask(1,Vector3(-3000,0,-9000)); ok(no != "","in the sea: "+no)
 	ok(await _until(func(): return P.meet.size() > 0,40),"invitation arrived"); var e: Dictionary = P.meet.values()[0] if P.meet.size() > 0 else {}; print(e.get("n")); await shot("invite"); Teleport.last = -100000; await wait(3.0); ok(await M.teleport(e),"went to the friend's place"); await _safe("car"); for q in 40: P.police.heat = 3.0; await wait(0.25)
 	print("heat ",P.police.heat," END tpb")

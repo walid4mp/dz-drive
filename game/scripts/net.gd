@@ -1,5 +1,5 @@
 extends Node
-# LAN rooms: ENet for state, UDP broadcast for discovery.
+# Rooms: on the same Wi-Fi (ENet, UDP broadcast for discovery) or over the internet with a code (RelayPeer).
 const PORT := 27015; const DPORT := 27016; const VER := 8
 var peers := {}   # id -> {info:Array, st:Array, t:msec}
 var active := false; var hosting := false; var rooms := {}; var udp: PacketPeerUDP; var tick := 0.0
@@ -22,9 +22,23 @@ func host() -> bool:
 func join(ip: String) -> bool:
 	leave(); var p := ENetMultiplayerPeer.new(); if p.create_client(ip,PORT) != OK: return false
 	multiplayer.multiplayer_peer = p; active = true; return true
+# the address of the relay is in data/online.json; empty = online rooms are not offered
+var base := ""; var far := {}
+func online() -> RelayPeer: return multiplayer.multiplayer_peer as RelayPeer
+func relay() -> String:
+	if base == "": var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/online.json")); base = OS.get_environment("DZ_RELAY") if OS.has_environment("DZ_RELAY") else str(d.get("relay","")) if d is Dictionary else ""
+	return base
+func net_host() -> bool: return _net("")
+func net_join(c: String) -> bool: return _net(c.strip_edges().to_upper())
+func _net(c: String) -> bool:
+	leave(); if relay() == "" or c != "" and c.length() != 6: return false
+	var p := RelayPeer.new(); if not p.start(relay(),VER,c): return false
+	multiplayer.multiplayer_peer = p; active = true; hosting = c == ""; why = ""; return true
+var why := "" # reason of the last failure: none, full, version, busy, slow, server, lost, end
 func leave() -> void:
+	if online(): why = online().why; online().close()
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer: multiplayer.multiplayer_peer.close()
-	multiplayer.multiplayer_peer = null; active = false; hosting = false; peers.clear(); rec.clear(); way.clear(); cv = 0; last = []; stop_search()
+	multiplayer.multiplayer_peer = null; active = false; hosting = false; peers.clear(); rec.clear(); way.clear(); far.clear(); cv = 0; last = []; stop_search()
 func search() -> void: stop_search(); rooms.clear(); udp = PacketPeerUDP.new(); if udp.bind(DPORT) != OK: udp = null
 func stop_search() -> void: if udp: udp.close(); udp = null
 func ip() -> String:
@@ -41,7 +55,11 @@ func _process(dt: float) -> void:
 			if d is Dictionary and d.get("g") == "dzdrive": rooms[a] = {"n":str(d.get("n","?")).left(16),"r":clampi(int(d.get("r",0)),0,7),"p":int(d.get("p",1)),"t":Time.get_ticks_msec()}
 		for a in rooms.keys(): if Time.get_ticks_msec()-rooms[a].t > 4000: rooms.erase(a)
 func ok() -> bool: return active and multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
-func send_state(st: Array) -> void: if ok() and peers.size() > 0: _state.rpc(st)
+func send_state(st: Array) -> void: if ok() and peers.size() > 0: _send(st)
+func _send(st: Array) -> void:
+	if online() == null: _state.rpc(st); return
+	var n := Time.get_ticks_msec() # over the internet: ten a second to friends close by, two a second to the others
+	for id in peers: var o: Array = peers[id].st; var cl: bool = o.size() == 15 and int(o[12]) == int(st[12]) and o[0].distance_to(st[0]) < 900.0; if n-int(far.get(id,0)) >= (95 if cl else 480): far[id] = n; _state.rpc_id(id,st)
 func push_info() -> void: if ok(): _info.rpc(my_info())
 func say(i: int) -> void: if ok(): _say.rpc(i); said.emit(G.s.name,i)
 func set_region(_r: int) -> void: pass # everyone may be in another city now; newcomers are told the host's in _greet, passengers and the convoy follow by the event "go"
