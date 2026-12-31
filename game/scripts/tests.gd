@@ -3,7 +3,7 @@ extends Node
 var M; var P; var H; const D := "/tmp/claude-0/s/467002195843/scratchpad/s_"; var pre := ""
 func shot(n: String) -> void:
 	RenderingServer.render_loop_enabled = true; for q in 4: await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_jpg(D+pre+n+".jpg",0.92); RenderingServer.render_loop_enabled = false
+	get_viewport().get_texture().get_image().save_jpg(D+pre+n+".jpg",0.97 if pre.begins_with("site") else 0.92); RenderingServer.render_loop_enabled = false
 func wait(s: float) -> void: for k in int(s*60): await get_tree().physics_frame
 func ok(c: bool, t: String) -> void: print("PASS " if c else "FAIL ",t)
 func hot(car: String) -> void: G.s.car = car; P.refresh(); P.place_car(P.W.spawn,P.W.spawn_yaw)
@@ -1019,3 +1019,16 @@ func t_tel2() -> void: # two copies of the game: one calls the other (tools/tel2
 		ok(await _wall(func(): return is_instance_valid(M.tel.bell),20),"it rings"); ok(str(Phone.ring.get("name","")) == "Yacine","name of the caller is shown"); Phone.refuse(); ok(await _wall(func(): return Phone.ring.is_empty(),5),"refused")
 		await _wall(func(): return not is_instance_valid(M.tel.bell),5); ok(await _wall(func(): return is_instance_valid(M.tel.bell) and not Phone.ring.is_empty(),30),"it rings again"); await shot("ring"); Phone.tap = {}; _tap("answer"); ok(await _wall(func(): return Phone.tap.get(o,[]).size() > 14000,30),"voice arrives"); await _wall(func(): return false,0.7); var f := _pitch(Phone.tap.get(o,[])); ok(absf(f-350) < 20,"it is the voice of the caller: %.0f Hz (sent 350)"%f); _wr("heard","1")
 		ok(await _wall(func(): return not Phone.incall(),10),"call ended on this side too"); await _wall(func(): return _rd("over") != "",10); Phone.d.set.dnd = true; Phone.push(); await _wall(func(): return false,1.0); _wr("dnd","1"); await _wall(func(): return _rd("last") != "",15); ok(not is_instance_valid(M.tel.bell) and Phone.ring.is_empty(),"no ringing with do not disturb"); print("log ",Phone.d.log.map(func(e): return [int(e.k),str(e.get("why","")),int(e.sec)]))
+func t_site() -> void: # pictures for the web page: LG=0..2; RG=1 city and screens, RG=8 the motorway
+	pre = "site%s_%d_"%[OS.get_environment("LG"),G.region]; G.s.q = 3; G.s.name = "Yacine"; G.s.tod = 1; hot("corniche")
+	if G.region == 8:
+		await M.play(); var W: Motorway = P.W; for q in [["m1",0.075,7.7],["m2",0.30,3.5],["m3",0.50,7.7],["m4",0.87,3.5]]:
+			P.place_car(W.at(q[1]*W.M,q[2]),W.yaw_at(q[1]*W.M)); W.tick(P.pos); P.sky.t = W.hour(); P.sky.last = -1.0; P.sky.tick(0.0); for t in P.traffic: P.tr.spawn(t,true)
+			P.vel = P.fwd(P.yaw)*30.0; H.inp.gas = 1.0; await wait(1.4); await shot(q[0])
+		return
+	M.home(); await wait(0.5); await shot("home"); M.garage(); G.s.fav = ["bahdja","corniche","fennec","djurdjura","sahra"]; M.gfil = G.KINDS.size(); M.sel = 13; M._garage(); await wait(0.4); await shot("garage"); if OS.get_environment("ONLY") != "": return
+	await M.play(); H.inp.gas = 0.8; await wait(2.2); await shot("drive"); M.citymap(); await wait(0.4); await shot("map"); M.resume(); H.inp.gas = 0.0
+	Phone.d = Phone.blank(); Phone.num = 412345678; Phone.up = true; Phone._wait = 1e9; for e in [[523456789,"Nour","on"],[634567891,"Karim","on"],[745678912,"Lina","on"],[856789123,"Omar","on"]]: Phone.d.con[str(e[0])] = {"n":e[1],"fr":true}; Phone.pres[str(e[0])] = {"s":e[2],"name":e[1],"h":""}
+	M.phone(); await wait(0.6); await shot("phone")
+	Phone._on({"t":"call","id":"c","name":"WHSTO Crew","grp":true,"g":"","host":412345678,"open":true,"sec":75,"m":[{"n":412345678,"name":"Yacine","h":"","s":"in","mic":true,"mut":false,"ix":0},{"n":523456789,"name":"Nour","h":"","s":"in","mic":true,"mut":false,"ix":1},{"n":634567891,"name":"Karim","h":"","s":"in","mic":true,"mut":false,"ix":2},{"n":745678912,"name":"Lina","h":"","s":"in","mic":true,"mut":false,"ix":3},{"n":856789123,"name":"Omar","h":"","s":"in","mic":true,"mut":false,"ix":4}]}); Phone.talk[523456789] = Time.get_ticks_msec()+60000; M.tel.go("call"); await wait(0.4); await shot("call"); M.tel.close(); Phone.call = {}
+	H.visible = false; P.set_physics_process(false); var r := Vector3(-P.fwd(P.yaw).z,0,P.fwd(P.yaw).x); await _cam(P.pos+P.fwd(P.yaw)*5.6-r*2.6+Vector3.UP*1.1,P.pos+Vector3.UP*0.8,"hero"); await _cam(P.pos+P.fwd(P.yaw)*5.6+r*2.6+Vector3.UP*1.5,P.pos+Vector3.UP*0.8,"hero2")
