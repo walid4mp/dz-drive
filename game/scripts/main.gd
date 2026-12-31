@@ -1,5 +1,5 @@
 extends Node
-var W: World; var P: Play; var hud: Hud; var ui: Control; var cur: Control; var L: CanvasLayer; var scr := ""; var busy := false; var room: Node3D; var stage: Node3D; var showcar: CarVis; var showme: Human; var work := Work.new(self); var sel := 0; var tab := 0; var spin := 0.0; var toastl: PanelContainer
+var W: World; var P: Play; var hud: Hud; var ui: Control; var cur: Control; var L: CanvasLayer; var scr := ""; var busy := false; var room: Node3D; var stage: Node3D; var showcar: CarVis; var showme: Human; var work := Work.new(self); var acc := Account.new(self); var sel := 0; var tab := 0; var spin := 0.0; var toastl: PanelContainer
 func _ready() -> void:
 	L = CanvasLayer.new(); L.layer = 5; add_child(L); ui = Control.new(); ui.set_anchors_preset(Control.PRESET_FULL_RECT); ui.theme = UI.theme(); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; L.add_child(ui); get_tree().quit_on_go_back = false
 	Net.event.connect(func(id,k,v): if P: P.on_net(id,k,v)); Net.gm = self; Net.joined.connect(func(r): _join_region(r); await get_tree().create_timer(2.5).timeout; if not G.s.job.is_empty(): Net.register(G.s.job)); Net.contract.connect(func(id,c): work.task(id,c)); Net.comm.connect(func(a): Company.commission(a); toast(str(a[1])+"  +"+G.money(int(a[0])))); Net.failed.connect(func(): _nfail("connfail")); Net.ended.connect(func(): _nfail("lost")); await _load(G.region); splash()
@@ -399,6 +399,7 @@ func profile() -> void:
 	for q in [["dist","%.1f km"%G.s.km],["mdone",str(int(G.s.mdone))],["races",str(int(G.s.races))],["wins",str(int(G.s.wins))],["speed","%d %s"%[int(G.s.vmax),G.t("kmh")]],["cities","%d / 7"%G.s.cities.size()]]: var h := UI.hb(); h.add_child(UI.label(G.t(q[0]),22,false,Color(0.82,0.9,1))); h.add_child(UI.spacer()); h.add_child(UI.label(q[1],24,true)); v.add_child(h)
 	row.add_child(p); var p2 := UI.panel(); p2.custom_minimum_size = Vector2(520,0); var w := UI.vb(10); p2.add_child(w); w.add_child(UI.label(G.t("ach"),26,true,UI.YEL)); for q in G.achievements(): var h := UI.hb(14); h.add_child(UI.Ico.new("trophy" if q[1] else "lock",42,UI.YEL if q[1] else Color(0.45,0.5,0.6))); h.add_child(UI.label(G.t(q[0]),23,q[1],Color.WHITE if q[1] else Color(0.65,0.7,0.8))); w.add_child(h)
 	row.add_child(p2); UI.put(c,row,[0.5,0,0.5,0],[-530,100,530,500])
+	if Cloud.on(): UI.put(c,UI.btn(G.tr3(["الحساب والأصدقاء وحفظ التقدم","Compte, amis et sauvegarde","Account, friends and cloud save"]),UI.BLU,acc.open,"users",Vector2(520,54),21),[0.5,1,0.5,1],[-260,-76,260,-22])
 var stab := 0
 func settings(ing := false) -> void:
 	scr = "settings"; var c := frame(G.t("settings"),"gear",(func(): G.save(); pause()) if ing else (func(): G.save(); home()),0.6); var p := UI.panel(); var v := UI.vb(9); p.add_child(v); var W2 := 520.0
@@ -432,6 +433,7 @@ func phone() -> void:
 	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; var w := UI.vb(8); w.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(w); v.add_child(sc); var B2 := func(t: String, col: Color, cb: Callable, ic := "") -> Button: return UI.btn(t,col,cb,ic,Vector2(196,44),15,0.0)
 	if ptab == 0:
 		var ids := Net.peers.keys().filter(func(i): return Net.peers[i].has("info"))
+		if Cloud.has(): for f in Cloud.st.friends: if f.on: w.add_child(acc.card(f,true))
 		if ids.is_empty(): var l := UI.label(G.t("nofriends"),19,false,Color(0.8,0.88,1)); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 560; w.add_child(l)
 		for id in ids:
 			var d := 0.0; if P.remotes.has(id): d = P.remotes[id].tag.position.distance_to(P.me_pos())
@@ -502,6 +504,7 @@ func multi() -> void:
 		v.add_child(UI.label(G.tr3(["عبر الإنترنت","Par internet","Over the internet"]),24,true,UI.YEL)); v.add_child(UI.btn(G.tr3(["إنشاء غرفة برمز","Créer un salon avec code","Open a room with a code"]),UI.GRN,_nethost,"users",Vector2(440,56),24)); var h0 := UI.hb(10); v.add_child(h0); var ce := _edit(h0,"ABC234",260); ce.max_length = 6; h0.add_child(UI.btn(G.t("join"),UI.BLU,func(): _netjoin(ce.text),"",Vector2(165,50),21))
 	var t := UI.label(G.t("lan"),20,Net.relay() != "",Color(0.85,0.92,1)); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(t); v.add_child(UI.btn(G.t("host"),UI.PUR,func(): if Net.host(): play(); toast(G.t("youraddr")+": "+Net.ip()),"users",Vector2(440,56),24))
 	var h := UI.hb(10); var ne := _edit(h,"192.168.1.5",260); ne.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL; h.add_child(UI.btn(G.t("join"),UI.BLU,func(): _join(ne.text.strip_edges()),"",Vector2(165,50),21)); v.add_child(h); v.add_child(UI.label(G.t("youraddr")+": "+Net.ip(),18,true,UI.YEL))
+	if Cloud.on(): v.add_child(UI.btn(G.tr3(["الأصدقاء والدعوات","Amis et invitations","Friends and invitations"]),UI.YEL,acc.open,"users",Vector2(440,50),22))
 	if Net.relay() == "": var nt := UI.label(G.t("online_note"),16,false,Color(0.7,0.76,0.88)); nt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(nt)
 	row.add_child(p)
 	var p2 := UI.panel(); p2.custom_minimum_size = Vector2(560,420); var w := UI.vb(10); p2.add_child(w); w.add_child(UI.label(G.t("rooms"),26,true,UI.YEL)); var list := UI.vb(10); w.add_child(list); row.add_child(p2); UI.put(c,row,[0.5,0,0.5,0],[-530,104,530,530]); var sig := "?"

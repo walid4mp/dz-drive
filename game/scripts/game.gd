@@ -121,7 +121,7 @@ const REG := [
  {"id":"sahara","n":["تمنراست والصحراء","Tamanrasset, Sahara","Tamanrasset, Sahara"],"ll":[5.53,22.79],"d":["الكثبان والهقار والواحات","Dunes, Hoggar et oasis","Dunes, Hoggar and oases"]},
  {"id":"dz","n":["الطرق السريعة بين الولايات","Autoroutes entre wilayas","Highways between wilayas"],"ll":[2.6,35.4],"d":["53 ولاية مرتبطة بطرق حقيقية المسار، المسافات مصغّرة 10 مرات","53 wilayas reliées, vrais tracés, distances divisées par 10","53 wilayas linked by real routes, distances cut to 1/10"]}]
 var from := 1; var race_seed := 0
-var s := {}
+var s := {}; var dirty := false # not yet copied to the account
 var region := 0; var pending := ""; var toast := ""
 var music: AudioStreamPlayer; var pool := []
 func defaults() -> Dictionary:
@@ -130,11 +130,14 @@ func _ready() -> void:
 	s = defaults()
 	if FileAccess.file_exists(SAVE):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-		if d is Dictionary: for k in d: if s.has(k): s[k] = d[k]
+		if d is Dictionary: take(d)
 	unlock(); region = clampi(int(s.region),0,7); day_check()
 	music = AudioStreamPlayer.new(); var st: AudioStreamWAV = load("res://snd/music.wav"); st.loop_mode = AudioStreamWAV.LOOP_FORWARD; st.loop_end = int(st.get_length()*st.mix_rate); music.stream = st; add_child(music); music.play(); vol()
 	for k in 5: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
 	apply_q()
+func take(d: Dictionary) -> void: # a stored progress, from this phone or from the account
+	for k in d: if s.has(k): s[k] = d[k]
+	unlock(); day_check(); if not s.own.has(s.car) or not CARS.any(func(c): return c.id == s.car): s.car = "nour" # a vehicle of a newer version
 func unlock() -> void: # test period: everything is free, the former price stays visible
 	if FREE: for k in CARS.size(): var c: Dictionary = CARS[k]; if not s.own.has(c.id): s.own[c.id] = {"c":c.col,"w":int(c.get("w",k%4)),"s":0,"p":0}
 	for k in s.own:
@@ -150,7 +153,7 @@ func day_check() -> void:
 	if s.day != d: s.day = d; s.dk = 0.0; s.dm = 0; s.dc = []; s.dcl = []
 func save() -> void:
 	var f := FileAccess.open(SAVE,FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(s))
+	if f: f.store_string(JSON.stringify(s)); dirty = true
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_CLOSE_REQUEST: save()
 func t(k: String) -> String: return TX[k][int(s.lang)] if TX.has(k) else k
