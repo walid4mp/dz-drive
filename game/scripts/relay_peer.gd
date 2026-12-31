@@ -14,6 +14,7 @@ func _poll() -> void:
 		if stt == CONNECTION_DISCONNECTED: return
 	if id == 0 and Time.get_ticks_msec()-t0 > 100000: why = "server"; ws.close(); stt = CONNECTION_DISCONNECTED; return
 	if ws.get_ready_state() == WebSocketPeer.STATE_CLOSED:
+		if why == "" and ws.get_close_code() in [4000,4001]: why = ws.get_close_reason() # the reason also comes with the closing itself
 		if id == 0 and why == "" and Time.get_ticks_msec()-t0 < 90000 and tries < 8: # a sleeping free server needs about a minute to wake up
 			if Time.get_ticks_msec()-t0 > tries*4000: _dial()
 			return
