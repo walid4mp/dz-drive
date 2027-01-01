@@ -2,7 +2,7 @@ class_name CarOpen extends Node3D
 # Doors, bonnet and boot that really open. Built the first time something opens, gone from the picture when all is shut.
 var car: CarVis; var amt := PackedFloat32Array([0,0,0,0,0,0,0]); var want := PackedFloat32Array([0,0,0,0,0,0,0]); var tm := PackedFloat32Array([0,0,0,0,0,0,0]); var pan := []; var shell := []; var keep := []; var bay: Node3D; var built := false; var on := false; var main: MeshInstance3D
 static var SH := {}
-const PICK := ["sahra","hilux","ranger"]; const MID := ["f8","hura","p911"] # pickups have a bed instead of a boot; these carry the engine behind the seats
+const PICK := ["sahra","hilux","ranger","pkpick"]; const MID := ["f8","hura","p911","c911","pksport","concept"] # pickups have a bed instead of a boot; these carry the engine behind the seats
 static func variant(s: Shader) -> Shader: # the same look, plus the panel cut and dark inner faces
 	if SH.has(s): return SH[s]
 	var c := s.code; var i := c.find("shader_type spatial;")+20; if not "cull_disabled" in c: c = c.insert(i,"\nrender_mode cull_disabled;")

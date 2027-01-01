@@ -16,6 +16,6 @@ func _init() -> void:
 			var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_TEX_UV] = u; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix; im.add_surface(Mesh.PRIMITIVE_TRIANGLES,a,[],{},null,str(s),Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if OS.has_environment("CMP") else 0); log += " %d"%nt
 		im.generate_lods(60,25,[])
 		for s in im.get_surface_count(): log += " |"; for l in im.get_surface_lod_count(s): log += " %d"%(im.get_surface_lod_indices(s,l).size()/3)
-		if f.contains("golf.") or f.contains("wh_0"): print(f,log)
+		if f.contains("a5") or f.contains("wh_0"): print(f,log)
 		ResourceSaver.save(im.get_mesh(),"res://veh/"+f.get_basename()+".res",ResourceSaver.FLAG_COMPRESS)
 	quit()

@@ -1032,6 +1032,18 @@ func t_site() -> void: # pictures for the web page: LG=0..2; RG=1 city and scree
 	M.phone(); await wait(0.6); await shot("phone")
 	Phone._on({"t":"call","id":"c","name":"WHSTO Crew","grp":true,"g":"","host":412345678,"open":true,"sec":75,"m":[{"n":412345678,"name":"Yacine","h":"","s":"in","mic":true,"mut":false,"ix":0},{"n":523456789,"name":"Nour","h":"","s":"in","mic":true,"mut":false,"ix":1},{"n":634567891,"name":"Karim","h":"","s":"in","mic":true,"mut":false,"ix":2},{"n":745678912,"name":"Lina","h":"","s":"in","mic":true,"mut":false,"ix":3},{"n":856789123,"name":"Omar","h":"","s":"in","mic":true,"mut":false,"ix":4}]}); Phone.talk[523456789] = Time.get_ticks_msec()+60000; M.tel.go("call"); await wait(0.4); await shot("call"); M.tel.close(); Phone.call = {}
 	H.visible = false; P.set_physics_process(false); var r := Vector3(-P.fwd(P.yaw).z,0,P.fwd(P.yaw).x); await _cam(P.pos+P.fwd(P.yaw)*5.6-r*2.6+Vector3.UP*1.1,P.pos+Vector3.UP*0.8,"hero"); await _cam(P.pos+P.fwd(P.yaw)*5.6+r*2.6+Vector3.UP*1.5,P.pos+Vector3.UP*0.8,"hero2")
+func t_cred() -> void: # the credits page, and the imported cars in the garage
+	M.stab = 1; M.settings(); await shot("set"); M.credits(false); await wait(0.1); await shot("cred"); G.s.own.erase("e46"); G.load_game() if G.has_method("load_game") else null
+	for id in ["e46","etron"]: M.sel = G.CARS.find(G.car(id)); M.gfil = -1; M._garage(); await wait(0.3); await shot("g_"+id)
+func t_ext() -> void: # needs --fixed-fps: nothing is drawn while waiting, only the last frames before each picture. Pictures of the imported cars in daylight: IDS=a,b,c  VIEW=side views too
+	hot("nour"); await M.play(); var W = P.W; RenderingServer.render_loop_enabled = false; await wait(0.5); P.set_process(false); P.set_physics_process(false); M.hud.visible = false
+	var o: Vector3 = P.pos; var cam := Camera3D.new(); add_child(cam); cam.fov = 32; cam.current = true; P.visible = true; P.car.visible = false; var ids := OS.get_environment("IDS").split(",")
+	for id in ids:
+		var d: Dictionary = G.car(id); var c := CarVis.new(); W.add_child(c); c.setup(id,G.PAINT[int(d.col)],0); c.position = o; c.rotation.y = P.yaw; var f: Vector3 = P.fwd(P.yaw); var r: Vector3 = Vector3(-f.z,0,f.x)
+		if OS.has_environment("DOOR"): c.cabin(); for k in range(1,7): c.op.swing(k)
+		for v in [["f",f*5.6+r*3.4],["r",-f*5.6+r*3.4]]:
+			cam.global_position = o+v[1]+Vector3(0,1.5,0); cam.look_at(o+Vector3(0,0.62,0)); cam.current = true; await wait(0.9 if OS.has_environment("DOOR") else 0.05); RenderingServer.render_loop_enabled = true; await wait(0.05); await shot("x_"+id+"_"+v[0]); RenderingServer.render_loop_enabled = false
+		c.queue_free()
 func t_ref() -> void: # the reference picture: behind the car on a fast road. AT=lon,lat,heading in degrees (0 north, 90 east)  CAR  Q  SP=speed
 	G.s.q = int(OS.get_environment("Q")) if OS.get_environment("Q") != "" else 2; hot(OS.get_environment("CAR") if OS.get_environment("CAR") != "" else "golf7"); if OS.get_environment("CC") != "": G.s.own[G.s.car].c = int(OS.get_environment("CC")); P.refresh()
 	await M.play(); var W = P.W; var n := 0; if OS.get_environment("TOD") != "": G.s.tod = 1; P.sky.reset(); P.sky.t = float(OS.get_environment("TOD")); P.sky.last = -1.0; P.sky.tick(0.0)

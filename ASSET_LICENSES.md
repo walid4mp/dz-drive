@@ -122,5 +122,26 @@
 | `books/books.json` والأغلفة التسعة | نصوص ورسوم كُتبت للعبة، `tools/books.py` |
 | `books/kawn.png`, `books/poster.webp` | أيقونة تطبيق مكتبة الكون وملصقه، ملك صاحب المشروع WHSTO |
 
+## نماذج السيارات الجاهزة المضافة في 0.15.0
+حُوّلت بـ`tools/ext/` (تخفيف، فصل العجلات، تحويل الطلاء إلى لون يتغير). شعارات الشركات باقية على النماذج بطلب صاحب المشروع وسيغيّرها لاحقًا؛ ترخيص المجسم لا يمنح حق الشعار، فيجب تغييرها قبل النشر التجاري.
+
+| المعرّف | العنوان | المؤلف | الترخيص | المصدر |
+|---|---|---|---|---|
+| `a5` | Audi A5 Sportback S Line - 2021 | Unn Interativa | CC BY 4.0 | https://sketchfab.com/3d-models/audi-a5-sportback-s-line-2021-aa9b8d495d324fa1adfe6eab519e21a9 |
+| `etron` | Audi e-Tron GT - made with Blender | gbarzu | CC BY 4.0 | https://sketchfab.com/3d-models/audi-e-tron-gt-made-with-blender-a48a8c4ac4474c47b8ddf5bba754db40 |
+| `e46` | BMW M3 E46 | Márcio Meireles (MMC Works) | CC BY 4.0 | https://sketchfab.com/3d-models/bmw-m3-e46-f1b00ff37d504629b10031da32bc7497 |
+| `e30` | [FREE] BMW M3 E30 | Martin Trafas | CC BY 4.0 | https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422 |
+| `c911` | (FREE) Porsche 911 Carrera 4S | Karol Miklas | CC BY-SA 4.0 | https://sketchfab.com/3d-models/free-porsche-911-carrera-4s-d01b254483794de3819786d93e0e1ebf |
+| `golf2` | Volkswagen Golf II | ARDmation | CC BY 4.0 | https://sketchfab.com/3d-models/volkswagen-golf-ii-740500f10bc94e7a91c2290e445fcb39 |
+| `jdm99` | JDM Sport '99 - Low Poly model | Daniel Zhabotinsky | CC BY 4.0 | https://sketchfab.com/3d-models/jdm-sport-99-low-poly-model-6dd4ae19c454414d9eed2bc524515d78 |
+| `kiri86` | Kiri '86 - Low poly model | Daniel Zhabotinsky | CC BY 4.0 | https://sketchfab.com/3d-models/kiri-86-low-poly-model-5c17c582ef9549798f694b660feea42a |
+| `v240` | Volvo 240 styled sedan car downloadable | Libau Media | CC BY 4.0 | https://sketchfab.com/3d-models/volvo-240-styled-sedan-car-downloadable-66697669831b47cea7874fc8c4544e74 |
+| `gsedan` | Generic Sedan Car | Márcio Meireles | CC BY 4.0 | https://sketchfab.com/3d-models/generic-sedan-car-58c33766470d46e7b2aed542650494e5 |
+| `pk*` | Generic passenger car pack (10 cars) | Comrade1280 | CC BY 4.0 | https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5 |
+| `concept` | Car Concept | Eric Chadwick, DGG | CC BY 4.0 | github.com/KhronosGroup/glTF-Sample-Assets |
+
+- **بورش 911 (CC BY-SA 4.0):** النسخة المعدّلة `veh/car_c911.res` و`veh/wh_c911.res` و`tex/car_c911.png` منشورة هنا بالترخيص نفسه.
+- **رُفضت:** نماذج BMW M8 ملفاتها مسماة CSR2 (منسوخة من لعبة تجارية) ورفوع مشابهة.
+
 ## العلامات التجارية
-أسماء المركبات (Renault وFerrari وLamborghini وKawasaki وDucati وغيرها) ملك لأصحابها، وترخيص المجسم لا يمنح حق الاسم أو التصميم. لا توجد شعارات في اللعبة. قبل النشر التجاري خذ إذن الشركات، أو اجعل `REAL = false` في `scripts/game.gd` لتظهر أسماء مخترعة.
+أسماء المركبات (Renault وFerrari وLamborghini وKawasaki وDucati وغيرها) ملك لأصحابها، وترخيص المجسم لا يمنح حق الاسم أو التصميم. السيارات المصنوعة للمشروع بلا شعارات، والنماذج الجاهزة المذكورة أعلاه تحمل شعاراتها. قبل النشر التجاري خذ إذن الشركات، أو اجعل `REAL = false` في `scripts/game.gd` لتظهر أسماء مخترعة.

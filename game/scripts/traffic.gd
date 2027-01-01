@@ -1,7 +1,7 @@
 class_name Traffic extends Node3D
 # BOT drivers on the shared road network: lanes, traffic lights, honking, waiting, overtaking a parked player
 var P: Play; var W: World; var rng := RandomNumberGenerator.new(); var near := PackedInt32Array(); var fl: FleetTrucks; var nt := 0.0; var np := Vector3(1e9,0,0)
-const IDS := ["symbol","atlas","taxi","scooter","hilux","hino","clio","urbain","logan","actros","p301","golf7","boxer","vespa","picanto","isuzu","taxi","inter","clio4","symbol","p208","liberty","ranger","accent"]
+const IDS := ["symbol","atlas","taxi","scooter","hilux","hino","clio","urbain","logan","actros","p301","golf7","boxer","vespa","picanto","isuzu","taxi","inter","clio4","symbol","p208","liberty","ranger","accent","pksedan","golf2","pkhatch","pkvan","pkcompact","pkwagon","pksuv","pkcoupe"]
 func setup(p: Play) -> void:
 	P = p; W = p.W; rng.randomize()
 	var mw := W is Motorway; var F: Array = W.fleet() if mw else IDS

@@ -1,0 +1,119 @@
+{
+ "cars": [
+  [
+   "Audi A5 Sportback S Line - 2021",
+   "Unn Interativa",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/audi-a5-sportback-s-line-2021-aa9b8d495d324fa1adfe6eab519e21a9"
+  ],
+  [
+   "Audi e-Tron GT - made with Blender",
+   "gbarzu",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/audi-e-tron-gt-made-with-blender-a48a8c4ac4474c47b8ddf5bba754db40"
+  ],
+  [
+   "BMW M3 E46",
+   "Márcio Meireles (MMC Works)",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/bmw-m3-e46-f1b00ff37d504629b10031da32bc7497"
+  ],
+  [
+   "[FREE] BMW M3 E30",
+   "Martin Trafas",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422"
+  ],
+  [
+   "(FREE) Porsche 911 Carrera 4S",
+   "Karol Miklas",
+   "CC BY-SA 4.0",
+   "https://sketchfab.com/3d-models/free-porsche-911-carrera-4s-d01b254483794de3819786d93e0e1ebf"
+  ],
+  [
+   "Volkswagen Golf II",
+   "ARDmation",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/volkswagen-golf-ii-740500f10bc94e7a91c2290e445fcb39"
+  ],
+  [
+   "JDM Sport '99 - Low Poly model",
+   "Daniel Zhabotinsky",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/jdm-sport-99-low-poly-model-6dd4ae19c454414d9eed2bc524515d78"
+  ],
+  [
+   "Kiri '86 - Low poly model",
+   "Daniel Zhabotinsky",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/kiri-86-low-poly-model-5c17c582ef9549798f694b660feea42a"
+  ],
+  [
+   "Volvo 240 styled sedan car downloadable",
+   "Libau Media",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/volvo-240-styled-sedan-car-downloadable-66697669831b47cea7874fc8c4544e74"
+  ],
+  [
+   "Generic Sedan Car",
+   "Márcio Meireles",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/generic-sedan-car-58c33766470d46e7b2aed542650494e5"
+  ],
+  [
+   "Generic passenger car pack (10 cars)",
+   "Comrade1280",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5"
+  ],
+  [
+   "Car Concept",
+   "Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH",
+   "CC BY 4.0",
+   "https://github.com/KhronosGroup/glTF-Sample-Assets"
+  ]
+ ],
+ "note": [
+  "عُدّلت النماذج للهاتف: تخفيف المضلعات وفصل العجلات والأبواب وألوان الطلاء. الأسماء والشعارات ملك لأصحابها، ولا توجد صلة رسمية بهم.",
+  "Modèles adaptés au mobile : maillage allégé, roues et portes séparées, peinture. Noms et logos appartiennent à leurs propriétaires, sans lien officiel.",
+  "Models adapted for phones: lighter meshes, separate wheels and doors, paint. Names and logos belong to their owners; no official link."
+ ],
+ "more": [
+  [
+   "Map data: © OpenStreetMap contributors, Overture Maps Foundation, Google Open Buildings",
+   "",
+   "ODbL / CC BY 4.0",
+   ""
+  ],
+  [
+   "People and clothes",
+   "MakeHuman community",
+   "CC0",
+   ""
+  ],
+  [
+   "Ground textures",
+   "Poly Haven",
+   "CC0",
+   "https://polyhaven.com"
+  ],
+  [
+   "Street furniture",
+   "Kenney",
+   "CC0",
+   "https://kenney.nl"
+  ],
+  [
+   "Cairo font",
+   "Mohamed Gaber",
+   "OFL 1.1",
+   ""
+  ],
+  [
+   "Godot Engine",
+   "Juan Linietsky, Ariel Manzur and contributors",
+   "MIT",
+   "https://godotengine.org/license"
+  ]
+ ]
+}

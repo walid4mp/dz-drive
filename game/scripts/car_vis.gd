@@ -10,14 +10,20 @@ static var studio := false
 static func env() -> Texture2D: return load("res://tex/env_studio.jpg" if studio else "res://tex/env_city.jpg")
 static func set_studio(on: bool) -> void: # swaps what every shiny surface mirrors
 	studio = on
+	for n in MT: if str(n).begins_with("wm_"): MT[n].set_shader_parameter("env",env())
 	for n in ["glass","trim"]: shmat(n).set_shader_parameter("env",env())
 static func shmat(n: String) -> ShaderMaterial:
 	if not MT.has(n): var m := ShaderMaterial.new(); m.shader = load("res://shaders/"+n+".gdshader"); m.set_shader_parameter("env",env()); MT[n] = m
 	return MT[n]
 func _part(n: String, par: Node3D) -> MeshInstance3D:
 	var i := MeshInstance3D.new(); i.mesh = res(n); par.add_child(i); i.lod_bias = 0.8
-	for s in i.mesh.get_surface_count(): i.set_surface_override_material(s,[mat,shmat("glass"),shmat("trim"),lamp][int(i.mesh.surface_get_name(s))])
+	var b := wmat() if n.begins_with("wh_") and spec.has("tex") else mat
+	for s in i.mesh.get_surface_count(): i.set_surface_override_material(s,[b,shmat("glass"),shmat("trim"),lamp,b][int(i.mesh.surface_get_name(s))])
 	return i
+func wmat() -> ShaderMaterial: # textured wheels of the imported models, one material per model
+	var k := "wm_"+id
+	if not MT.has(k): var m := ShaderMaterial.new(); m.shader = load("res://shaders/paint.gdshader"); m.set_shader_parameter("car",0.0); m.set_shader_parameter("env",env()); m.set_shader_parameter("tex_on",1.0); m.set_shader_parameter("tx",load("res://tex/car_%s.png"%id)); MT[k] = m
+	return MT[k]
 static func shadow_mat() -> StandardMaterial3D:
 	if not MT.has("sh"):
 		var g := GradientTexture2D.new(); g.width = 64; g.height = 64; g.fill = GradientTexture2D.FILL_SQUARE; g.fill_from = Vector2(0.5,0.5); g.fill_to = Vector2(0.5,0.0); var r := Gradient.new(); r.colors = PackedColorArray([Color(0,0,0,0.80),Color(0,0,0,0.72),Color(0,0,0,0)]); r.offsets = PackedFloat32Array([0,0.55,1]); g.gradient = r
@@ -29,6 +35,7 @@ func setup(pid: String, col: Color, wheel := 0, stripe := 0, plate := 0) -> CarV
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/paint.gdshader"); lamp = ShaderMaterial.new(); lamp.shader = load("res://shaders/lamp.gdshader")
 	mat.set_shader_parameter("env",env()); lamp.set_shader_parameter("env",env())
 	mat.set_shader_parameter("car",0.0 if bike or heavy else 1.0)
+	if spec.has("tex"): for m in [mat,lamp]: m.set_shader_parameter("tex_on",1.0); m.set_shader_parameter("tx",load("res://tex/car_%s.png"%id))
 	if not bike: for k in ["d1","d2","d3","hood","boot","belt"]: mat.set_shader_parameter(k,spec[k])
 	mat.set_shader_parameter("hl",spec.L*0.5); mat.set_shader_parameter("hw",spec.W*0.5); paint(col,stripe); _part(("bike_" if bike else "car_")+id,body).set_meta("main",1)
 	var sh := MeshInstance3D.new(); var sq := PlaneMesh.new(); sq.size = Vector2(spec.W*(1.5 if bike else 1.16),spec.L*1.07); sh.mesh = sq; sh.material_override = shadow_mat(); sh.position.y = 0.025; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(sh)
@@ -37,8 +44,9 @@ func setup(pid: String, col: Color, wheel := 0, stripe := 0, plate := 0) -> CarV
 	for z in [spec.zf,spec.zr]:
 		if heavy: break
 		for s in [-1,1]:
-			var piv := Node3D.new(); piv.position = Vector3(s*(spec.W*0.5-0.135),spec.R,z); add_child(piv)
-			var w := _part("wh_%d"%wheel,piv); w.scale = Vector3(0.235,spec.R,spec.R)
+			var own: bool = wheel == 0 and spec.has("own"); var piv := Node3D.new(); piv.position = Vector3(s*(spec.tw if spec.has("tw") else spec.W*0.5-0.135),spec.R,z); add_child(piv)
+			var w := _part("wh_"+id if own else "wh_%d"%wheel,piv)
+			if not own: w.scale = Vector3(0.235,spec.R,spec.R)
 			if s < 0: piv.rotation.y = PI
 			wheels.append(piv)
 	for e in [-1,1]:
