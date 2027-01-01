@@ -146,10 +146,11 @@ func _drive(dt: float, frozen: bool) -> void:
 	var ty := int(tune[4]) if tune.size() > 4 else 0; var load := kg/(kg+75.0*pax)*eng.pull(vf)*rig.k_acc(); var hv := pow(1250.0/clampf(kg if not car.bike else 1250.0,700,2600),0.35); if tank <= 0.0 and G.s.fuelon: vm = minf(vm,11.0)
 	var bike := car.bike
 	var hb: bool = i.hand > 0.5; var db: bool = i.drift > 0.5 and not bike and not big; var dr: String = spec.get("dr","fwd"); burn = false; var wet: float = sky.rain*[1.0,1.1,1.7,0.35][ty]
+	_nitro(dt,i.nos > 0.5 and not frozen,thr,vf,air); var na := 1.0; if nos_on: vm *= 1.13; na = 1.75
 	if not air:
 		if thr > 0.3 and (brk > 0.3 or db and hb) and absf(vf) < 5.0 and not bike and not big and not frozen: burn = true; vf = move_toward(vf,0.0,5*dt); yaw -= st*(1.7 if dr != "fwd" else 0.7)*dt
 		else:
-			if thr > 0.05: vf += spec.a*load*thr*maxf(0.0,1.0-pow(maxf(vf,0)/(vm*rough),2.2))*dt*(1.0 if vf >= 0 else 2.2)*(0.80 if absf(slip) > 0.3 else 1.0)
+			if thr > 0.05: vf += spec.a*na*load*thr*maxf(0.0,1.0-pow(maxf(vf,0)/(vm*rough),2.2))*dt*(1.0 if vf >= 0 else 2.2)*(0.80 if absf(slip) > 0.3 else 1.0)
 			if brk > 0.05: vf = maxf(vf-spec.b*rig.k_brk()*(1.0-0.3*wet)*brk*dt,0.0) if vf > (0.6 if not big else 0.15) else maxf(vf-(5.5 if not big else 1.8)*brk*dt,-10.0 if not big else -4.0) if not rig.park else 0.0
 		if thr < 0.05 and brk < 0.05: vf = move_toward(vf,0.0,(1.6+absf(vf)*0.03)*dt*(1.0 if not big else 0.42))
 		if vf > vm*rough: vf = move_toward(vf,vm*rough,14*dt)
@@ -197,6 +198,19 @@ func _drive(dt: float, frozen: bool) -> void:
 	var sl := clampf((absf(vl)-2.2)/6,0,1)*(0.0 if air else 1.0); if burn: sl = 0.8
 	if hb and absf(vf) > 6: sl = maxf(sl,0.35)
 	skid.volume_db = linear_to_db(maxf(0.0001,G.s.sfx*sl*0.5))
+# nitrous oxide: a bottle of about five seconds. It fills by itself slowly, faster in a drift or a clean overtake, and at the pump
+var nos := 1.0; var nos_on := false; var nosp: AudioStreamPlayer
+func _tell(k: String, v) -> void: for id in Net.peers: Net.send(id,k,v)
+func can_nos() -> bool: return car != null and not car.heavy and spec.get("eng","") != "sc"
+func _nitro(dt: float, want: bool, thr: float, vf: float, air: bool) -> void:
+	var was := nos_on; nos_on = want and can_nos() and eon and thr > 0.3 and vf > 3.0 and not air and nos > (0.0 if was else 0.08)
+	if nos_on: nos = maxf(0.0,nos-dt/5.0); tank = maxf(0.0,tank-dt*0.06)
+	else: nos = minf(1.0,nos+dt*(1.0/50.0+(absf(slip)*0.14 if absf(slip) > 0.2 and absf(vf) > 6.5 else 0.0)))
+	if nos_on != was: car.jet(nos_on); _tell("nit",1 if nos_on else 0); if nos_on: G.snd("swish",0.8,0.7); shake = maxf(shake,0.12)
+	if nosp == null: nosp = AudioStreamPlayer.new(); nosp.stream = EngineSnd.loop("nos"); nosp.volume_db = -80; add_child(nosp)
+	if nos_on and not nosp.playing: nosp.play()
+	elif not nos_on and nosp.playing: nosp.stop()
+	nosp.volume_db = linear_to_db(maxf(0.0001,G.s.sfx*0.55))
 func _score(dt: float, air: bool) -> void:
 	var v := vel.length()
 	if absf(slip) > 0.2 and v > 6.5 and not air: dscore += absf(slip)*v*dt*14.0; dhold = 1.1
@@ -215,7 +229,7 @@ func at_pump() -> bool:
 	return false
 func refuel(depot := false) -> void:
 	if not at_pump() and not depot or not G.pay(int((100.0-tank)*0.9)): return
-	tank = 100.0; G.s.fuel[G.s.car] = 100.0; G.snd("gas",0.9); toast(G.t("filled")); G.save()
+	tank = 100.0; nos = 1.0; G.s.fuel[G.s.car] = 100.0; G.snd("gas",0.9); toast(G.t("filled")); G.save()
 func _wheelie(dt: float, hold: bool, thr: float, brk: float, vf: float, air: bool) -> void:
 	if wh < 0.0 or hold and brk > 0.3 and vf > 5.0 and wh < 0.15: _stoppie(dt,hold and brk > 0.3,vf,air); return
 	if hold and vf > 2.5 and thr > 0.2: wh += dt*(1.5+thr*0.9)*clampf(1.35-wh*0.75,0.25,1.2)
@@ -354,6 +368,7 @@ func on_net(id: int, k: String, v) -> void: # events between friends; the owner 
 		"help": revive()
 		"smoke": if v is Array and v.size() == 4 and Vector3(v[0],v[1],v[2]).distance_to(me_pos()) < 400: gear.smoke(Vector3(v[0],v[1],v[2]),int(v[3]))
 		"ball": if v is Array and v.size() == 6 and Vector3(v[0],v[1],v[2]).distance_to(me_pos()) < 160: gear.on_ball(v)
+		"nit": if v is int and remotes.has(id) and is_instance_valid(remotes[id].car): remotes[id].car.jet(v == 1)
 		"shot": if v is Array and v.size() == 4 and G.s.gear and remotes.has(id) and remotes[id].hum.visible and Vector3(v[0],v[1],v[2]).distance_to(remotes[id].hum.position) < 310: gear.on_shot(remotes[id].hum,v)
 		"splat": if v is Array and v.size() == 6 and G.s.gear: fx.paint(Vector3(v[0],v[1],v[2]),Vector3(v[3],v[4],v[5]).normalized(),{})
 		"conv": ask.emit("conv",id,nm+"  "+tr3x("يدعوك إلى قافلته","vous invite dans son convoi","invites you to a convoy"))
@@ -403,7 +418,7 @@ func _camera(dt: float) -> void:
 		if rig.tl and look_t < 0: dir = (dir*0.45+fwd(rig.tl.yaw)*0.55).normalized()
 		var ex := 0.0 if not big else (ln-4.6)*0.62+1.6; var ang := atan2(-dir.x,-dir.z)+look.x if cammode != 5 else look.x; var rate := 9.0+v*0.12; var dist := ((6.5 if cammode == 0 else 8.6)-(1.7 if car.bike else 0.0))+v*0.010-(v/rate if not big else v/rate*0.5)+ex*(1.0 if cammode == 0 else 1.25); var hh := H+(0.44 if cammode == 0 else 1.9)+look.y*(4.0+ex)+(ex*0.12 if big else 0.0); var ctr := Vector3(pos.x,cy,pos.z); if rig.tl: ctr -= f*3.0
 		var want := ctr-fwd(ang)*dist+Vector3.UP*hh
-		cpos = cpos.lerp(want,1-exp(-rate*dt)) if cpos.distance_to(want) < 30 else want; want = cpos; want.y = maxf(want.y,W.ground(want.x,want.z,want.y)+0.6); var aim := ctr+Vector3.UP*(H*(0.80 if not big else 0.55)+0.25)+fwd(ang)*3.2*(1.0 if cammode != 5 else 0.0); cam.look_at_from_position(want+jit,aim); cam.fov = lerpf(cam.fov,56+minf(v*0.20,16),1-exp(-4*dt))
+		cpos = cpos.lerp(want,1-exp(-rate*dt)) if cpos.distance_to(want) < 30 else want; want = cpos; want.y = maxf(want.y,W.ground(want.x,want.z,want.y)+0.6); var aim := ctr+Vector3.UP*(H*(0.80 if not big else 0.55)+0.25)+fwd(ang)*3.2*(1.0 if cammode != 5 else 0.0); cam.look_at_from_position(want+jit,aim); cam.fov = lerpf(cam.fov,56+minf(v*0.20,16)+(9.0 if nos_on else 0.0),1-exp(-4*dt))
 	elif gear.zoom: # binoculars
 		var e := hp+Vector3(0,1.62,0); var a := Vector3(-sin(look.x)*cos(look.y),-sin(look.y),-cos(look.x)*cos(look.y)); cam.look_at_from_position(e+a*0.4,e+a*5.0); cam.fov = 13.0; me.visible = false
 	else:

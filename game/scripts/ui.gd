@@ -93,6 +93,7 @@ static func ico(o: CanvasItem, n: String, p: Vector2, s: float, c: Color) -> voi
 		"truck": o.draw_rect(Rect2(p+Vector2(-0.95,-0.6)*s,Vector2(1.2,0.95)*s),c); _pg(o,[0.32,-0.25,0.68,-0.25,0.95,0.05,0.95,0.35,0.32,0.35],p,s,c.darkened(0.12)); for k in [-0.6,-0.2,0.62]: o.draw_circle(p+Vector2(k,0.48)*s,0.19*s,c)
 		"bus": o.draw_style_box(box(c,int(0.16*s)),Rect2(p+Vector2(-0.95,-0.55)*s,Vector2(1.9,1.0)*s)); for k in 4: o.draw_rect(Rect2(p+Vector2(-0.82+k*0.42,-0.4)*s,Vector2(0.34,0.36)*s),Color(0,0,0,0.5)); if k%2 == 0: o.draw_circle(p+Vector2(-0.5+k*0.5,0.52)*s,0.19*s,c)
 		"drop": _pg(o,[-0.14,-0.9,0.14,-0.9,0.14,0.2,-0.14,0.2],p,s,c); o.draw_circle(p+Vector2(0,0.45)*s,0.38*s,c)
+		"nos": o.draw_line(p+Vector2(-0.4,0.69)*s,p+Vector2(0.15,-0.26)*s,c,0.6*s,true); o.draw_circle(p+Vector2(-0.4,0.69)*s,0.3*s,c); o.draw_circle(p+Vector2(0.15,-0.26)*s,0.3*s,c); pl.call([0.2,-0.35,0.42,-0.73],0.2); pl.call([0.25,-0.85,0.72,-0.58],0.14)
 		"up": pl.call([-0.6,0.3,0,-0.35,0.6,0.3],0.28)
 		"down": pl.call([-0.6,-0.3,0,0.35,0.6,-0.3],0.28)
 		"shirt": _pg(o,[-0.35,-0.8,-0.95,-0.4,-0.7,0.05,-0.5,-0.08,-0.5,0.8,0.5,0.8,0.5,-0.08,0.7,0.05,0.95,-0.4,0.35,-0.8,0,-0.55],p,s,c)

@@ -262,12 +262,14 @@ func t_dna() -> void: # host: sees the guest's outfit, dance and shot
 		if h.hid == "rifle": wp = true
 		if shots[0] >= 2 and h.aim > 0: bow = true
 		if top and dn and wp and bow: break
-	ok(top,"the guest's tuxedo is seen"); ok(dn,"the guest's salsa is seen"); ok(wp,"the rifle is in the guest's hands"); ok(bow,"two shots arrive, the guest aims"); print("END dna")
+	var fl := false; for k in 60*14: await get_tree().physics_frame; if P.remotes.has(id) and not P.remotes[id].car.jets.is_empty() and P.remotes[id].car.jets[0].visible: fl = true; break
+	ok(fl,"the guest's nitrous flames are seen"); ok(top,"the guest's tuxedo is seen"); ok(dn,"the guest's salsa is seen"); ok(wp,"the rifle is in the guest's hands"); ok(bow,"two shots arrive, the guest aims"); print("END dna")
 func t_dnb() -> void: # guest
 	await wait(4.0); var js := []; Net.joined.connect(func(r): js.append(r)); G.s.look.f = 0; G.s.look.top = 21; await _enter(); for k in 60*8: if js.is_empty(): await get_tree().physics_frame
 	ok(js.size() == 1,"joined"); if M.scr != "game": await M.play()
 	for k in 60*8: if P.remotes.is_empty(): await get_tree().physics_frame
 	P.toggle_car(); await wait(1.0); P.dance("salsa"); await wait(5.0); P.emote = 0; await wait(0.5); G.s.items["rifle"] = 20; P.use("rifle"); await wait(2.0); for k in 3: P.gear.act(); await wait(2.2)
+	P.hp = P.pos+Vector3(1.5,0,0); P.item = ""; P.toggle_car(); await wait(2.0); P.eon = true; H.inp.gas = 1.0; P.nos = 1.0; await wait(1.5); H.inp.nos = 1.0; await wait(3.5); H.inp.nos = 0.0; H.inp.gas = 0.0
 	await wait(3.0); print("rounds left ",G.s.items["rifle"]," END dnb")
 func t_rpath() -> void:
 	await M.play(); var r: PackedVector3Array = P.W.race_path(); var mx := 0.0; for k in range(1,r.size()): var d := r[k].distance_to(r[k-1]); if d > 14: print(k," gap %.0f "%d,r[k-1],r[k])
@@ -1067,6 +1069,38 @@ func t_skins() -> void: # the new outfits, front and back, standing and walking
 	for s in 2:
 		for i in 50: for h in H: h.animate(1.0/60,1.5 if s == 1 else 0.0,0)
 		P.cam.look_at_from_position(base-fr*5.0+Vector3(0,1.5,0),base+Vector3(0,0.85,0)); P.cam.fov = 48; await shot("sk%d"%s); for h in H: h.rotation.y = P.hyaw+0.3
+func t_neo() -> void: # the glass screen: pictures in every state, no two buttons on top of each other, and the nitrous
+	G.s.coins = 125750; G.s.name = "WHSTO"; await M.play(); clear_road(); hot("m4x" if G.CARS.any(func(c): return c.id == "m4x") else "golfr"); await runway(); await wait(0.6); H.inp.gas = 1.0; await hold(3.0); await shot("drive"); lap("car")
+	var v0: float = P.vel.length(); var a := 0.0; var b := 0.0; P.nos = 0.0; await hold(1.5); a = P.vel.length()-v0; P.vel = P.vel.normalized()*v0; P.nos = 1.0; H.inp.nos = 1.0; await hold(0.8); await shot("nos"); ok(P.nos_on and H.B.has("nos"),"nitrous burns"); P.look = Vector2(0.5,-0.1); P.look_t = 1.0; await hold(0.05); await hold(0.7); b = P.vel.length()-v0; print("in 1.5 s: +%.1f without, +%.1f km/h with"%[a*3.6,b*3.6]); ok(b > a*1.25,"nitrous pushes harder")
+	for k in 60*6: await get_tree().physics_frame; if not P.nos_on: break
+	ok(not P.nos_on and P.nos < 0.1,"the bottle runs dry"); H.inp.nos = 0.0; var n0: float = P.nos; await hold(3.0); ok(P.nos > n0+0.04,"and fills again"); H.inp.gas = 0
+	H.layout(); ok(H.B.has("g3"),"gate on the screen"); H._tap("g3"); ok(P.man and P.eng.man,"a tap on a gear takes the manual box"); var g1: int = P.eng.gear; P.vel = P.fwd(P.yaw)*9.0; H._tap("g2"); ok(P.eng.gear == 2,"second gear by the gate (was %d)"%g1); P.vel = P.fwd(P.yaw)*30.0; H._tap("g1"); ok(P.eng.gear == 2,"first is refused at 108 km/h"); H._tap("box"); ok(not P.man and not P.eng.man,"the lever gives the automatic box back"); P.vel = Vector3.ZERO
+	H._tap("inl"); ok(P.rig.blink == 1,"left indicator on a car"); H._tap("haz"); await wait(0.1); await shot("stop"); lap("stopped"); H._tap("haz")
+	P.navn = "حي نجمة"; P.nav = true; await wait(0.4); await shot("nav"); P.nav = false
+	G.s.cm = 1; await wait(0.3); await shot("wheel"); lap("wheel"); G.s.cm = 0; P.toggle_car(); await wait(0.5); await shot("foot"); lap("foot"); P.toggle_car(); await wait(0.4)
+	for c in ["hino","naked","etron"]: if G.CARS.any(func(q): return q.id == c): hot(c); await wait(0.6); await shot("x_"+c); lap(c)
+	G.s.skin = 0; hot("golfr"); await wait(0.4); await shot("old"); ok(not H.nw and H.B.has("nos"),"the old look is still there")
+func t_neo2() -> void: # other screen shapes (--resolution), real touches, and what a picture of the screen costs
+	await M.play(); clear_road(); await wait(0.5); print("screen ",H.size); lap("car"); P.vel = Vector3.ZERO; await shot("car"); G.s.cm = 1; lap("wheel"); G.s.cm = 0
+	for n in ["gas","brake","left","right","drift","hand","nos"]:
+		H.layout(); _t(2,H.B[n][0],true); for k in 3: await get_tree().process_frame
+		var on: bool = n in H.touch.values(); _t(2,Vector2.ZERO,false); await get_tree().process_frame; ok(on,"touch "+n)
+	var d := [H.B.gas[0].distance_to(Vector2(H.size.x,H.size.y)),H.B.brake[0].distance_to(Vector2(0,H.size.y))]; print("gas is %d from the right corner, the screen is %d wide"%[d[0],H.size.x])
+func t_hudms() -> void: # time of the screen alone, both looks
+	await M.play(); clear_road(); await wait(0.3); RenderingServer.render_loop_enabled = true; get_tree().paused = true
+	for k in 2:
+		G.s.skin = k; for q in 3: H._process(0.016); await RenderingServer.frame_post_draw
+		var s := 0; for q in 40: var t0 := Time.get_ticks_usec(); H.layout(); s += Time.get_ticks_usec()-t0
+		var m := [0,0,0]; var a := func(): m[0] = Time.get_ticks_usec()
+		var b := func(): m[1] += Time.get_ticks_usec()-m[0]; m[2] += 1
+		H.over.draw.disconnect(H._paint); H.over.draw.connect(a); H.over.draw.connect(H._paint); H.over.draw.connect(b); for q in 30: H.over.queue_redraw(); await RenderingServer.frame_post_draw
+		H.over.draw.disconnect(a); H.over.draw.disconnect(b); print("look %d: layout %.2f ms, paint %.2f ms (%d)"%[k,s/40000.0,m[1]/1000.0/maxi(1,m[2]),m[2]])
+func lap(t: String) -> void: # two buttons must not share the same place, and none leaves the screen
+	H.layout(); var bad := []; var R := {}
+	for k in H.B: var h: Vector2 = H.neo.X[k] if H.neo.X.has(k) else Vector2.ONE*H.B[k][1]; R[k] = Rect2(H.B[k][0]-h,h*2)
+	for k in R: if not Rect2(Vector2.ZERO,H.size).encloses(R[k]): bad.append(k+" outside")
+	var K := R.keys(); for i in K.size(): for j in range(i+1,K.size()): if R[K[i]].grow(-2).intersects(R[K[j]].grow(-2)) and not (K[i].length() == 2 and K[i][0] == "g" and K[j].length() == 2): bad.append(K[i]+"/"+K[j])
+	ok(bad.is_empty(),"no overlap: %s %s"%[t,bad])
 func t_wpn() -> void: # every weapon in the hand, shots on the board, ammunition, blows, pictures
 	await M.play(); clear_road(); await straight(); await wait(0.3); P.toggle_car(); await wait(0.4); RenderingServer.render_loop_enabled = false; G.s.gear = true; var b: float = P.hyaw
 	for id in Gear.GUNS+Gear.MELEE:

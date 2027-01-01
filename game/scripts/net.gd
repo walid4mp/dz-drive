@@ -91,7 +91,7 @@ func _take(id: int, a: Array) -> void:
 @rpc("authority","reliable") func _room(r: int, v: int) -> void: if v == VER: joined.emit(clampi(r,0,G.REG.size()-1))
 
 # seat requests, help, shared destinations: checked by the receiver, never about money
-const EV := ["ask","inv","want","seat","no","left","off","help","dest","call","hang","smoke","ball","splat","conv","cyes","hire","hyes","go","back","meet","shot"]
+const EV := ["ask","inv","want","seat","no","left","off","help","dest","call","hang","smoke","ball","splat","conv","cyes","hire","hyes","go","back","meet","shot","nit"]
 func send(id: int, k: String, v = 0) -> void: if ok() and peers.has(id): _ev.rpc_id(id,k,v)
 @rpc("any_peer","reliable") func _ev(k: String, v) -> void:
 	var id := multiplayer.get_remote_sender_id(); if not k in EV or not peers.has(id) or not (v is int or v is Vector3 or v is Array and v.size() <= 7 and v.all(func(x): return x is float and is_finite(x))): return

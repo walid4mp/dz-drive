@@ -6,6 +6,15 @@ var id := ""; var body: Node3D; var mat: ShaderMaterial; var lamp: ShaderMateria
 static func res(n: String) -> Mesh:
 	if not RS.has(n): RS[n] = load("res://veh/"+n+".res")
 	return RS[n]
+static var JM: ShaderMaterial
+var jets := []
+func jet(on: bool) -> void: # blue flames of the nitrous at the exhaust; they go out by themselves after six seconds
+	if jets.is_empty() and on and body != null:
+		if JM == null: JM = ShaderMaterial.new(); JM.shader = load("res://shaders/nitro.gdshader")
+		for k in ([0.16] if bike else [-1.0,1.0]): var n := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.012; c.bottom_radius = 0.075; c.height = 0.85; c.radial_segments = 10; c.rings = 4; c.cap_top = false; c.cap_bottom = false; n.mesh = c; n.material_override = JM; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.rotation.x = PI/2; var e: Array = spec.get("jet",[spec.W*0.30,0.34]); n.position = Vector3(k*(e[0] if not bike else 1.0),e[1] if not bike else 0.42,spec.L*0.5+0.30); body.add_child(n); jets.append(n)
+	for n in jets: n.visible = on
+	if on and is_inside_tree(): var t := get_tree().create_timer(6.0); jt = t; t.timeout.connect(func(): if jt == t: jet(false))
+var jt: SceneTreeTimer
 static var studio := false
 static func env() -> Texture2D: return load("res://tex/env_studio.jpg" if studio else "res://tex/env_city.jpg")
 static func set_studio(on: bool) -> void: # swaps what every shiny surface mirrors
