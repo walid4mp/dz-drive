@@ -42,7 +42,7 @@ func setup(pid: String, col: Color, wheel := 0, stripe := 0, plate := 0) -> CarV
 			if s < 0: piv.rotation.y = PI
 			wheels.append(piv)
 	for e in [-1,1]:
-		var a: Array = spec.pf if e < 0 else spec.pr; var p := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.46,0.105); p.mesh = q; var pn := "plate%d"%plate+("y" if e > 0 else ""); p.material_override = ML.std(pn,Color.WHITE,0.5,0,pn+".png",false)
+		var a: Array = spec.pf if e < 0 else spec.pr; var p := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.52,0.118); p.mesh = q; var pn := "plate%d"%plate+("y" if e > 0 else ""); p.material_override = ML.std(pn,Color.WHITE,0.5,0,pn+".png",false)
 		p.position = Vector3(spec.px if e > 0 else 0.0,a[0],a[1]); p.rotation.y = PI if e < 0 else 0.0; body.add_child(p)
 	_halo()
 	return self

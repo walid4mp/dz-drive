@@ -153,9 +153,9 @@ func build(rid: String) -> void:
 	_landmark(); _nature(); progress.emit(0.92); await get_tree().process_frame
 	_map(); _graph(); _net_grid()
 	spawn = Vector3(-3.6,0.1,zs[0]+48); spawn_yaw = PI; shops = Shops.new(); add_child(shops); shops.build(self); progress.emit(1.0)
-var skm: ShaderMaterial; var air := {"gold":0.0,"dust":0.0} # what the sky and the light look like here; the motorway changes it on the way
+var skm: ShaderMaterial; var air := {"gold":0.0,"dust":0.0,"clear":0.0} # what the sky and the light look like here; the motorway changes it on the way
 func _env() -> void:
-	var we := WorldEnvironment.new(); env = Environment.new(); var gold: bool = P.sky == "gold"; air = {"gold":1.0 if gold else 0.0,"dust":0.45 if id == "sahara" else 0.0}; env.background_mode = Environment.BG_SKY; var sk := Sky.new(); skm = ShaderMaterial.new(); skm.shader = load("res://shaders/sky2.gdshader"); skm.set_shader_parameter("clouds",load("res://tex/clouds.png")); for k in air: skm.set_shader_parameter(k,air[k])
+	var we := WorldEnvironment.new(); env = Environment.new(); var gold: bool = P.sky == "gold"; air = {"gold":1.0 if gold else 0.0,"dust":0.45 if id == "sahara" else 0.0,"clear":0.0 if id == "mway" else 0.35 if gold else 1.0}; env.background_mode = Environment.BG_SKY; var sk := Sky.new(); skm = ShaderMaterial.new(); skm.shader = load("res://shaders/sky2.gdshader"); skm.set_shader_parameter("clouds",load("res://tex/clouds.png")); skm.set_shader_parameter("wisps",load("res://tex/wisps.png")); for k in air: skm.set_shader_parameter(k,air[k])
 	sk.sky_material = skm; sk.radiance_size = Sky.RADIANCE_SIZE_32; sk.process_mode = Sky.PROCESS_MODE_INCREMENTAL; env.sky = sk; env.sky_rotation = Vector3(0,PI*0.95,0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = AMB[int(gold)]; env.ambient_light_energy = 0.46; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
@@ -164,7 +164,7 @@ func _env() -> void:
 	if int(G.s.q) >= 2: env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_bloom = 0.0; env.glow_hdr_threshold = 0.92; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	we.environment = env; add_child(we); sun = DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-46 if not gold else -27,152 if not gold else 142,0); sun.light_color = SUNC[int(gold)]; sun.light_energy = 1.0
 	sun.shadow_enabled = int(G.s.q) > 0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_max_distance = 110.0 if int(G.s.q) < 3 else 190.0; sun.shadow_bias = 0.06; sun.shadow_normal_bias = 1.4; add_child(sun)
-const AMB := [Color(0.70,0.78,0.94),Color(0.80,0.74,0.76)]; const FOGC := [Color(0.72,0.84,0.93),Color(0.94,0.84,0.64)]; const SUNC := [Color(1,0.945,0.84),Color(1,0.83,0.58)]
+const AMB := [Color(0.80,0.84,0.93),Color(0.80,0.74,0.76)]; const FOGC := [Color(0.72,0.84,0.93),Color(0.94,0.84,0.64)]; const SUNC := [Color(1,0.945,0.84),Color(1,0.83,0.58)]
 func _loop_path() -> void:
 	var X: float = xs[-1]; var pts := [Vector2(X,-250),Vector2(maxf(X+60,480),-250),Vector2(610,-190),Vector2(680,-60),Vector2(690,90),Vector2(640,290),Vector2(500,470),Vector2(290,600),Vector2(0,650)]
 	var full := pts.duplicate(); for k in range(pts.size()-2,-1,-1): full.append(Vector2(-pts[k].x,pts[k].y))
@@ -509,6 +509,22 @@ static func palm_mesh() -> ArrayMesh:
 				var t := float(q)/S; var wd := B*Vector3(0,-0.30,sd)*0.66; for e in 2: var x: Vector3 = pt[q]+(wd if e == 1 else Vector3.ZERO); f.v.append(x); f.n.append((x-top+Vector3(0,1.6,0)).normalized()); f.u.append(Vector2(0.5+sd*0.5*e,1.0-t)); var cc := col; cc.a = t*2.2; f.c.append(cc)
 			for q in S: var o := k0+q*2; f.i.append_array([o,o+1,o+2,o+1,o+3,o+2])
 	return f.commit(m,leafmat("frond",0.35))
+static func date_mesh() -> ArrayMesh: # date palm: thick scaly trunk, skirt of old stubs, dark stiff fronds that arch and hang
+	var b := ML.MB.new(); var rings := []; for k in 15: var t := k/14.0; var w := (0.44-0.10*t)*(1.0+0.16*(k%2)); rings.append([6.2*t,w,w,0,0])
+	b.loft(Transform3D(),rings,8,Color(0.36,0.27,0.18)); b.loft(Transform3D(),[[5.3,0.42,0.42],[6.0,0.72,0.72],[6.5,0.66,0.66],[6.9,0.25,0.25]],9,Color(0.44,0.31,0.16)); var m := b.commit(ArrayMesh.new(),ML.std("bark",Color.WHITE,0.95)); var f := ML.MB.new(); var top := Vector3(0,6.6,0); var r := RandomNumberGenerator.new(); r.seed = 8
+	for k in 34:
+		var h := k/33.0; var el := lerpf(1.35,-0.35,pow(h,0.85)); var L := r.randf_range(3.5,4.2); var B := Basis(Vector3.UP,k*2.399963+r.randf_range(-0.15,0.15)); var col := Color(0.56,0.66,0.50)*lerpf(1.10,0.55,h); col.a = 1.0; var S := 5; var pt := []
+		for q in S+1: var t := float(q)/S; pt.append(top+B*Vector3(L*t*cos(el*0.8)*(1.0-0.14*t*t),L*(sin(el)*t*0.95-0.62*t*t*t*(1.25-el*0.30)),0))
+		for sd in [-1.0,1.0]:
+			var k0 := f.v.size(); for q in S+1:
+				var t := float(q)/S; var wd := B*Vector3(0,0.20-0.55*t,sd)*0.62; for e in 2: var x: Vector3 = pt[q]+(wd if e == 1 else Vector3.ZERO); f.v.append(x); f.n.append((x-top+Vector3(0,1.3,0)).normalized()); f.u.append(Vector2(0.5+sd*0.5*e,1.0-t)); var cc := col; cc.a = t*1.5; f.c.append(cc)
+			for q in S: var o := k0+q*2; f.i.append_array([o,o+1,o+2,o+1,o+3,o+2])
+	return f.commit(m,leafmat("frond",0.35))
+static func umbrella_mesh() -> ArrayMesh: # stone pine: bare trunk that forks under a flat dark crown
+	var b := ML.MB.new(); var c := Color(0.30,0.22,0.17); b.loft(Transform3D(),[[0,0.28,0.28],[0.6,0.20,0.20],[4.4,0.15,0.15]],7,c); for k in 5: var a := k*TAU/5; b.loft(Transform3D(Basis(Vector3(cos(a),0,sin(a)),0.85),Vector3(0,4.0,0)),[[0,0.10,0.10],[2.4,0.04,0.04]],5,c)
+	var m := b.commit(ArrayMesh.new(),ML.std("bark",Color.WHITE,0.95)); b = ML.MB.new(); var r := RandomNumberGenerator.new(); r.seed = 12
+	for k in 44: var q := sqrt((k+0.5)/44.0); var a := k*2.399963; var up := r.randf(); var p := Vector3(cos(a)*q*2.9,5.5+(1.0-q*q)*0.9*up-0.25*q,sin(a)*q*2.9); var n := Vector3(cos(a)*q*0.7,0.9,sin(a)*q*0.7).normalized(); var u := n.cross(Vector3(sin(a*3.1),0.2,cos(a*1.7))).normalized(); var s := r.randf_range(0.85,1.15); var cc := Color(0.66,0.78,0.60)*lerpf(0.60,1.10,up*(1.0-0.3*q)); cc.a = 0.5; card(b,p,n.cross(u)*s,u*s,Rect2(0,0.5,0.5,0.5),Vector3(0,3.5,0),cc)
+	return b.commit(m,leafmat("leaves"))
 # kind 0 broad crown, 1 tall poplar or cypress, 2 olive, 3 pine, 4 bush, 5 dry grass
 static func plant_mesh(kind: int) -> ArrayMesh:
 	var b := ML.MB.new(); var r := RandomNumberGenerator.new(); r.seed = 4+kind; var cell := Rect2([Vector2(0,0),Vector2(0,0),Vector2(0.5,0),Vector2(0,0.5),Vector2(0,0),Vector2(0.5,0.5)][kind],Vector2(0.5,0.5)); var m := ArrayMesh.new()
@@ -525,7 +541,7 @@ static func plant_mesh(kind: int) -> ArrayMesh:
 	return b.commit(m,leafmat("leaves"))
 static func tree_mesh(cyp := false) -> ArrayMesh: return plant_mesh(1 if cyp else 0)
 static func lamp_mesh() -> ArrayMesh:
-	var b := ML.MB.new(); var c := Color(0.13,0.16,0.17); b.loft(Transform3D(),[[0,0.16,0.16],[0.5,0.14,0.14],[0.6,0.07,0.07],[6.4,0.05,0.05]],7,c); b.bx(Vector3(0,6.4,0.8),Vector3(0.07,0.07,1.7),c,true); b.bx(Vector3(0,6.36,1.6),Vector3(0.26,0.10,0.6),Color(0.85,0.85,0.8),true); return b.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9))
+	var b := ML.MB.new(); var c := Color(0.70,0.72,0.73); b.loft(Transform3D(),[[0,0.15,0.15],[0.9,0.12,0.12],[7.6,0.06,0.06]],7,c); b.box(Transform3D(Basis(Vector3.RIGHT,-0.14),Vector3(0,7.72,0.85)),Vector3(0.08,0.08,1.8),c,true); b.box(Transform3D(Basis(Vector3.RIGHT,-0.08),Vector3(0,7.87,1.9)),Vector3(0.30,0.09,0.8),Color(0.64,0.64,0.58),true); return b.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9))
 func _nature() -> void:
 	var g: float = P.g; var wild := []; var rocks := []; var cyp := []; var n := int(420*g)+(40 if g == 0 else 0); var tr := 0
 	while wild.size()+cyp.size() < n and tr < 4000:

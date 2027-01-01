@@ -1032,6 +1032,25 @@ func t_site() -> void: # pictures for the web page: LG=0..2; RG=1 city and scree
 	M.phone(); await wait(0.6); await shot("phone")
 	Phone._on({"t":"call","id":"c","name":"WHSTO Crew","grp":true,"g":"","host":412345678,"open":true,"sec":75,"m":[{"n":412345678,"name":"Yacine","h":"","s":"in","mic":true,"mut":false,"ix":0},{"n":523456789,"name":"Nour","h":"","s":"in","mic":true,"mut":false,"ix":1},{"n":634567891,"name":"Karim","h":"","s":"in","mic":true,"mut":false,"ix":2},{"n":745678912,"name":"Lina","h":"","s":"in","mic":true,"mut":false,"ix":3},{"n":856789123,"name":"Omar","h":"","s":"in","mic":true,"mut":false,"ix":4}]}); Phone.talk[523456789] = Time.get_ticks_msec()+60000; M.tel.go("call"); await wait(0.4); await shot("call"); M.tel.close(); Phone.call = {}
 	H.visible = false; P.set_physics_process(false); var r := Vector3(-P.fwd(P.yaw).z,0,P.fwd(P.yaw).x); await _cam(P.pos+P.fwd(P.yaw)*5.6-r*2.6+Vector3.UP*1.1,P.pos+Vector3.UP*0.8,"hero"); await _cam(P.pos+P.fwd(P.yaw)*5.6+r*2.6+Vector3.UP*1.5,P.pos+Vector3.UP*0.8,"hero2")
+func t_ref() -> void: # the reference picture: behind the car on a fast road. AT=lon,lat,heading in degrees (0 north, 90 east)  CAR  Q  SP=speed
+	G.s.q = int(OS.get_environment("Q")) if OS.get_environment("Q") != "" else 2; hot(OS.get_environment("CAR") if OS.get_environment("CAR") != "" else "golf7"); if OS.get_environment("CC") != "": G.s.own[G.s.car].c = int(OS.get_environment("CC")); P.refresh()
+	await M.play(); var W = P.W; var n := 0; if OS.get_environment("TOD") != "": G.s.tod = 1; P.sky.reset(); P.sky.t = float(OS.get_environment("TOD")); P.sky.last = -1.0; P.sky.tick(0.0)
+	for at in OS.get_environment("AT").split(";"):
+		n += 1; var a: PackedStringArray = at.split(",")
+		if W is Motorway: var k: float = float(a[0])*W.M; P.place_car(W.at(k,float(a[1])),W.yaw_at(k)); W.tick(P.pos)
+		else:
+			var q := Landmarks.at2(W.M,float(a[0]),float(a[1])); var hd := Vector2(sin(deg_to_rad(float(a[2]))),-cos(deg_to_rad(float(a[2])))); P.place_car(q,0.0); await W.warm(P.pos); var bd := 1e9; var bp := Vector2.ZERO; var bt := Vector2.ZERO
+			for e in W.edges_near(q,500.0):
+				if W.ecls(e) > 1: continue
+				for dr in [1,-1]:
+					var l: PackedVector2Array = W.lane(e,dr,Traffic.offs(W,e,0))
+					for i in l.size()-1:
+						var d := (l[i+1]-l[i]).normalized(); var ds := l[i].distance_to(Vector2(q.x,q.z)); if d.dot(hd) > 0.5 and ds < bd: bd = ds; bp = l[i]; bt = d
+			P.place_car(Vector3(bp.x,0,bp.y),atan2(-bt.x,-bt.y)); await W.warm(P.pos); print("edge ",W.near_edge(P.pos)," off ",bd)
+		P.tr.scan(true); for c in P.traffic: P.tr.spawn(c,true)
+		P.vel = P.fwd(P.yaw)*22.0; H.inp.gas = 0.6; await wait(1.5); H.inp.gas = 0.0; await shot("ref%d"%n)
+		print("v %.0f cars %d at %s tris %d calls %d"%[P.vel.length()*3.6,P.traffic.filter(func(c): return c.on).size(),P.pos,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	print("END ref")
 func t_kawn() -> void: # the library of Rana and Melissa: found, entered, a book bought, kept, read to the end
 	G.s.books = {}; await M.play(); clear_road(); var S: Array = P.shops.L.filter(func(q): return q.k == "kawn"); if P.W.id != "guelma": ok(S.is_empty(),"only in Guelma"); return
 	ok(S.size() == 1,"one library, %d m from the 8 May square"%int(S[0].p.distance_to(Landmarks.at(7.4314,36.4653)))); var s: Dictionary = S[0]; P.toggle_car(); await wait(0.3); P.hp = s.door; await P.W.warm(P.hp); await wait(1.0); ok(P.W.resolve(s.door.x,s.door.z,0.4,s.door.y).length() < 0.01 and P.shopat == s,"door is free"); ok(P.plc.find("مكتبة كون",P.hp).size() > 0 and P.plc.find("kawn",P.hp).size() > 0,"found by search in both scripts")
@@ -1050,3 +1069,22 @@ func t_glm() -> void: # the real Guelma: V="name:lon,lat,yaw,height,dist;..." se
 	for q in OS.get_environment("V").split(";",false):
 		var a := q.split(":"); var v := a[1].split(","); var c := Landmarks.at(float(v[0]),float(v[1])); await P.W.warm(c); var y := deg_to_rad(float(v[2])); var d := float(v[4]); var e := c+Vector3(sin(y)*d,0,cos(y)*d); e.y = P.W.terr(e.x,e.z)+float(v[3]); P.cam.fov = 60; P.cam.look_at_from_position(e,c+Vector3(0,float(v[5]) if v.size() > 5 else 4.0,0)); await wait(6.0 if "casc" in a[0] else 0.5); await shot(a[0])
 	print("END glm")
+
+func t_clando() -> void: # a passenger waits on the hard shoulder, is picked up by stopping, pays the announced price
+	G.s.q = 2; G.s.mirr = true; hot("rs3"); G.s.own.rs3.c = 10; await M.play(); var W = P.W; var C: Clando = P.clando; var ahead := Vector3.ZERO
+	if W is Motorway: P.place_car(W.at(0.02*Motorway.M,11.9),W.yaw_at(0.02*Motorway.M))
+	else: var c := Vector2(6510,3834); var e: Dictionary = W.near_edge(Vector3(c.x,0,c.y),60.0,Vector2(0.96,0.28)); P.place_car(Vector3(e.p.x,0,e.p.y),atan2(-e.dir.x,-e.dir.y)); await W.warm(P.pos); P.place_car(Vector3(e.p.x,W.ground(e.p.x,e.p.y),e.p.y),atan2(-e.dir.x,-e.dir.y))
+	P.vel = P.fwd(P.yaw)*20.0; await wait(0.2); var made := false; for a in [120.0,160.0,90.0,200.0]: if not made: P.vel = P.fwd(P.yaw)*20.0; made = C.place(a)
+	ok(made,"somebody waits on the shoulder"); if not made: return
+	var fee: int = C.q.fee; var to: String = G.tr3(C.q.dest[0]); print("to ",to," fee ",fee," km %.1f"%(C.q.len/1000.0)," off the road axis %.1f"%(absf(W.loc(C.q.p.x,C.q.p.z).y) if W is Motorway else W.near_edge(C.q.p,30.0).d)); ok(W.resolve(C.q.p.x,C.q.p.z,0.3,C.q.p.y).length() < 0.05,"the place is free")
+	var f: Vector3 = (C.q.p-P.pos); f.y = 0; f = f.normalized(); await wait(0.6); ok(P.hud.card() and P.hud.mir.visible,"card and mirror are shown"); await shot("clando1")
+	var r := Vector3(C.q.f.z,0,-C.q.f.x); var tr := Vector3(-C.q.f.z,0,C.q.f.x); var dirv := tr if tr.dot(f) > 0 else r; var stop: Vector3 = C.q.p+C.q.f*2.3; stop.y = P.pos.y; P.place_car(stop-dirv*1.0,atan2(-dirv.x,-dirv.z)); P.vel = Vector3.ZERO
+	var w := C.q; for k in 900: if w.st != "ride": P.vel = Vector3.ZERO; await get_tree().physics_frame
+	ok(w.st == "ride","gets in when the car stops beside them"); ok(P.ms == "trip" and P.fee == fee,"the trip starts at the announced price"); await wait(0.5); await shot("clando2")
+	var mon: int = G.s.coins; P.place_car(P.target,P.yaw); if W.geo: await W.warm(P.pos)
+	P.vel = Vector3.ZERO; for k in 240: if P.ms != "": P.vel = Vector3.ZERO; await get_tree().physics_frame
+	ok(P.ms == "","arrived"); ok(G.s.coins-mon >= fee and G.s.coins-mon < fee*1.6+50,"paid %d for %d"%[G.s.coins-mon,fee]); ok(C.q.is_empty(),"free for the next one")
+	# one who is passed by disappears again
+	P.active = true
+	if W is Motorway: P.place_car(W.at(0.02*Motorway.M,11.9),W.yaw_at(0.02*Motorway.M)); P.vel = P.fwd(P.yaw)*20.0; ok(C.place(120.0),"another one"); var n: int = P.crowd.peds.size(); await wait(0.1); P.place_car(W.at(0.02*Motorway.M+30,7.7),P.yaw); await wait(0.2); P.place_car(W.at(0.02*Motorway.M+60,7.7),P.yaw); await wait(0.3); print(C.q.is_empty()," ",P.crowd.peds.size()," of ",n," near ",C.near); ok(C.q.is_empty() and P.crowd.peds.size() == n-1,"passed by: gone")
+	P.cammode = 2; await wait(0.6); ok(not P.hud.mir.visible,"no strip in the cockpit"); P.cammode = 0; G.s.mirr = false; await wait(0.5); ok(not P.hud.mir.visible,"switched off in the settings")

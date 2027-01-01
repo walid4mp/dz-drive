@@ -16,7 +16,8 @@ void fragment(){
 		if (ty > 0.4) { float s = (hw-1.4)/3.0; float l = ax-1.4; m = max(m,(1.0-smoothstep(0.07,0.07+w,abs(l-s)))*d); m = max(m,(1.0-smoothstep(0.07,0.07+w,abs(l-2.0*s)))*d); m = max(m,1.0-smoothstep(0.08,0.08+w,abs(ax-1.75))); if (ax < 1.3) { c = vec3(0.62,0.61,0.58)*(0.85+0.3*texture(pav,q*0.2).r); m = 0.0; } }
 		else if (ty > 0.15) { if (hw > 3.4) m = max(m,(1.0-smoothstep(0.06,0.06+w,ax))*d); if (hw > 5.0) m = max(m,(1.0-smoothstep(0.06,0.06+w,abs(ax-hw*0.36)))*d)*step(0.06+w*2.0,ax); }
 		else m = max(m,(1.0-smoothstep(0.06,0.06+w,ax))*d);
-		m *= COLOR.r; if (UV2.y > 0.5) m = step(fract(q.x/1.1),0.5)*step(ax,hw-0.5); c = mix(c,vec3(0.86,0.85,0.80),m*(0.55+0.35*texture(wear,q/19.0).b));
+		float yl = ty > 0.15 && ty < 0.4 && hw > 5.0 ? (1.0-smoothstep(0.07,0.07+w,abs(q.x+hw-0.3)))*COLOR.r : 0.0; if (hw > 5.0) c *= 1.0-0.75*joint(ax-hw*0.36-0.35,q.y,w);
+		m *= COLOR.r; if (UV2.y > 0.5) m = step(fract(q.x/1.1),0.5)*step(ax,hw-0.5); c = mix(c,vec3(0.86,0.85,0.80),m*(0.68+0.28*texture(wear,q/19.0).b)); c = mix(c,vec3(0.84,0.60,0.12),yl*0.9);
 	}
 	// street lamps stand every 32 m on main roads: warm pools of light at night
 	if (night > 0.01 && COLOR.b > 0.55) { vec2 lp = vec2(ax-hw*0.55,(fract(q.y/32.0+0.5)-0.5)*32.0); EMISSION = c*vec3(1.0,0.72,0.40)*exp(-dot(lp,lp)*0.022)*night*0.85; }

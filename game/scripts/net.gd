@@ -1,6 +1,6 @@
 extends Node
 # Rooms: on the same Wi-Fi (ENet, UDP broadcast for discovery) or over the internet with a code (RelayPeer).
-const PORT := 27015; const DPORT := 27016; const VER := 11
+const PORT := 27015; const DPORT := 27016; const VER := 12
 var peers := {}   # id -> {info:Array, st:Array, t:msec}
 var active := false; var hosting := false; var rooms := {}; var udp: PacketPeerUDP; var tick := 0.0
 signal joined(region: int); signal failed; signal ended; signal said(name: String, idx: int); signal event(id: int, k: String, v); signal paid(a: Array); signal contract(id: int, c: Dictionary); signal comm(a: Array)
@@ -78,7 +78,7 @@ func set_region(_r: int) -> void: pass # everyone may be in another city now; ne
 @rpc("any_peer","reliable") func _info(a: Array) -> void:
 	var id := multiplayer.get_remote_sender_id(); if a.size() != 10 or not a[9] is Array or a[9].size() != 4 or not a[9][2] is int or not a[9][3] is int or not a[7] is Array or a[7].size() < 5 or a[7].size() > 10 or not a[8] is Array or a[8].size() != Gear.ITEMS.size() or not a[6] is Dictionary or not CarVis.SPEC.has(str(a[1])): return
 	var lk := Wear.clean(a[6])
-	var e: Dictionary = peers.get(id,{"st":[],"t":0}); e["info"] = [str(a[0]).left(16),str(a[1]),clampi(int(a[2]),0,9),clampi(int(a[3]),0,7),clampi(int(a[4]),0,3),clampi(int(a[5]),0,7),lk,range(10).map(func(k): return clampi(int(a[7][k]),0,3 if k < 5 else 10 if k < 7 else 16) if k < a[7].size() and (a[7][k] is int or a[7][k] is float) else 0),a[8].map(func(x): return clampi(int(x),0,15) if x is int or x is float else 0),[str(a[9][0]).left(24),str(a[9][1]).left(24),clampi(a[9][2],0,Company.LOGOS.size()-1),clampi(a[9][3],0,G.PAINT.size()-1)]]; e["dirty"] = true; peers[id] = e
+	var e: Dictionary = peers.get(id,{"st":[],"t":0}); e["info"] = [str(a[0]).left(16),str(a[1]),clampi(int(a[2]),0,G.PAINT.size()-1),clampi(int(a[3]),0,7),clampi(int(a[4]),0,3),clampi(int(a[5]),0,7),lk,range(10).map(func(k): return clampi(int(a[7][k]),0,3 if k < 5 else 10 if k < 7 else 16) if k < a[7].size() and (a[7][k] is int or a[7][k] is float) else 0),a[8].map(func(x): return clampi(int(x),0,15) if x is int or x is float else 0),[str(a[9][0]).left(24),str(a[9][1]).left(24),clampi(a[9][2],0,Company.LOGOS.size()-1),clampi(a[9][3],0,G.PAINT.size()-1)]]; e["dirty"] = true; peers[id] = e
 @rpc("any_peer","unreliable_ordered") func _state(a: Array) -> void: _take(multiplayer.get_remote_sender_id(),a)
 func _take(id: int, a: Array) -> void:
 	if a.size() != 15 or not a[0] is Vector3 or not a[0].is_finite() or not a[5] is Vector3 or not a[5].is_finite() or not peers.has(id): return

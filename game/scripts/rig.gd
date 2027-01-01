@@ -104,9 +104,12 @@ func _view(dt: float) -> void:
 	if bound != P.car or P.car.dials.is_empty() or P.car.dials.size() > 0 and P.car.dials[0].material_override.albedo_texture != cock.vp.get_texture(): if P.car.dials.size() > 0: bound = P.car; cock.bind(P.car); _mirrors()
 	if not P.car.bike: cock.tick(dt)
 	var on: bool = P.cammode == 2 and int(G.s.q) >= 1 and not P.car.bike and G.s.mirr; for q in mq: q.visible = on
-	if not on or mvp.is_empty(): return
+	hud_on = P.driving and not P.scr_off() and P.cammode in [0,1,3] and int(G.s.q) >= 1 and not P.car.bike and not heavy() and G.s.mirr and not mvp.is_empty()
+	if not (on or hud_on) or mvp.is_empty(): return
 	mt -= dt; if mt > 0: return
 	mt = [0.2,0.10,0.066,0.033][int(G.s.q)]; mk = (mk+1)%mq.size(); var m: Array = _mspec()[mk]; var c: Camera3D = mcam[mk]; var B := P.car.global_transform; c.global_transform = B*Transform3D(Basis(Vector3.UP,PI+(0.0 if m[5] == 0 else m[5]*0.10))*Basis(Vector3.RIGHT,-0.05),Vector3(m[0],m[1],m[2]+(0.4 if m[5] != 0 else P.car.spec.L*0.5-m[2]+0.1))); mvp[mk].render_target_update_mode = SubViewport.UPDATE_ONCE
+var hud_on := false
+func mirror() -> Texture2D: return mvp[0].get_texture() if hud_on and mvp.size() > 0 else null # the picture behind the car, for the strip over the road
 func _mspec() -> Array: # [x, y, z, width, height, side]
 	var s: Dictionary = P.car.spec; if heavy(): return [[s.mir[0][0],s.mir[0][1],s.mir[0][2],s.mir[0][3]*0.86,s.mir[0][4]*0.9,-1],[s.mir[1][0],s.mir[1][1],s.mir[1][2],s.mir[1][3]*0.86,s.mir[1][4]*0.9,1]]
 	return [[0.02,s.H-0.235,s.d1+0.02,0.25,0.075,0]]
@@ -114,6 +117,6 @@ func _mirrors() -> void:
 	for q in mvp: q.queue_free()
 	mvp.clear(); mcam.clear(); mq.clear()
 	for m in _mspec():
-		var v := SubViewport.new(); v.size = Vector2i(200,int(200*m[4]/m[3])) if m[5] != 0 else Vector2i(320,96); v.render_target_update_mode = SubViewport.UPDATE_DISABLED; v.mesh_lod_threshold = 8.0; v.positional_shadow_atlas_size = 0; add_child(v); var c := Camera3D.new(); c.fov = 30 if m[5] != 0 else 20; c.near = 0.3; c.far = 260; v.add_child(c); mvp.append(v); mcam.append(c)
+		var v := SubViewport.new(); v.size = Vector2i(200,int(200*m[4]/m[3])) if m[5] != 0 else Vector2i(384,112); v.render_target_update_mode = SubViewport.UPDATE_DISABLED; v.mesh_lod_threshold = 8.0; v.positional_shadow_atlas_size = 0; add_child(v); var c := Camera3D.new(); c.fov = 30 if m[5] != 0 else 20; c.near = 0.3; c.far = 260; v.add_child(c); mvp.append(v); mcam.append(c)
 		var i := MeshInstance3D.new(); var g := QuadMesh.new(); g.size = Vector2(m[3],m[4]); i.mesh = g; var mt_ := StandardMaterial3D.new(); mt_.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt_.albedo_texture = v.get_texture(); mt_.uv1_scale = Vector3(-1,1,1); mt_.uv1_offset = Vector3(1,0,0); mt_.disable_fog = true; i.material_override = mt_; i.position = Vector3(m[0],m[1],m[2]+0.012); i.rotation.y = -m[5]*0.22; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; P.car.body.add_child(i); mq.append(i)
 		if m[5] == 0: var f := MeshInstance3D.new(); var fb := BoxMesh.new(); fb.size = Vector3(m[3]+0.02,m[4]+0.02,0.02); f.mesh = fb; f.material_override = ML.std("cabin",Color(0.05,0.05,0.05),0.8); f.position = Vector3(0,0,-0.012); i.add_child(f)

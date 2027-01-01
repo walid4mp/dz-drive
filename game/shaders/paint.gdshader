@@ -35,7 +35,7 @@ void fragment(){
 	if (stb.w > 0.5) c = stick(c,stb,vec2(ln.x > 0.0 ? stb.x-p.z : p.z-stb.x,stb.y-p.y),step(0.5,abs(ln.x)));
 	if (stc.w > 0.5) c = stick(c,stc,vec2(-p.x,stc.x-p.z),step(0.45,ln.y));
 	float mud = 0.0; if (dirt > 0.01) { float n = fract(sin(dot(floor(p.zy*42.0),vec2(12.99,78.23)))*43758.5); mud = clamp(dirt*(1.25-p.y*(car > 0.5 ? 0.55 : 0.30))*(0.72+0.28*n)*(0.55+0.45*sin(p.z*3.1)*sin(p.z*1.3+p.y*4.0)+0.25),0.0,0.86); c = mix(c,vec3(0.27,0.20,0.13),mud); }
-	float ao = car > 0.5 ? mix(0.55,1.0,COLOR.r) : 1.0; float nv = clamp(dot(NORMAL,VIEW),0.0,1.0); float fr = 0.085+0.915*pow(1.0-nv,5.0); float k = 1.0-l*0.95;
+	float ao = car > 0.5 ? (body > 0.5 ? mix(0.80,1.0,smoothstep(0.10,0.48,p.y)) : mix(0.55,1.0,COLOR.r)) : 1.0; float nv = clamp(dot(NORMAL,VIEW),0.0,1.0); float fr = 0.085+0.915*pow(1.0-nv,5.0); float k = 1.0-l*0.95;
 	vec3 sharp = envmap(NORMAL,VIEW,INV_VIEW_MATRIX,2.6); vec3 soft = envmap(NORMAL,VIEW,INV_VIEW_MATRIX,5.0);
 	vec3 deep = c*mix(0.62,1.0,nv); ALBEDO = mix(deep*0.72,vec3(0.002),l*0.95)*ao; METALLIC = 0.0; ROUGHNESS = 1.0; SPECULAR = 0.0;
 	EMISSION = ((c*0.95+0.045)*soft*0.72+sharp*fr*1.05*(1.0-mud))*ao*k;

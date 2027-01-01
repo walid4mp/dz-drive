@@ -5,7 +5,7 @@ var msgs := []; var chatopen := false; var runlock := false; var bag := false; v
 signal site; signal pause; signal mapreq; signal jobs; signal phone; signal edited; signal invreq
 func _init(p: Play) -> void: play = p; set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; layout_direction = Control.LAYOUT_DIRECTION_LTR
 func _ready() -> void:
-	mm = ColorRect.new(); mm.mouse_filter = MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shaders/minimap.gdshader"); mm.material = m; add_child(mm); over = Control.new(); over.set_anchors_preset(PRESET_FULL_RECT); over.mouse_filter = MOUSE_FILTER_IGNORE; add_child(over); over.draw.connect(_paint); Net.said.connect(_said); play.note.connect(func(t): toasts.append([t,Time.get_ticks_msec()]))
+	mm = ColorRect.new(); mm.mouse_filter = MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shaders/minimap.gdshader"); mm.material = m; add_child(mm); mir = TextureRect.new(); mir.mouse_filter = MOUSE_FILTER_IGNORE; mir.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; mir.flip_h = true; mir.visible = false; add_child(mir); over = Control.new(); over.set_anchors_preset(PRESET_FULL_RECT); over.mouse_filter = MOUSE_FILTER_IGNORE; add_child(over); over.draw.connect(_paint); Net.said.connect(_said); play.note.connect(func(t): toasts.append([t,Time.get_ticks_msec()]))
 func _said(n: String, i: int) -> void: msgs.append([n+": "+G.t("q%d"%(i+1)),Time.get_ticks_msec()])
 func layout() -> void:
 	var s := size; var ins := 26.0; B = {}; B.pause = [Vector2(s.x-52,44),27.0,"pause"]; B.cam = [Vector2(s.x-52,108),24.0,"cam"]; B.mis = [Vector2(s.x-52,166),24.0,"flag"]; B.phone = [Vector2(s.x-52,224),24.0,"phone"]; B.map = [Vector2(ins+88,96),74.0,""]
@@ -152,16 +152,22 @@ func _process(d: float) -> void:
 		if cm >= 2: tilt = lerpf(tilt,tilt_now(),1-exp(-18*d)); s += tilt if cm == 2 or s == 0.0 else 0.0
 		inp.steer = clampf(s,-1,1); inp.jx = clampf(stick.x+K.call(KEY_RIGHT)-K.call(KEY_LEFT),-1,1); inp.jy = clampf(stick.y+K.call(KEY_DOWN)-K.call(KEY_UP),-1,1); inp.run = 1.0 if runlock or Input.is_key_pressed(KEY_SHIFT) else 0.0; Voice.ptt = "ptt" in h or Input.is_key_pressed(KEY_V)
 	flash = maxf(0,flash-d*1.5); black = maxf(0,black-d*0.8); pop[1] = maxf(0,pop[1]-d)
+	var mt: Texture2D = play.rig.mirror() if play.rig and not edit and not blocked else null; mir.visible = mt != null; if mt: mir.texture = mt; var mr := mirror_rect(); mir.position = mr.position; mir.size = mr.size
 	var m: Array = B.map; mm.position = m[0]-Vector2.ONE*m[1]; mm.size = Vector2.ONE*m[1]*2; var p := play.me_pos(); mm.material.set_shader_parameter("map",play.W.map_tex); mm.material.set_shader_parameter("center",play.W.m2p(p.x,p.z)); mm.material.set_shader_parameter("ang",-_ang()); mm.material.set_shader_parameter("zoom",_zm()/play.W.map_span()); over.queue_redraw()
 func _ang() -> float: return play.look.x if not play.driving and play.seat < 0 else (play.yaw if play.driving else play.hyaw)
 func _zm() -> float: return (430.0 if play.driving or play.seat >= 0 else 235.0)*(1.6 if play.W.scale_km > 1 else 1.0)
 func _txt(t: String, p: Vector2, fs: int, c := Color.WHITE, al := 1, w := 400.0) -> void:
 	var f := UI.font(); var o := Vector2(p.x-(w/2 if al == 1 else (w if al == 2 else 0.0)),p.y); var A: int = [HORIZONTAL_ALIGNMENT_LEFT,HORIZONTAL_ALIGNMENT_CENTER,HORIZONTAL_ALIGNMENT_RIGHT][al]; over.draw_string_outline(f,o,t,A,w,fs,6,Color(0,0,0,0.55)); over.draw_string(f,o,t,A,w,fs,c)
-var ttl := ["","",0.0]
+var ttl := ["","",0.0]; var mir: TextureRect
+const MW := 330.0; const MH := 92.0
+func mirror_rect() -> Rect2: return Rect2(size.x*0.5-MW*0.5,7,MW,MH)
+func card() -> bool: return play.clando != null and play.driving and play.ms == "" and not play.nav and play.clando.waiting()
+func top() -> float: return (MH+8.0 if mir.visible else 0.0) # what stands at the top moves below the mirror
 func _paint() -> void:
 	if not B.has("map"): return
 	var h := touch.values(); var o := over; if black > 0: o.draw_rect(Rect2(Vector2.ZERO,size),Color(0,0,0,minf(1,black)))
 	if flash > 0 and G.s.splat: for k in 4: var e := 26.0*(k+1); o.draw_rect(Rect2(Vector2(e,e)*0.5,size-Vector2(e,e)),Color(0.8,0.05,0.05,flash*0.35*(1.0-k*0.22)),false,26)
+	if mir.visible: var mr := mirror_rect(); o.draw_style_box(UI.box(Color(0,0,0,0),12,0.0,Color(0.02,0.02,0.03),6),mr.grow(5))
 	for k in B:
 		var b: Array = B[k]; if edit and k == esel: o.draw_arc(b[0],b[1]*1.2,0,TAU,40,UI.YEL,4,true)
 		if k == "map" or blocked and not edit: continue
@@ -174,7 +180,9 @@ func _paint() -> void:
 		if on: bg = Color(1,0.76,0.1,0.8) if k in h else Color(0.70,0.50,0.05,0.75)
 		o.draw_circle(b[0],b[1],bg); o.draw_arc(b[0],b[1],0,TAU,40,Color(1,1,1,0.5),2,true); UI.ico(o,b[2],b[0],b[1]*0.56,Color.WHITE)
 		var cap: String = {"inv":G.t("dg_ride"),"talk":G.t("talk"),"ride":G.t("askride"),"help":G.t("help"),"lid":G.t("hood" if play.lid() == 5 else "boot"),"gate":G.tr3(gate[2]) if k == "gate" else "","shop":G.tr3(play.shopat.n) if k == "shop" else "","fuel":G.t("refuel"),"assist":G.t("j_help"),"site":G.t("r_rest" if depot.get("k","") == "rest" else "j_office"),"hook":G.t("unhook" if play.rig.tl else "hook"),"i_kit":str(int(G.s.items.kit)),"i_paint":str(int(G.s.items.paint)),"i_smoke":str(int(G.s.items.smoke)),"i_cone":str(int(G.s.items.cone))}.get(k,""); if cap != "": _txt(cap,b[0]+Vector2(0,b[1]+20),17,Color.WHITE,1,360)
-	if zpop[1] > 0.0: _txt(zpop[0],Vector2(size.x*0.5,size.y*0.335-24.0*maxf(0.0,zpop[1]-1.2)),34,Color(1.0,0.80,0.15,clampf(zpop[1]*2.0,0,1)),1,700)
+	if card(): # somebody waits on the hard shoulder: where to, how far, how much
+		var C := play.clando; var cw := 400.0; var cr := Rect2(size.x*0.5-cw*0.5,10+top(),cw,62); o.draw_style_box(UI.box(Color(0.045,0.075,0.125,0.93),14),cr); _txt(G.t("clando")+" "+G.tr3(C.q.dest[0]),cr.position+Vector2(cw*0.5,29),23,Color(1.0,0.83,0.42),1,cw-20); _txt(G.t("clando2")%[C.dist(),G.num(C.q.fee)],cr.position+Vector2(cw*0.5,52),16,Color(0.93,0.95,1),1,cw-20)
+	if zpop[1] > 0.0: _txt(zpop[0],Vector2(size.x*0.5,size.y*0.335+top()*0.5-24.0*maxf(0.0,zpop[1]-1.2)),34,Color(1.0,0.80,0.15,clampf(zpop[1]*2.0,0,1)),1,700)
 	if ttl[2] > 0.0: var al := clampf(minf(ttl[2],4.0-ttl[2])*1.6,0,1); _txt(ttl[0],Vector2(size.x*0.5,size.y*0.42),92,Color(1,1,1,al),1,1100); _txt(ttl[1],Vector2(size.x*0.5,size.y*0.42+46),34,Color(1.0,0.82,0.25,al),1,900)
 	# minimap overlay
 	var c: Vector2 = B.map[0]; var R: float = B.map[1]; var p := play.me_pos(); var a := _ang(); var sc := 2*R/_zm(); var X := func(q: Vector2) -> Vector2: return c+((q-Vector2(p.x,p.z)).rotated(a))*sc
@@ -188,37 +196,38 @@ func _paint() -> void:
 	for k in play.remotes: if play.remotes[k].tag.visible: dot.call(play.remotes[k].tag.position,Color(0.75,0.45,1),5)
 	if not play.driving: dot.call(play.pos,Color(0.2,0.6,1),5)
 	if play.beacon.visible: dot.call(play.target,UI.YEL,6)
+	elif card(): dot.call(play.clando.q.p,UI.YEL,6)
 	o.draw_colored_polygon(PackedVector2Array([c+Vector2(0,-10),c+Vector2(8,8),c+Vector2(0,4),c+Vector2(-8,8)]),Color(0.15,0.95,0.4)); var nn := c+Vector2(0,-1).rotated(a)*R*0.93; o.draw_circle(nn,9,Color(0.03,0.07,0.14)); _txt("N",nn+Vector2(0,5),13,UI.YEL,1,30)
 	_txt(street if street != "" else G.tr3(G.REG[G.region].n),c+Vector2(0,R+22),17,Color.WHITE,1,210)
 	# health, clock, weather, chase level
 	var hx := Vector2(c.x-R,c.y+R+34); o.draw_rect(Rect2(hx,Vector2(R*2,9)),Color(0,0,0,0.55)); o.draw_rect(Rect2(hx,Vector2(R*2*play.life/100.0,9)),UI.GRN.lightened(0.25) if play.life > 35 else UI.RED); if play.sky: _txt(play.sky.clock()+("  "+G.t("w_rain") if play.sky.rain > 0.3 else ""),hx+Vector2(R,30),16,Color(0.85,0.92,1),1,200)
-	var l := play.police.level(); if l > 0: for k in 4: UI.ico(o,"star",Vector2(size.x/2-54+k*36,104),14,(Color(1,0.25,0.25) if fmod(Time.get_ticks_msec()/350.0,2) < 1 else Color(0.35,0.55,1)) if k < l else Color(0.2,0.24,0.32,0.8))
+	var l := play.police.level(); if l > 0: for k in 4: UI.ico(o,"star",Vector2(size.x/2-54+k*36,104+top()),14,(Color(1,0.25,0.25) if fmod(Time.get_ticks_msec()/350.0,2) < 1 else Color(0.35,0.55,1)) if k < l else Color(0.2,0.24,0.32,0.8))
 	if play.driving:
 		var v := int(absf(play.vel.dot(play.fwd(play.yaw)))*3.6); _txt(str(v),Vector2(size.x-162,72),56,Color.WHITE,2,200); _txt(G.t("kmh"),Vector2(size.x-154,72),18,Color(0.85,0.9,1),0,64); o.draw_rect(Rect2(size.x-316,86,216,7),Color(0,0,0,0.5)); o.draw_rect(Rect2(size.x-316,86,216*clampf(v/float(play.spec.v),0,1),7),UI.YEL if v < play.spec.v*0.85 else UI.RED)
 		_txt(play.gear_text(),Vector2(size.x-300,72),26,UI.YEL,1,40)
 	if play.driving and G.s.fuelon: var fr := Rect2(size.x-316,98,216,5); o.draw_rect(fr,Color(0,0,0,0.5)); o.draw_rect(Rect2(fr.position,Vector2(216*play.tank/100.0,5)),Color(0.35,0.75,1.0) if play.tank > 12 else UI.RED); UI.ico(o,"fuel",Vector2(size.x-332,98),10,Color(0.75,0.88,1.0) if play.tank > 12 else UI.RED)
 	if play.gear.zoom: o.draw_arc(size/2,size.y*0.78,0,TAU,64,Color(0,0,0,0.96),size.y*0.66,true)
-	if play.dscore > 40: _txt(G.t("driftpts")+"  %d"%int(play.dscore),Vector2(size.x/2,168),30,UI.YEL,1,600)
-	elif play.wh > 0.35: _txt(G.t("wheelie")+"  %d "%int(whel)+G.t("m"),Vector2(size.x/2,168),30,UI.YEL,1,600); o.draw_rect(Rect2(size.x/2-110,184,220,8),Color(0,0,0,0.5)); o.draw_rect(Rect2(size.x/2-110+220*clampf(play.wh/1.22,0,1)-5,180,10,16),UI.RED if play.wh > 1.0 else UI.GRN)
-	elif play.wh < -0.18: _txt(G.t("stoppie")+"  %d "%int(whel)+G.t("m"),Vector2(size.x/2,168),30,UI.YEL,1,600); o.draw_rect(Rect2(size.x/2-110,184,220,8),Color(0,0,0,0.5)); o.draw_rect(Rect2(size.x/2-110+220*clampf(-play.wh/1.0,0,1)-5,180,10,16),UI.RED if play.wh < -0.8 else UI.GRN)
-	elif pop[1] > 0: _txt(pop[0],Vector2(size.x/2,168),32,UI.GRN.lightened(0.4),1,700)
+	if play.dscore > 40: _txt(G.t("driftpts")+"  %d"%int(play.dscore),Vector2(size.x/2,168+top()*0.75),30,UI.YEL,1,600)
+	elif play.wh > 0.35: _txt(G.t("wheelie")+"  %d "%int(whel)+G.t("m"),Vector2(size.x/2,168+top()*0.75),30,UI.YEL,1,600); o.draw_rect(Rect2(size.x/2-110,184+top()*0.75,220,8),Color(0,0,0,0.5)); o.draw_rect(Rect2(size.x/2-110+220*clampf(play.wh/1.22,0,1)-5,180+top()*0.75,10,16),UI.RED if play.wh > 1.0 else UI.GRN)
+	elif play.wh < -0.18: _txt(G.t("stoppie")+"  %d "%int(whel)+G.t("m"),Vector2(size.x/2,168+top()*0.75),30,UI.YEL,1,600); o.draw_rect(Rect2(size.x/2-110,184+top()*0.75,220,8),Color(0,0,0,0.5)); o.draw_rect(Rect2(size.x/2-110+220*clampf(-play.wh/1.0,0,1)-5,180+top()*0.75,10,16),UI.RED if play.wh < -0.8 else UI.GRN)
+	elif pop[1] > 0: _txt(pop[0],Vector2(size.x/2,168+top()*0.75),32,UI.GRN.lightened(0.4),1,700)
 	if play.out > 0: _txt(G.t("fainted")+"   %d"%int(ceil(play.out)),Vector2(size.x/2,size.y/2),44,Color.WHITE,1,800)
 	if play.ms != "" or play.nav:
-		var w := 500.0; var r := Rect2(size.x/2-w/2-10,14,w,66); o.draw_style_box(UI.box(UI.PAN,12,0.12,UI.YEL,2),r); _txt(play.mission_text() if play.ms != "" else play.navn,Vector2(size.x/2+14,42),21,Color.WHITE,1,w-80); var s := ""
+		var w := 500.0; var ty := top(); var r := Rect2(size.x/2-w/2-10,14+ty,w,66); o.draw_style_box(UI.box(UI.PAN,12,0.12,UI.YEL,2),r); _txt(play.mission_text() if play.ms != "" else play.navn,Vector2(size.x/2+14,42+ty),21,Color.WHITE,1,w-80); var s := ""
 		if play.ms == "race": s = play.fmt(play.telap)
 		elif play.ms == "drift": s = play.fmt(maxf(0,play.tleft))
 		elif play.ms in ["cargo","bus"]: s = play.jobs.sub()
 		else: s = play.dist_text(); if play.ms == "rush" or play.ms in ["delivery","taxi"] and play.stage == 1: s = play.fmt(maxf(0,play.tleft))+"     "+s
-		_txt(s,Vector2(size.x/2+14,70),20,UI.RED.lightened(0.3) if play.tleft < 8 and play.tleft > 0 else UI.YEL,1,w-80)
+		_txt(s,Vector2(size.x/2+14,70+ty),20,UI.RED.lightened(0.3) if play.tleft < 8 and play.tleft > 0 else UI.YEL,1,w-80)
 		if play.ms not in ["race","drift"]:
-			var q := Vector2(size.x/2-w/2+22,48)
+			var q := Vector2(size.x/2-w/2+22,48+ty)
 			if hint.size() == 2 and hint[1] < 260: var g: float = signf(hint[0]); o.draw_polyline(PackedVector2Array([q+Vector2(-8*g,16),q+Vector2(-8*g,-6),q+Vector2(8*g,-6)]),UI.GRN.lightened(0.35),5,true); UI.ico(o,"right" if g > 0 else "left",q+Vector2(12*g,-6),9,UI.GRN.lightened(0.35))
 			else: o.draw_line(q+Vector2(0,16),q+Vector2(0,-12),UI.GRN.lightened(0.35),5,true)
 		if play.count > 0: var n := int(play.count); _txt(str(n) if n > 0 else G.t("go"),Vector2(size.x/2,size.y/2-40),130,UI.YEL,1,800)
 		elif play.ms == "race" and play.telap < 1.2: _txt(G.t("go"),Vector2(size.x/2,size.y/2-40),110,UI.GRN.lightened(0.3),1,800)
 	var now := Time.get_ticks_msec(); msgs = msgs.filter(func(q): return now-q[1] < 7000); toasts = toasts.filter(func(q): return now-q[1] < 3200).slice(-3); lines = lines.filter(func(q): return now-q[1] < 4200).slice(-2); var y := 120.0
 	for q in msgs: o.draw_style_box(UI.box(UI.PAN,8),Rect2(230,y-24,330,36)); _txt(q[0],Vector2(395,y+2),18,Color.WHITE,1,310); y += 42
-	y = 222.0; for q in toasts: _txt(q[0],Vector2(size.x/2,y),25,Color.WHITE,1,800); y += 34
+	y = 222.0+top()*0.7; for q in toasts: _txt(q[0],Vector2(size.x/2,y),25,Color.WHITE,1,800); y += 34
 	y = size.y-26.0; for q in lines: o.draw_rect(Rect2(size.x/2-260,y-24,520,32),Color(0.02,0.05,0.12,0.55)); _txt(q[0],Vector2(size.x/2,y),20,Color.WHITE,1,500); y -= 36
 	if Net.cv != 0: var cy := 264.0; UI.ico(o,"truck",Vector2(44,cy-6),12,UI.YEL); _txt(G.t("n_cv")+"  %d"%(Net.convoy().size()+1),Vector2(64,cy),17,UI.YEL,0,240); for id in Net.convoy(): cy += 24; var st: Array = Net.peers[id].st; _txt(str(Net.peers[id].info[0])+"  "+("" if st.size() < 15 else (G.tr3(G.REG[clampi(int(st[12]),0,G.REG.size()-1)].n) if int(st[12]) != G.region else "%.1f km"%(st[0].distance_to(play.me_pos())*play.W.scale_km/1000.0))),Vector2(64,cy),16,Color.WHITE,0,260)
 	if Net.active: y = 372.0; for id in Voice.speakers(): UI.ico(o,"mic",Vector2(44,y),12,UI.GRN.lightened(0.4)); _txt(str(Net.peers[id].info[0]),Vector2(64,y+6),17,Color.WHITE,0,200); y += 26

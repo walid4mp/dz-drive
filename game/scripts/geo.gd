@@ -28,7 +28,8 @@ func ck(x: float, z: float) -> Vector2i: return Vector2i(floori((x-X0)/CH),floor
 func build(rid: String) -> void:
 	id = rid; geo = true; P = CFG["oran"].duplicate(); P.g = 0.75; P.sky = "day"; var D: String = DIR[rid]; M = JSON.parse_string(FileAccess.get_file_as_string(D+"meta.json")); lcv = LC.duplicate(); if id in ["annaba","algiers","guelma"]: lcv[0] = Color(0.37,0.40,0.26,0.20); lcv[10] = Color(0.33,0.39,0.23,0.28) # the humid coast is greener
 	X0 = M.x0; pw = M.has("pw"); Z0 = M.z0; CE = M.cell; NX = int(M.nx); NZ = int(M.nz); NCX = int(M.ncx); NCZ = int(M.ncz); CH = CE*16; HI = 1.0/M.hs; scale_km = M.scale
-	R = ([2,3,3,4] if M.scale == 1 else [1,1,1,1])[int(G.s.q)]; _env(); env.fog_density = 0.00016; progress.emit(0.03); await get_tree().process_frame
+	R = ([2,3,3,4] if M.scale == 1 else [1,1,1,1])[int(G.s.q)]; _env(); env.fog_density = 0.00016; if id == "algiers": air.az = 91.0 # light from behind when one drives in along the bay
+	progress.emit(0.03); await get_tree().process_frame
 	HB = unz(rd(D+"h.bin"),NX*NZ*2); CV = unz(rd(D+"cover.bin"),NX*NZ); progress.emit(0.12); await get_tree().process_frame
 	var b := rd(D+"bld.bin"); BB = unz(b.slice(4),b.decode_s32(0)); bo = (NCX*NCZ+1)*4; b = rd(D+"roads.bin"); var raw := unz(b.slice(40),b.decode_s32(0)); var s := []; var o := 0
 	for k in 9: var n := b.decode_s32(4+k*4); s.append(raw.slice(o,o+n)); o += n
@@ -82,7 +83,7 @@ func _mats() -> void:
 		i.generate_mipmaps(); im.append(i)
 	var ta := Texture2DArray.new(); ta.create_from_images(im); mbld = ShaderMaterial.new(); mbld.shader = load("res://shaders/bld.gdshader"); mbld.set_shader_parameter("fac",ta); mbld.set_shader_parameter("white",0.55 if id == "algiers" else 0.0)
 	mland = ShaderMaterial.new(); mland.shader = load("res://shaders/land.gdshader"); for k in ["grass","sand","rock"]: mland.set_shader_parameter(k,load("res://tex/ph_%s.jpg"%k))
-	mland.set_shader_parameter("pav",load("res://tex/ph_paver.jpg")); pal = palm_mesh(); tre = tree_mesh(); cyp = tree_mesh(true); lam = lamp_mesh(); var b := ML.MB.new(); b.loft(Transform3D(),[[0,0.7,0.7],[1.3,0.7,0.7],[1.45,0.1,0.1]],8,Color.WHITE); tnk = b.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9))
+	mland.set_shader_parameter("pav",load("res://tex/ph_paver.jpg")); pal = date_mesh(); tre = tree_mesh(); cyp = tree_mesh(true); lam = lamp_mesh(); var b := ML.MB.new(); b.loft(Transform3D(),[[0,0.7,0.7],[1.3,0.7,0.7],[1.45,0.1,0.1]],8,Color.WHITE); tnk = b.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9))
 	b = ML.MB.new(); b.bx(Vector3(0,0.35,0),Vector3(0.32,0.7,0.32),Color(0.60,0.58,0.54)); for x in [-0.1,0.1]: for z in [-0.1,0.1]: b.bx(Vector3(x,1.15,z),Vector3(0.035,0.95,0.035),Color(0.36,0.20,0.13))
 	rbr = b.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9)); b = ML.MB.new(); b.bx(Vector3(0,0.5,0),Vector3(0.06,1.0,0.06),Color(0.4,0.4,0.42)); b.loft(Transform3D(Basis(Vector3.RIGHT,-0.95),Vector3(0,1.15,0)),[[0.0,0.05,0.05],[0.05,0.3,0.3],[0.16,0.52,0.52],[0.15,0.50,0.50],[0.02,0.05,0.05]],12,Color(0.80,0.80,0.77)); dsh = b.commit(ArrayMesh.new(),ML.std("trim2",Color.WHITE,0.9))
 # ---------------------------------------------------------------- streaming
@@ -159,7 +160,7 @@ class RB2:
 		var k := v.size(); v.append(a); v.append(b); v.append(cc); v.append(d); for q in 4: n.append(nn); c.append(col); u2.append(Vector2(l,sd))
 		u.append(ua); u.append(Vector2(ub.x,ua.y)); u.append(ub); u.append(Vector2(ua.x,ub.y)); i.append_array([k,k+2,k+1,k,k+3,k+2])
 var lcv := []
-const LC := [Color(0.40,0.37,0.31,0.03),Color(0.37,0.355,0.33,0.0),Color(0.31,0.36,0.23,0.33),Color(0.47,0.47,0.34,0.22),Color(0.60,0.55,0.44,0.0),Color(0.36,0.44,0.27,0.33),Color(0.50,0.45,0.38,0.66),Color(0.42,0.42,0.41,0.97),Color(0.62,0.62,0.60,0.02),Color(0.28,0.52,0.20,0.33),Color(0.46,0.47,0.30,0.22),Color(0.53,0.49,0.38,0.0),Color(0.41,0.40,0.385,0.93)]
+const LC := [Color(0.40,0.37,0.31,0.03),Color(0.37,0.355,0.33,0.0),Color(0.31,0.36,0.23,0.33),Color(0.47,0.47,0.34,0.22),Color(0.60,0.55,0.44,0.0),Color(0.37,0.42,0.28,0.28),Color(0.50,0.45,0.38,0.66),Color(0.42,0.42,0.41,0.97),Color(0.62,0.62,0.60,0.02),Color(0.36,0.44,0.25,0.29),Color(0.46,0.47,0.30,0.22),Color(0.53,0.49,0.38,0.0),Color(0.41,0.40,0.385,0.93)]
 const TINT := [[Color(1,0.98,0.94),Color(1,0.93,0.82),Color(0.98,0.88,0.80),Color(0.92,0.94,0.96),Color(1,0.96,0.84),Color(0.96,0.86,0.72)],[Color(1,1,0.98),Color(1,0.96,0.86),Color(0.98,0.92,0.80),Color(1,0.98,0.92)],[Color(1,0.98,0.95),Color(0.98,0.92,0.84),Color(0.92,0.95,0.98),Color(1,0.90,0.80)],[Color(1,1,1),Color(0.94,0.96,1),Color(1,0.97,0.92)],[Color(1,1,1),Color(0.86,0.92,1),Color(1,0.92,0.82)],[Color(1,1,1)],[Color(1,1,1),Color(1,0.94,0.86)],[Color(1,1,1),Color(1,0.95,0.9)],[Color(1,1,1)],[Color(0.95,0.95,0.95)],[Color(1,1,1),Color(0.92,0.90,0.88),Color(1,0.94,0.88)],[Color(1,1,1),Color(0.90,0.96,1),Color(1,0.90,0.84),Color(0.94,1,0.90),Color(1,1,0.90),Color(0.92,0.90,0.90)],[Color(1,1,1),Color(0.98,0.95,0.90)],[Color(0.88,0.87,0.85),Color(0.88,0.84,0.77),Color(0.83,0.86,0.88)]]
 const LAY := [0,1,2,3,4,5,6,7,7,7,12,13,14,15]
 func _h(x: float, z: float) -> float: var q := sin(x*12.9898+z*78.233)*43758.5453; return q-floorf(q)
@@ -243,6 +244,7 @@ func _rds(k: Vector2i, o: Vector3, out: Dictionary) -> void:
 				if du < 0.3 and town and cl <= 5 and sd >= 1.2 and floori((s+5)/23.0) != floori((m+5)/23.0): out.cand.append([p+rr*(hw+sd-0.75)*(1.0 if _h(p.y*1.7,p.x) < 0.5 else -1.0),atan2(d.x,d.y)+PI*0.5,_h(p.x*1.3,p.y*0.7),cl])
 				if du < 0.3 and cl >= 4 and cl <= 5 and hw > 2.9 and one == 0 and floori(s/9.0) != floori(m/9.0) and _h(p.y,p.x) < (0.26 if sd >= 1.6 else 0.08): var c0 := p+rr*(hw+0.4 if sd >= 1.6 else hw-1.0); out.park.append([Vector3(c0.x,terr(c0.x,c0.y)+0.03,c0.y),atan2(-d.x,-d.y)])
 			s = m
+	_rails(k,o,out,ci)
 	for q in row:
 		if q[0] != "lamp" and clr.has(_c4(q[2].x,q[2].y)): continue
 		if _onroad(q[2],q[4],out,0.4): continue
@@ -254,6 +256,24 @@ func _rds(k: Vector2i, o: Vector3, out: Dictionary) -> void:
 		var e := pcs[3*c]; if not dks.ad.has(e): continue
 		var a := eof[e]+pcs[3*c+1]; var z := eof[e]+pcs[3*c+2]; var P2 := PackedVector2Array(); for q in range(a,z+1): P2.append(Vector2(ept[2*q],ept[2*q+1]))
 		dks.build(out.deck,out,o,e,_fit(P2,dks.wid(e)),dks.ad[e][0][a-eof[e]],near)
+func _rails(k: Vector2i, o: Vector3, out: Dictionary, ci: int) -> void: # steel rails along both sides of a motorway, open wherever another road joins or comes close
+	var b: RB2 = out.deck; var c := Color(0.74,0.76,0.78)
+	for cc in range(pofs[ci],pofs[ci+1]):
+		var e := pcs[3*cc]; if ecls(e) != 0 or ew(e) < 7.5 or dks.ad.has(e): continue
+		var a := eof[e]+pcs[3*cc+1]; var z := eof[e]+pcs[3*cc+2]; var s := 0.0; for q in range(eof[e],a): s += Vector2(ept[2*q],ept[2*q+1]).distance_to(Vector2(ept[2*q+2],ept[2*q+3]))
+		var hw := ew(e)*0.5+0.9; var pts := PackedVector2Array()
+		for q in range(a,z): var p := Vector2(ept[2*q],ept[2*q+1]); var p1 := Vector2(ept[2*q+2],ept[2*q+3]); var n := maxi(1,ceili(p.distance_to(p1)/8.0)); for t in n: pts.append(p.lerp(p1,float(t)/n))
+		pts.append(Vector2(ept[2*z],ept[2*z+1])); var nq := pts.size(); var nr := PackedVector2Array(); for q in nq: var d := (pts[mini(q+1,nq-1)]-pts[maxi(q-1,0)]).normalized(); nr.append(Vector2(-d.y,d.x))
+		for q in nq-1:
+			var l := pts[q].distance_to(pts[q+1]); var mid := s+l*0.5; s += l; if mid < 26.0 or mid > elen[e]-26.0: continue
+			for sg in [1.0,-1.0]:
+				var A: Vector2 = pts[q]+nr[q]*hw*sg; var B: Vector2 = pts[q+1]+nr[q+1]*hw*sg; if _onroad(A,e,out,1.6) or _onroad(B,e,out,1.6) or clr.has(_c4(A.x,A.y)) or clr.has(_c4(B.x,B.y)) or dks.at(A.x,A.y,9999.0) > 0.3: continue
+				var P0 := Vector3(A.x-o.x,terr(A.x,A.y),A.y-o.z); var P1 := Vector3(B.x-o.x,terr(B.x,B.y),B.y-o.z); var nn := Vector3(-nr[q].x*sg,0.25,-nr[q].y*sg).normalized()
+				for h in [[0.44,0.58,0.92],[0.60,0.76,1.0]]: b.q4(P0+Vector3.UP*h[0],P1+Vector3.UP*h[0],P1+Vector3.UP*h[1],P0+Vector3.UP*h[1],nn,Color(c.r*h[2],c.g*h[2],c.b*h[2]),Vector2.ZERO,Vector2.ONE,0,0)
+				for t in [0.0,0.5]: var x := P0.lerp(P1,t); var dr := (P1-P0).normalized()*0.06; b.q4(x-dr-Vector3.UP*0.3,x+dr-Vector3.UP*0.3,x+dr+Vector3.UP*0.72,x-dr+Vector3.UP*0.72,nn,Color(0.46,0.47,0.49),Vector2.ZERO,Vector2.ONE,0,0)
+				var w := wall_poly([A,B]); var gs := {}; for x in [A,B,(A+B)*0.5]: gs[Vector2i(floori(x.x/24),floori(x.y/24))] = 1
+				for g in gs: if not out.cells.has(g): out.cells[g] = []
+				for g in gs: out.cells[g].append(w)
 func _onroad(p: Vector2, me: int, out: Dictionary, m: float) -> bool: # another carriageway runs here, also one of the next chunk
 	for s in out.segs.get(Vector2i(floori(p.x/32),floori(p.y/32)),[]): if s[3] != me and p.distance_to(Geometry2D.get_closest_point_to_segment(p,s[0],s[1])) < s[2]+m: return true
 	var k: Vector2i = out.k; var seen := {k:1}

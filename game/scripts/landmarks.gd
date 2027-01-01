@@ -10,6 +10,20 @@ static func circ(p: Vector3, r: float) -> void:
 	for a in range(floori((p.x-r)/24),floori((p.x+r)/24)+1): for b in range(floori((p.z-r)/24),floori((p.z+r)/24)+1): var k := Vector2i(a,b); if not W.ccells.has(k): W.ccells[k] = []
 	for a in range(floori((p.x-r)/24),floori((p.x+r)/24)+1): for b in range(floori((p.z-r)/24),floori((p.z+r)/24)+1): W.ccells[Vector2i(a,b)].append([null,Vector3(p.x,p.z,r)])
 static func name3(p: Vector3, t: String, h: float) -> void: pass
+static func great_minaret(b: ML.MB, t: Transform3D) -> void: # Djamaa El Djazair, 265 m: cream shaft with open-work panels between blue storeys, glass lantern
+	var cr := Color(0.90,0.87,0.79); var bl := Color(0.10,0.24,0.38); var br := Color(0.47,0.33,0.20); var dk := Color(0.20,0.15,0.11); b.box(t*Transform3D(Basis(),Vector3(0,114,0)),Vector3(25,228,25),cr)
+	for f in 4:
+		var F := t*Transform3D(Basis(Vector3.UP,f*PI*0.5),Vector3.ZERO); b.box(F*Transform3D(Basis(),Vector3(0,118,12.55)),Vector3(9.4,214,0.4),dk)
+		for g in 5:
+			var y0 := 12.0+g*43.0; b.box(F*Transform3D(Basis(),Vector3(0,y0+37.2,12.8)),Vector3(9.4,8.4,0.5),bl); for x in [-2.4,0.0,2.4]: b.box(F*Transform3D(Basis(),Vector3(x,y0+37.2,13.08)),Vector3(0.28,8.4,0.1),cr)
+			for r in 4: # a rosette in every square: ring, star and heart
+				var c := Vector3(0,y0+4.2+r*8.4,12.85); for q in [[7.9,br,0.0,0.0],[7.9,br*1.18,PI*0.25,0.0]]: b.box(F*Transform3D(Basis(Vector3.BACK,q[2]),c+Vector3(0,0,0.05 if q[2] > 0 else 0.0)),Vector3(7.7,7.7,0.3)*(1.0 if q[2] == 0 else 0.68),q[1])
+				b.box(F*Transform3D(Basis(Vector3.BACK,PI*0.25),c+Vector3(0,0,0.28)),Vector3(3.7,3.7,0.2),dk); b.box(F*Transform3D(Basis(),c+Vector3(0,0,0.36)),Vector3(2.0,2.0,0.2),br*1.35)
+	b.box(t*Transform3D(Basis(),Vector3(0,228.6,0)),Vector3(26,1.6,26),cr); b.box(t*Transform3D(Basis(),Vector3(0,242,0)),Vector3(20,26,20),bl)
+	for f in 4:
+		var F := t*Transform3D(Basis(Vector3.UP,f*PI*0.5),Vector3.ZERO); for x in 5: b.box(F*Transform3D(Basis(),Vector3(-10.0+x*5.0,242,10.1)),Vector3(0.7,26,0.5),cr*0.92)
+		for y in 4: b.box(F*Transform3D(Basis(),Vector3(0,233.0+y*7.2,10.15)),Vector3(20,0.5,0.4),cr*0.92)
+	b.box(t*Transform3D(Basis(),Vector3(0,255.6,0)),Vector3(21.5,1.4,21.5),cr); b.loft(t*Transform3D(Basis(),Vector3(0,256,0)),[[0,1.6,1.6],[7,0.3,0.3],[9,0.9,0.9],[10,0.1,0.1]],8,Color(0.80,0.66,0.38))
 static func minaret(q: Array) -> Node3D: # dome on the hall and a square Maghrebi minaret beside it
 	var b := ML.MB.new(); var w := Color(0.96,0.95,0.90); var g := Color(0.10,0.42,0.32); var r := clampf(q[1]*0.22,1.6,7.0); var c: Vector3 = q[0]; b.loft(Transform3D(Basis(),c),[[0,r,r],[r*0.35,r*1.02,r*1.02],[r*0.8,r*0.72,r*0.72],[r*1.12,r*0.3,r*0.3],[r*1.25,0.05,0.05]],18,g); b.loft(Transform3D(Basis(),c+Vector3(0,r*1.2,0)),[[0,0.12,0.12],[1.4,0.05,0.05]],6,Color(0.85,0.68,0.2))
 	var m: Vector3 = q[2]; var h := 15.0+r*2.4; b.bx(m+Vector3(0,h/2-1,0),Vector3(3,h+2,3),w); b.bx(m+Vector3(0,h*0.72,0),Vector3(3.12,2.2,3.12),g); b.bx(m+Vector3(0,h,0),Vector3(3.8,0.5,3.8),w*0.92); b.bx(m+Vector3(0,h+1.9,0),Vector3(1.7,3.6,1.7),w); b.loft(Transform3D(Basis(),m+Vector3(0,h+3.7,0)),[[0,1.0,1.0],[0.7,0.8,0.8],[1.3,0.1,0.1]],10,g)
@@ -88,8 +102,7 @@ static func _alger() -> void: # own simplified models at the real coordinates
 	var ty := 1.179; o = at(3.13799,36.7358)+Vector3(0,0,165).rotated(Vector3.UP,ty); o.y = hgt(o.x,o.z); b = ML.MB.new(); W.skipb.append(Vector3(o.x,o.z,225)); b.bx(Vector3(0,0,0),Vector3(150,3,300),Color(0.84,0.81,0.74)); b.bx(Vector3(0,22,70),Vector3(145,44,145),wh); b.bx(Vector3(0,40,70),Vector3(146,3,146),gold*0.95); b.bx(Vector3(0,46,70),Vector3(90,6,90),wh)
 	b.loft(Transform3D(Basis(),Vector3(0,48,70)),[[0,25,25],[7,25.6,25.6],[14,23,23],[22,14,14],[27,4,4],[29,0.8,0.8],[36,0.1,0.1]],36,Color(0.88,0.86,0.80)); for s in [-1,1]: for q in 9: b.bx(Vector3(s*68,8,-10-q*14.5),Vector3(4,16,4),wh)
 	for s in [-1,1]: b.bx(Vector3(s*68,17,-68),Vector3(8,2,132),wh)
-	b.bx(Vector3(0,4,-142),Vector3(110,8,14),wh); b.bx(Vector3(0,120,-165),Vector3(26,240,26),Color(0.90,0.88,0.82)); for q in 18: b.bx(Vector3(0,22+q*12,-165),Vector3(20,8.5,26.4),Color(0.66,0.62,0.52)); b.bx(Vector3(0,22+q*12,-165),Vector3(26.4,8.5,20),Color(0.66,0.62,0.52))
-	b.bx(Vector3(0,250,-165),Vector3(18,22,18),Color(0.42,0.52,0.56)); b.loft(Transform3D(Basis(),Vector3(0,261,-165)),[[0,2,2],[4,0.3,0.3]],8,gold); put(b,o,ty,16000); circ(o+Vector3(0,0,-165).rotated(Vector3.UP,ty),17); for x in [-45,0,45]: for z in [25,70,115]: circ(o+Vector3(x,0,z).rotated(Vector3.UP,ty),29)
+	b.bx(Vector3(0,4,-142),Vector3(110,8,14),wh); great_minaret(b,Transform3D(Basis(),Vector3(0,0,-165))); put(b,o,ty,16000); circ(o+Vector3(0,0,-165).rotated(Vector3.UP,ty),17); for x in [-45,0,45]: for z in [25,70,115]: circ(o+Vector3(x,0,z).rotated(Vector3.UP,ty),29)
 	# Notre-Dame d'Afrique above Bologhine
 	o = at(3.0426,36.8011); b = ML.MB.new(); W.skipb.append(Vector3(o.x,o.z,42)); var st := Color(0.86,0.78,0.62); b.bx(Vector3(0,-3,0),Vector3(52,8,40),Color(0.82,0.78,0.70)); b.bx(Vector3(4,8,0),Vector3(30,16,20),st); b.loft(Transform3D(Basis(),Vector3(4,15,0)),[[0,9,9],[7,9,9],[8,9.6,9.6],[13,8.4,8.4],[18,5,5],[21,1,1],[22,1.6,1.6],[25,1.2,1.2],[27,0.1,0.1]],24,Color(0.72,0.74,0.72)); b.bx(Vector3(-15,16,0),Vector3(7.5,34,7.5),st); b.loft(Transform3D(Basis(),Vector3(-15,33,0)),[[0,4,4],[3,3.8,3.8],[7,1.5,1.5],[9,0.1,0.1]],14,Color(0.72,0.74,0.72))
 	for s in [-1,1]: for q in 3: b.loft(Transform3D(Basis(),Vector3(-6+q*10,14,s*10)),[[0,3,3],[4,3,3],[7,1.6,1.6],[8.5,0.1,0.1]],12,st*0.96)

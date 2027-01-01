@@ -15,7 +15,7 @@ var zz := Zigzag.new(); var eon := false; var eT := 0.0; var drift := 0.0; var s
 var seats := [null,null,null,null]; var seat := -1; var ride_id := 0; var asked := {}; var chatT := 0.0; var drv: Human
 # health and equipment
 var life := 100.0; var out := 0.0; var limp := 0.0; var hurtT := 0.0; var item := ""; var torch: SpotLight3D; var fall := 0.0
-var nav := false; var navn := ""; var gems := []; var disc := 0.0; var bubbles := []; var sp3 := []; var gear: Gear; var rig: Rig; var jobs: Jobs; var shops: Shops; var tank := 100.0; var fuelT := 0.0; var stp := 0.0; var man := false; var shopat := {}; var pumpat := false
+var clando: Clando; var nav := false; var navn := ""; var gems := []; var disc := 0.0; var bubbles := []; var sp3 := []; var gear: Gear; var rig: Rig; var jobs: Jobs; var shops: Shops; var tank := 100.0; var fuelT := 0.0; var stp := 0.0; var man := false; var shopat := {}; var pumpat := false
 signal finished(ok: bool, title: String, lines: Array, coins: int); signal note(t: String); signal gone(id: int, r: int); var go_reg := 0; signal ask(kind: String, from: int, text: String); signal talkto(q: Dictionary); signal gate(r: int); signal shop(k: String)
 func gear_text() -> String: return "N" if not eon else "R" if vel.dot(fwd(yaw)) < -0.4 else "P" if rig.park else str(eng.gear)
 func scr_off() -> bool: return not active
@@ -26,7 +26,7 @@ func setup(w: World) -> void:
 	car = CarVis.new(); add_child(car); me = Human.new(); add_child(me); eng = EngineSnd.new(); add_child(eng); rig = Rig.new(); add_child(rig); rig.setup(self); refresh(); skid = _loop("skid")
 	head = SpotLight3D.new(); head.spot_range = 75; head.spot_angle = 34; head.light_energy = 0.0; head.light_color = Color(1,0.95,0.84); add_child(head); torch = SpotLight3D.new(); torch.spot_range = 22; torch.spot_angle = 24; torch.light_energy = 0.0; add_child(torch)
 	beacon = MeshInstance3D.new(); var b := ML.MB.new(); b.loft(Transform3D(),[[0,3,3],[14,3,3]],28,Color.WHITE,[Color(1,0.78,0.1,0.75),Color(1,0.78,0.1,0.0)]); b.loft(Transform3D(),[[0.15,3.2,3.2],[0.15,2.6,2.6]],28,Color(1,0.8,0.1,0.95)); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true; beacon.mesh = b.commit(ArrayMesh.new(),m); beacon.visible = false; add_child(beacon)
-	place_car(W.spawn,W.spawn_yaw); fx = Fx.new(); add_child(fx); fx.setup(self); police = Police.new(); add_child(police); police.setup(self); pulse = Pulse.new(); pulse.setup(self); crowd = Crowd.new(); add_child(crowd); crowd.setup(self); tr = Traffic.new(); add_child(tr); tr.setup(self); sky = Weather.new(); add_child(sky); sky.setup(self); gear = Gear.new(); add_child(gear); gear.setup(self); shops = W.shops; jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
+	place_car(W.spawn,W.spawn_yaw); fx = Fx.new(); add_child(fx); fx.setup(self); police = Police.new(); add_child(police); police.setup(self); pulse = Pulse.new(); pulse.setup(self); crowd = Crowd.new(); add_child(crowd); crowd.setup(self); clando = Clando.new(); clando.setup(self); tr = Traffic.new(); add_child(tr); tr.setup(self); sky = Weather.new(); add_child(sky); sky.setup(self); gear = Gear.new(); add_child(gear); gear.setup(self); shops = W.shops; jobs = Jobs.new(); add_child(jobs); jobs.setup(self)
 	var r2 := RandomNumberGenerator.new(); r2.seed = 11
 	if W is Motorway: W.entered.connect(func(q: int): hud.ttl = [Motorway.Z[q][0],G.tr3(Motorway.Z[q][1]),4.0]; G.snd("ding",0.5))
 	if W is GeoWorld: W.streamed.connect(_streamed); for k in W.chunks: _streamed(k,W.chunks[k].park)
@@ -93,7 +93,7 @@ func _physics_process(dt: float) -> void:
 	gear.tick(dt); zz.tick(self,dt); if W is Motorway: W.life.tick(self,dt)
 	if shops: shops.tick(self)
 	if W.depots: W.depots.tick(self,dt)
-	tr.tick(dt); crowd.tick(dt); police.tick(dt); fx.tick(dt); sky.tick(dt); _seatvis(); if out <= 0: _mission(dt); jobs.tick(dt); _camera(dt)
+	tr.tick(dt); clando.tick(dt); crowd.tick(dt); police.tick(dt); fx.tick(dt); sky.tick(dt); _seatvis(); if out <= 0: _mission(dt); jobs.tick(dt); _camera(dt)
 	_remote(dt); _parkvis(); _world(dt); _bubbles(); plc.tick(dt,self)
 	netT += dt; if netT > 0.066: netT = 0; Net.send_state([pos if driving else hp,yaw if driving else hyaw,driving,vel.dot(fwd(yaw)) if driving else hspd,6 if out > 0 or fall > 0 else emote,pos,yaw,ride_id if seat >= 0 else 0,maxi(seat,0),(1 if lights() else 0)|(2 if burn or absf(slip) > 0.25 else 0)|(4 if police.heat > 0.0 else 0),wh,0 if item == "" or driving or seat >= 0 else Gear.ids().find(item)+1,G.region,rig.tl.yaw if rig.tl else yaw,RigNet.flags(self) if driving else 16]); netR -= 1; if netR <= 0 and Net.active: netR = 8; Net.push_rig(RigNet.mine(self))
 	saveT += dt; if saveT > 15: saveT = 0; G.save()
@@ -320,7 +320,7 @@ func unboard(k: int) -> void:
 	var s = seats[k]; if s == null: return
 	seats[k] = null; if s.k == "peer": Net.send(s.id,"off",0); return
 	if s.h: s.h.queue_free()
-	var f := fwd(yaw); var q: Dictionary = s.q; q.p = pos+Vector3(-f.z,0,f.x)*2.2; q.p.y = W.ground(q.p.x,q.p.z,pos.y+0.5); q.st = "stand"; q.t = 5.0; q.f = Vector3(-f.z,0,f.x); q.n.visible = true; var e := W.near_edge(q.p,60.0); if not e.is_empty() and e.e >= 0: q.e = e.e; q.dir = 1; q.pts = W.lane(e.e,1,crowd.so(e.e)); q.i = 0
+	var f := fwd(yaw); var q: Dictionary = s.q; clando.left(q); q.p = pos+Vector3(-f.z,0,f.x)*2.2; q.p.y = W.ground(q.p.x,q.p.z,pos.y+0.5); q.st = "stand"; q.t = 5.0; q.f = Vector3(-f.z,0,f.x); q.n.visible = true; var e := W.near_edge(q.p,60.0); if not e.is_empty() and e.e >= 0: q.e = e.e; q.dir = 1; q.pts = W.lane(e.e,1,crowd.so(e.e)); q.i = 0
 	say(q,"bye",1.95); G.snd("door",0.9); _door(k)
 func _seatvis() -> void:
 	for k in range(1,seats.size()): var s = seats[k]; if s != null and s.k == "npc" and s.h == null: s.h = sit(car,k,G.look(s.q.lk))
@@ -392,9 +392,9 @@ func _camera(dt: float) -> void:
 		if cammode == 4: var sd := Vector3(-f.z,0,f.x).rotated(Vector3.UP,look.x); var o: Vector3 = pos-f*(ln*0.5-car.spec.L*0.5 if big else 0.0); var w2: Vector3 = o+sd*(5.6+ln*0.62)+Vector3.UP*(1.6+H*0.35+look.y*4); w2.y = maxf(w2.y,W.ground(w2.x,w2.z,w2.y)+0.6); cam.look_at_from_position(w2+jit,o+Vector3.UP*H*0.5); cam.fov = 60; return
 		var dir := f; if v > 4 and vel.dot(f) > 0: dir = (f*0.62+vel.normalized()*0.38).normalized()
 		if rig.tl and look_t < 0: dir = (dir*0.45+fwd(rig.tl.yaw)*0.55).normalized()
-		var ex := 0.0 if not big else (ln-4.6)*0.62+1.6; var ang := atan2(-dir.x,-dir.z)+look.x if cammode != 5 else look.x; var dist := ((5.3 if cammode == 0 else 8.2)-(1.7 if car.bike else 0.0))+v*0.018+ex*(1.0 if cammode == 0 else 1.25); var hh := H+(0.50 if cammode == 0 else 1.9)+look.y*(4.0+ex)+(ex*0.12 if big else 0.0); var ctr := Vector3(pos.x,cy,pos.z); if rig.tl: ctr -= f*3.0
+		var ex := 0.0 if not big else (ln-4.6)*0.62+1.6; var ang := atan2(-dir.x,-dir.z)+look.x if cammode != 5 else look.x; var rate := 9.0+v*0.12; var dist := ((6.5 if cammode == 0 else 8.6)-(1.7 if car.bike else 0.0))+v*0.010-(v/rate if not big else v/rate*0.5)+ex*(1.0 if cammode == 0 else 1.25); var hh := H+(0.44 if cammode == 0 else 1.9)+look.y*(4.0+ex)+(ex*0.12 if big else 0.0); var ctr := Vector3(pos.x,cy,pos.z); if rig.tl: ctr -= f*3.0
 		var want := ctr-fwd(ang)*dist+Vector3.UP*hh
-		cpos = cpos.lerp(want,1-exp(-(9.0+v*0.12)*dt)) if cpos.distance_to(want) < 30 else want; want = cpos; want.y = maxf(want.y,W.ground(want.x,want.z,want.y)+0.6); var aim := ctr+Vector3.UP*(H*(0.80 if not big else 0.55)+0.25)+fwd(ang)*3.2*(1.0 if cammode != 5 else 0.0); cam.look_at_from_position(want+jit,aim); cam.fov = lerpf(cam.fov,62+minf(v*0.34,20),1-exp(-4*dt))
+		cpos = cpos.lerp(want,1-exp(-rate*dt)) if cpos.distance_to(want) < 30 else want; want = cpos; want.y = maxf(want.y,W.ground(want.x,want.z,want.y)+0.6); var aim := ctr+Vector3.UP*(H*(0.80 if not big else 0.55)+0.25)+fwd(ang)*3.2*(1.0 if cammode != 5 else 0.0); cam.look_at_from_position(want+jit,aim); cam.fov = lerpf(cam.fov,56+minf(v*0.20,16),1-exp(-4*dt))
 	elif gear.zoom: # binoculars
 		var e := hp+Vector3(0,1.62,0); var a := Vector3(-sin(look.x)*cos(look.y),-sin(look.y),-cos(look.x)*cos(look.y)); cam.look_at_from_position(e+a*0.4,e+a*5.0); cam.fov = 13.0; me.visible = false
 	else:
@@ -465,12 +465,14 @@ func turn_hint() -> Array: # [angle, metres] of the next real bend
 		var j := k-1; l = 0.0; while j > 0 and l < 10: l += route[j].distance_to(route[j-1]); j -= 1
 		var a := (route[k]-route[j]).angle_to(route[q]-route[k]); if absf(a) > 0.6: return [a,s]
 	return []
+var fee := 0 # agreed price of a clandestine ride
 func clear_mission() -> void:
-	ms = ""; nav = false; beacon.visible = false; route = PackedVector2Array(); cps = []; count = 0; dname = []
+	ms = ""; fee = 0; nav = false; beacon.visible = false; route = PackedVector2Array(); cps = []; count = 0; dname = []
 	for v in rivals: v.n.queue_free()
 	rivals = []; if fare: fare.queue_free(); fare = null
 func trip(q: Dictionary) -> void: # the passenger names a real place
 	if ms != "" and ms != "trip": return
+	if q.has("dest"): var D: Array = q.dest; clear_mission(); ms = "trip"; stage = 1; telap = 0; tleft = 9999; dname = D[0]; fee = q.fee; set_target(D[1]); cps = [float(q.len)]; toast(G.t("takeme")+"  "+G.tr3(D[0])); return
 	var L := W.dests().filter(func(d): return d[1].distance_to(pos) > 500); var c := pos; L.sort_custom(func(a,b): return a[1].distance_to(c) < b[1].distance_to(c)); if L.is_empty(): return
 	var d: Array = L[rng.randi()%mini(L.size(),6)]; clear_mission(); ms = "trip"; stage = 1; telap = 0; tleft = 9999; dname = d[0]; set_target(d[1]); cps = [_rl(pos,target)]; toast(G.t("takeme")+"  "+G.tr3(d[0]))
 func begin(k: String) -> void:
@@ -520,7 +522,7 @@ func _mission(dt: float) -> void:
 	if ms != "rush" and vel.length() > 5: return
 	match ms:
 		"trip","inter":
-			var L: float = cps[0]; var c := int(200+L*0.7)/10*10; var w := ms == "trip"; var nm: Array = dname; if w: for k in range(1,seats.size()): if seats[k] != null and seats[k].k == "npc": unboard(k)
+			var L: float = cps[0]; var c := fee if fee > 0 else int(200+L*0.7)/10*10; var w := ms == "trip"; var nm: Array = dname; if w: for k in range(1,seats.size()): if seats[k] != null and seats[k].k == "npc": unboard(k)
 			_win(mini(c,9000),int(30+L*0.03),[[G.t("goto_dest") if w else G.t("arrived"),G.tr3(nm)],[G.t("dist"),"%.1f km"%(L*W.scale_km/1000)]])
 		"delivery","taxi":
 			if stage == 0: 

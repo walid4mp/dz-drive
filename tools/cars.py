@@ -30,7 +30,7 @@ def car(id,**S):
     SP[id]=dict(L=S['L'],W=S['W'],H=S['H'],R=R,zf=zf,zr=zr,d1=round(zf+R+.13,3),d2=round(float(d2),3),d3=round(d3,3),pf=pl(0,pf,-1),pr=pl(-1,pr,1),hood=round(S['cab'][0],3),boot=round(S['cab'][3],3),belt=round(float(top(0.)),3),px=S.get('px',0.))
     G=np.array(rows); q=gridq(len(rows),M); n=normals(G,q,False)
     if n[(NT//2)*M+M//2,0]<0:q=q[:,::-1];n=-n
-    V=np.zeros((len(rows)*M,K)); V[:,:3]=G.reshape(-1,3);V[:,3:6]=n;V[:,6]=np.tile(Sf,len(rows));V[:,7]=np.tile(Sr,len(rows));V[:,8]=np.repeat(tv,M);V[:,10]=np.clip(.45+.55*(V[:,1]-.1)/.35,0,1); T=V[q]
+    V=np.zeros((len(rows)*M,K)); V[:,:3]=G.reshape(-1,3);V[:,3:6]=n;V[:,6]=np.tile(Sf,len(rows));V[:,7]=np.tile(Sr,len(rows));V[:,8]=np.repeat(tv,M);V[:,10]=np.clip(S.get('ao0',.45)+(1-S.get('ao0',.45))*(V[:,1]-.1)/.35,0,1); T=V[q]
     ar=np.linalg.norm(np.cross(T[:,1,:3]-T[:,0,:3],T[:,2,:3]-T[:,0,:3]),axis=1);T=T[ar>1e-9]
     # drop hidden deck under the cabin
     za,zb,zc,zd=S['cab']; wb=S.get('wb',.90)*W; wt=S.get('wt',.70)*W; c=T[:,:,:3].mean(1); T=T[~((c[:,2]>za+.45)&(c[:,2]<zd-.45)&(c[:,0]<wb-.16)&(T[:,:,8].min(1)>1.02))]
@@ -87,7 +87,7 @@ def car(id,**S):
     if S.get('roofmat'): I,T=cut(T,lambda t:t[:,:,8]-1.0); P.add(I,S['roofmat'])
     P.add(T,'paint')
     # mirrors: body, glass, arm, turn light
-    zm=S.get('zm',za+.62); ym=float(top(zm))+.10; xm=wb+.10; P.loft([((xm+.01,ym,zm-.075),.02,.02,1.),((xm+.012,ym+.002,zm-.06),.075,.045,.8),((xm+.012,ym+.004,zm-.01),.105,.066,.75),((xm+.012,ym+.004,zm+.05),.112,.073,.7)],S.get('mirmat','paint'),18); P.loft([((xm+.012,ym+.004,zm+.05),.112,.073,.7),((xm+.012,ym+.004,zm+.052),.001,.001,1)],'glass',18); P.tube([(wb-.05,ym-.07,zm),(xm-.02,ym-.035,zm)],.018,'gloss')
+    zm=S.get('zm',za+.62); ym=float(top(zm))+.10; xm=wb+.10; P.loft([((xm+.01,ym,zm-.075),.02,.02,1.),((xm+.012,ym+.002,zm-.06),.075,.045,.8),((xm+.012,ym+.004,zm-.01),.105,.066,.75),((xm+.012,ym+.004,zm+.05),.112,.073,.7)],S.get('mirmat','paint'),18); P.loft([((xm+.012,ym+.004,zm+.05),.112,.073,.7),((xm+.012,ym+.004,zm+.052),.001,.001,1)],S.get('mirglass','glass'),18); P.tube([(wb-.05,ym-.07,zm),(xm-.02,ym-.035,zm)],.018,'gloss')
     P.add(np.zeros((0,3,K)),'gloss'); 
     # underbody
     P.box((0.0,.30,(zf+zr)/2),(W-.42,.10,hl-.62),'matte'); P.box((0,.26,0),(W-.14,.07,(zr-zf)/2-R-.10),'matte')

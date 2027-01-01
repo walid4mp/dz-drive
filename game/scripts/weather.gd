@@ -20,12 +20,13 @@ func tick(dt: float) -> void:
 	if mm.visible:
 		mm.position = P.cam.position; mm.multimesh.visible_instance_count = int(N*rain); var v := -P.vel*0.75 if P.driving else Vector3.ZERO; v.y = -15.0; var d := v.normalized(); var x := d.cross(Vector3.RIGHT).normalized(); var b := Basis(x,-d,x.cross(-d))
 		for k in int(N*rain): var q: Vector3 = drops[k]+v*dt; q = Vector3(wrapf(q.x,-11,11),wrapf(q.y,-4,9),wrapf(q.z,-11,11)); drops[k] = q; mm.multimesh.set_instance_transform(k,Transform3D(b,q))
-	W.env.sky_rotation.y += dt*0.0012; var key: float = t+rain*100+W.air.gold*31+W.air.dust*17; if absf(key-last) > 0.01: last = key; _apply()
+	W.env.sky_rotation.y += dt*0.0012; var key: float = t+rain*100+W.air.gold*31+W.air.dust*17+W.air.clear*7+float(W.air.get("az",0.0))*0.03; if absf(key-last) > 0.01: last = key; _apply()
 func _apply() -> void:
 	var h := sin((t-6.0)/12.0*PI); night = clampf(0.2-h*3.2,0,1)
 	var dusk := clampf(1.0-absf(h)*3.0,0,1); var cl := 1.0-0.30*rain; var s := W.sun; s.light_energy = lerpf(e0.se,0.30,night)*cl; var gd: float = W.air.gold; var c: Color = World.SUNC[0].lerp(World.SUNC[1],gd); s.light_color = c.lerp(Color(1.0,0.56,0.28),dusk*0.75).lerp(Color(0.52,0.64,1.0),night)
 	var r: Vector3 = e0.sr; r.x = lerpf(-(14.0+absf(h)*46.0)*lerpf(1.0,0.52,gd),-50.0,night*night); if int(G.s.tod) == 0: r.y += (t-10.0)*7.0*(1.0-night)
+	r.y += float(W.air.get("az",0.0))*(1.0-night)
 	s.rotation_degrees = r; s.shadow_opacity = 1.0-0.8*night if W is Motorway else 1.0; var e := W.env; e.ambient_light_energy = lerpf(e0.ae,0.36,night)*(1.0+0.22*rain); var a: Color = World.AMB[0].lerp(World.AMB[1],gd); e.ambient_light_color = a.lerp(Color(0.50,0.57,0.85),night); var f: Color = World.FOGC[0].lerp(World.FOGC[1],gd).lerp(Color(0.80,0.62,0.48),W.air.dust); e.fog_light_color = (f.lerp(Color(0.62,0.66,0.72),rain).lerp(Color(0.95,0.62,0.42),dusk*0.5)*lerpf(1.0,0.07,night)); e.fog_density = e0.fd*(1.0+rain*4.0+W.air.dust*1.6+gd*0.7); e.fog_sky_affect = rain*0.75
-	RenderingServer.global_shader_parameter_set("night",night); RenderingServer.global_shader_parameter_set("wet",rain); var m := W.skm; var B := Basis.from_euler(e.sky_rotation).inverse(); for q in [["gold",gd],["dusk",dusk*(1.0-night)],["dust",W.air.dust],["nightf",night],["rain",rain],["sund",B*W.sun.basis.z]]: m.set_shader_parameter(q[0],q[1])
+	RenderingServer.global_shader_parameter_set("night",night); RenderingServer.global_shader_parameter_set("wet",rain); var m := W.skm; var B := Basis.from_euler(e.sky_rotation).inverse(); for q in [["gold",gd],["dusk",dusk*(1.0-night)],["dust",W.air.dust],["clear",W.air.clear*(1.0-rain)],["nightf",night],["rain",rain],["sund",B*W.sun.basis.z]]: m.set_shader_parameter(q[0],q[1])
 func clock() -> String: return "%02d:%02d"%[int(t),int(fmod(t,1.0)*60)]
 func _exit_tree() -> void: RenderingServer.global_shader_parameter_set("night",0.0); RenderingServer.global_shader_parameter_set("wet",0.0)

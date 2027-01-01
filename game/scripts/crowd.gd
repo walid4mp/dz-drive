@@ -34,7 +34,7 @@ func tick(dt: float) -> void:
 	scan(); P.pulse.tick(dt); var c := P.me_pos(); var lim := P.pulse.people(peds.size())
 	for q in peds:
 		if q.st == "ride": continue
-		var d2: float = q.p.distance_squared_to(c); if d2 > (9600.0 if P.pulse.hood > 0.7 else 19600.0) or q.st == "off" or q.id >= lim and d2 > 2500 and q.st in ["walk","stand","phone"]: _next(q,lim); if q.st == "off": continue
+		var d2: float = q.p.distance_squared_to(c); if not q.get("keep",false) and (d2 > (9600.0 if P.pulse.hood > 0.7 else 19600.0) or q.st == "off" or q.id >= lim and d2 > 2500 and q.st in ["walk","stand","phone"]): _next(q,lim); if q.st == "off": continue
 		q.t -= dt; q.cool -= dt; var mode := 0; var sp := 0.0; _cars(q,dt)
 		match q.st:
 			"walk":
