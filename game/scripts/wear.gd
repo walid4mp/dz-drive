@@ -23,8 +23,14 @@ const TOPS := [
  {"n":["جبة قبائلية","Robe kabyle","Kabyle dress"],"cat":4,"sex":1,"body":"dress","full":true,"price":5200,"m":[["kabyle","kabyle.jpg","c",0.9],["kab_band","kab.png","n",0.85],["blouse","","c",0.9]]},
  {"n":["بدلة عمل","Salopette","Work overalls"],"cat":0,"sex":0,"body":"short","full":true,"price":1800,"m":[["overall","overall.jpg","pale",0.9]]},
  {"n":["بدلة سباق","Combinaison de course","Race suit"],"cat":5,"sex":2,"body":"long","full":true,"price":8200,"m":[["race","race.jpg","c",0.6]]},
- {"n":["جلد الدراجات","Combinaison cuir","Biker leathers"],"cat":5,"sex":2,"body":"long","full":true,"price":7800,"m":[["biker","biker.jpg","c",0.4]]}]
-const CATS := [["يومي","Quotidien","Everyday"],["شتوي","Hiver","Winter"],["رياضي","Sport","Sport"],["فاخر","Chic","Formal"],["تقليدي جزائري","Traditionnel","Algerian traditional"],["قيادة","Conduite","Driving"]]
+ {"n":["جلد الدراجات","Combinaison cuir","Biker leathers"],"cat":5,"sex":2,"body":"long","full":true,"price":7800,"m":[["biker","biker.jpg","c",0.4]]},
+ {"n":["سموكن أبيض","Smoking blanc","White tuxedo"],"cat":3,"sex":0,"body":"long","full":true,"price":9800,"m":[["tux","tux.jpg","n",0.7]]},
+ {"n":["بدلة بربطة فراشية","Costume nœud papillon","Bow-tie suit"],"cat":3,"sex":0,"body":"long","full":true,"price":8600,"m":[["bow","bow.jpg","lift",0.75]]},
+ {"n":["بدلة مزدوجة","Costume croisé","Double-breasted suit"],"cat":3,"sex":0,"body":"long","full":true,"price":8900,"m":[["dbsuit","dbsuit.jpg","n",0.8]]},
+ {"n":["طقم نسائي رسمي","Tailleur","Skirt suit"],"cat":3,"sex":1,"body":"suit","full":true,"price":7900,"m":[["fsuit","fsuit.jpg","lift",0.75]]},
+ {"n":["زي البطل","Tenue de héros","Hero suit"],"cat":6,"sex":0,"body":"long","full":true,"price":6800,"m":[["hero","hero.jpg","c",0.45]]},
+ {"n":["درع الفضاء","Armure spatiale","Space armour"],"cat":6,"sex":2,"body":"long","full":true,"price":15000,"m":[["hero","hero.jpg",Color(0.07,0.07,0.09),0.6],["jup","jup.jpg","c",0.38]]}]
+const CATS := [["يومي","Quotidien","Everyday"],["شتوي","Hiver","Winter"],["رياضي","Sport","Sport"],["فاخر","Chic","Formal"],["تقليدي جزائري","Traditionnel","Algerian traditional"],["قيادة","Conduite","Driving"],["خيال","Fantaisie","Fantasy"]]
 const BOTS := [
  {"n":["جينز","Jean","Jeans"],"sex":2,"price":900},{"n":["سروال قماش","Pantalon","Trousers"],"sex":2,"price":1100,"m":["trousers","trousers.jpg"]},{"n":["كارغو","Cargo","Cargo"],"sex":2,"price":1200,"m":["cargo","cargo.png"]},
  {"n":["سروال تقليدي","Saroual","Sarouel"],"sex":2,"price":1300,"m":["sarouel",""]},{"n":["سروال رياضي","Jogging","Track pants"],"sex":2,"price":900,"m":["trousers","trousers.jpg"],"x":"tr_pants"},{"n":["تنورة طويلة","Jupe longue","Long skirt"],"sex":1,"price":1400,"m":["skirt",""]}]
@@ -52,7 +58,7 @@ const BUILD := [["نحيف","Mince","Slim"],["عادي","Moyen","Average"],["ق�
 const TALL := [["قصير","Petit","Short"],["متوسط","Moyen","Medium"],["طويل","Grand","Tall"]]
 const COL := [Color(0.05,0.05,0.06),Color(0.93,0.93,0.92),Color(0.70,0.06,0.07),Color(0.02,0.40,0.18),Color(0.08,0.20,0.55),Color(0.80,0.30,0.50),Color(0.85,0.62,0.12),Color(0.40,0.42,0.45),Color(0.36,0.22,0.12),Color(0.78,0.66,0.46),Color(0.05,0.08,0.20),Color(0.42,0.66,0.86),Color(0.42,0.05,0.14),Color(0.33,0.12,0.45),Color(0.85,0.33,0.06),Color(0.35,0.42,0.24)]
 const PANT := [Color(0.11,0.17,0.30),Color(0.05,0.05,0.06),Color(0.45,0.38,0.27),Color(0.35,0.36,0.38),Color(0.90,0.89,0.84),Color(0.24,0.30,0.18),Color(0.24,0.14,0.09),Color(0.30,0.42,0.60)]
-const LIM := {"f":1,"skin":3,"face":3,"age":2,"build":2,"tall":2,"hair":16,"hc":5,"beard":5,"top":20,"tc":15,"bot":5,"pants":7,"shoe":6,"shc":15,"hat":13,"htc":15,"glasses":6,"neck":3,"nc":15,"watch":2,"bag":2,"bgc":15,"glove":3,"mask":3,"mc":15,"helm":1,"hmc":15}
+const LIM := {"f":1,"skin":3,"face":3,"age":2,"build":2,"tall":2,"hair":16,"hc":5,"beard":5,"top":26,"tc":15,"bot":5,"pants":7,"shoe":6,"shc":15,"hat":13,"htc":15,"glasses":6,"neck":3,"nc":15,"watch":2,"bag":2,"bgc":15,"glove":3,"mask":3,"mc":15,"helm":1,"hmc":15}
 const DEF := {"f":0,"skin":1,"face":0,"age":0,"build":1,"tall":1,"hair":0,"hc":0,"beard":1,"top":0,"tc":0,"bot":0,"pants":0,"shoe":0,"shc":1,"hat":0,"htc":2,"glasses":1,"neck":0,"nc":2,"watch":0,"bag":0,"bgc":0,"glove":0,"mask":0,"mc":1,"helm":0,"hmc":0}
 # slot of the shop -> table (index in the look)
 const SLOT := {"top":TOPS,"bot":BOTS,"shoe":SHOES,"hat":HATS,"glasses":GLASS,"neck":NECK,"watch":WATCH,"bag":BAG,"glove":GLOVE,"mask":MASK,"helm":HELM}
@@ -67,6 +73,7 @@ static func clean(l) -> Dictionary: # any saved or received look -> a valid one
 	if l is Dictionary and o.f == 0 and o.top == 3: o.top = 7
 	if int(hair(o.hair)[2]) != 2 and int(hair(o.hair)[2]) != o.f: o.hair = 2 if o.f == 1 else 0
 	if o.f == 1: o.beard = 0
+	if int(TOPS[o.top].sex) != 2 and int(TOPS[o.top].sex) != o.f: o.top = 10
 	if o.hair == 3: o.hat = 0 # nothing over a hijab
 	for s in ["top","bot","shoe"]: if not fits(SLOT[s][o[s]],o.f): o[s] = 1 if s == "top" else 0
 	return o

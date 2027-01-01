@@ -10,6 +10,7 @@
 | الخط (`fonts/`) | Cairo | OFL 1.1 | نص الترخيص مرفق |
 | السيارات والدراجات (`veh/`) | مولّدة برمجيًا لهذا المشروع | ملك المشروع | بلا شعارات شركات |
 | 21 سيارة جاهزة (`veh/car_a5` … `car_pksport`) | Sketchfab وKhronos، القائمة في `ASSET_LICENSES.md` و`credits.json` | CC BY 4.0، وبورش CC BY-SA 4.0 | تظهر أسماء المؤلفين في شاشة «المصادر» داخل الإعدادات |
+| الرقصات والحركات، الأسلحة، أزياء 0.15.0 | CMU Mocap، Quaternius، Poly Haven، MakeHuman | انظر `ASSET_LICENSES.md` | 24 حركة في القائمة، 7 أسلحة، 6 أزياء |
 | الواجهات والنسيج (`tex/`) | مولّدة برمجيًا | ملك المشروع | |
 | أثاث الشوارع (`props/`) | kenney.nl: city-kit-commercial, city-kit-roads, city-kit-suburban, furniture-kit | CC0 (من ملف License.txt داخل كل حزمة) | دُمجت ولُوّنت بـ`scripts/bake_props.gd` |
 | `door, trunk, start_car, stop_car` | opengameart.org/content/car-sound-effects-pack-low-quality | CC0 | تسجيلات حقيقية |

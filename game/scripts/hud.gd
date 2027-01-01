@@ -2,7 +2,7 @@ class_name Hud extends Control
 # Adaptive controls: the buttons follow the state (car, bike, on foot, passenger) and can be moved and resized
 var play: Play; var inp := {"gas":0.0,"brake":0.0,"steer":0.0,"hand":0.0,"drift":0.0,"whe":0.0,"jx":0.0,"jy":0.0,"run":0.0}; var touch := {}; var B := {}; var stick := Vector2.ZERO; var mm: ColorRect; var over: Control
 var msgs := []; var chatopen := false; var runlock := false; var bag := false; var blocked := false; var edit := false; var esel := ""; var eg := Vector2.INF; var wa := 0.0; var wl := {}; var pop := ["",0.0]; var zpop := ["",0.0]; var whel := 0.0; var lines := []; var flash := 0.0; var black := 0.0; var toasts := []; var gate := []; var depot := {}; var ped := {}; var ct := 0.0; var street := ""; var hint := []; var tilt := 0.0; var tsrc := Callable(); var rev := false
-signal site; signal pause; signal mapreq; signal jobs; signal phone; signal edited; signal invreq
+signal site; signal pause; signal mapreq; signal jobs; signal phone; signal edited; signal invreq; signal dances
 func _init(p: Play) -> void: play = p; set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; layout_direction = Control.LAYOUT_DIRECTION_LTR
 func _ready() -> void:
 	mm = ColorRect.new(); mm.mouse_filter = MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shaders/minimap.gdshader"); mm.material = m; add_child(mm); mir = TextureRect.new(); mir.mouse_filter = MOUSE_FILTER_IGNORE; mir.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; mir.flip_h = true; mir.visible = false; add_child(mir); over = Control.new(); over.set_anchors_preset(PRESET_FULL_RECT); over.mouse_filter = MOUSE_FILTER_IGNORE; add_child(over); over.draw.connect(_paint); Net.said.connect(_said); play.note.connect(func(t): toasts.append([t,Time.get_ticks_msec()]))
@@ -33,11 +33,12 @@ func layout() -> void:
 		if play.vel.length() < 3 and play.ms != "race": B.door = [Vector2(s.x-420,s.y-122),32.0,"door"]
 		if play.vel.length() < 3 and not ped.is_empty() and play.free_seat() > 0: B.inv = [Vector2(s.x*0.5,s.y-180),34.0,"seat"]
 	else:
-		B.stick = [Vector2(ins+130,s.y-140),104.0,""]; B.run = [Vector2(s.x-92,s.y-100),52.0,"run"]; B.wave = [Vector2(s.x-206,s.y-60),32.0,"wave"]; B.sit = [Vector2(s.x-284,s.y-50),29.0,"sit"]; B.bag = [Vector2(s.x-206,s.y-140),30.0,"box"]; if not play.shopat.is_empty(): B.shop = [Vector2(s.x*0.5,s.y-96),36.0,"coin"]
+		B.stick = [Vector2(ins+130,s.y-140),104.0,""]; B.run = [Vector2(s.x-92,s.y-100),52.0,"run"]; B.wave = [Vector2(s.x-206,s.y-60),32.0,"wave"]; B.sit = [Vector2(s.x-284,s.y-50),29.0,"sit"]; B.dance = [Vector2(s.x-356,s.y-50),29.0,"dance"]; B.bag = [Vector2(s.x-206,s.y-140),30.0,"box"]; if not play.shopat.is_empty(): B.shop = [Vector2(s.x*0.5,s.y-96),36.0,"coin"]
 		if play.can_enter(): B.door = [Vector2(s.x-92,s.y-222),46.0,"door"]
 		if play.lid() > 0: B.lid = [Vector2(s.x-92,s.y-312),34.0,"hood" if play.lid() == 5 else "boot"]
 		if play.hp.distance_to(play.pos) < 30: B.lock = [Vector2(s.x-206,s.y-214),29.0,"lock"]
 		if play.item != "" and Gear.ITEMS[play.item].get("act",false): B.fire = [Vector2(s.x-296,s.y-130),42.0,Gear.ITEMS[play.item].ic]
+		if play.item == "rifle": B.scope = [Vector2(s.x-392,s.y-132),30.0,"aim"]
 		if bag: for k in G.s.eq.size(): B["i_"+G.s.eq[k]] = [Vector2(s.x-440+k*68,s.y-300),28.0,Gear.ITEMS[G.s.eq[k]].ic]
 		if bag: B.inv2 = [Vector2(s.x-508,s.y-300),28.0,"gear"]
 		if not ped.is_empty(): B.talk = [Vector2(s.x*0.5,s.y-180),36.0,"chat"]
@@ -109,6 +110,8 @@ func _tap(k: String) -> void:
 		"lock": play.key()
 		"wave": play.do_emote(2)
 		"sit": play.do_emote(1)
+		"dance": dances.emit()
+		"scope": play.gear.zoom = not play.gear.zoom; G.snd("click")
 		"run": runlock = not runlock
 		"bag": bag = not bag; G.snd("click")
 		"fire": play.gear.act()
@@ -152,7 +155,7 @@ func _process(d: float) -> void:
 		if cm >= 2: tilt = lerpf(tilt,tilt_now(),1-exp(-18*d)); s += tilt if cm == 2 or s == 0.0 else 0.0
 		inp.steer = clampf(s,-1,1); inp.jx = clampf(stick.x+K.call(KEY_RIGHT)-K.call(KEY_LEFT),-1,1); inp.jy = clampf(stick.y+K.call(KEY_DOWN)-K.call(KEY_UP),-1,1); inp.run = 1.0 if runlock or Input.is_key_pressed(KEY_SHIFT) else 0.0; Voice.ptt = "ptt" in h or Input.is_key_pressed(KEY_V)
 	flash = maxf(0,flash-d*1.5); black = maxf(0,black-d*0.8); pop[1] = maxf(0,pop[1]-d)
-	var mt: Texture2D = play.rig.mirror() if play.rig and not edit and not blocked else null; mir.visible = mt != null; if mt: mir.texture = mt; var mr := mirror_rect(); mir.position = mr.position; mir.size = mr.size
+	var mt: Texture2D = play.rig.mirror() if play.rig and not edit and not blocked else null; mt = mt if play.driving or play.seat >= 0 else null; mir.visible = mt != null; if mt: mir.texture = mt; var mr := mirror_rect(); mir.position = mr.position; mir.size = mr.size
 	var m: Array = B.map; mm.position = m[0]-Vector2.ONE*m[1]; mm.size = Vector2.ONE*m[1]*2; var p := play.me_pos(); mm.material.set_shader_parameter("map",play.W.map_tex); mm.material.set_shader_parameter("center",play.W.m2p(p.x,p.z)); mm.material.set_shader_parameter("ang",-_ang()); mm.material.set_shader_parameter("zoom",_zm()/play.W.map_span()); over.queue_redraw()
 func _ang() -> float: return play.look.x if not play.driving and play.seat < 0 else (play.yaw if play.driving else play.hyaw)
 func _zm() -> float: return (430.0 if play.driving or play.seat >= 0 else 235.0)*(1.6 if play.W.scale_km > 1 else 1.0)
@@ -166,6 +169,7 @@ func top() -> float: return (MH+8.0 if mir.visible else 0.0) # what stands at th
 func _paint() -> void:
 	if not B.has("map"): return
 	var h := touch.values(); var o := over; if black > 0: o.draw_rect(Rect2(Vector2.ZERO,size),Color(0,0,0,minf(1,black)))
+	if play.gear.zoom: o.draw_arc(size/2,size.y*0.78,0,TAU,64,Color(0,0,0,0.96),size.y*0.66,true)
 	if flash > 0 and G.s.splat: for k in 4: var e := 26.0*(k+1); o.draw_rect(Rect2(Vector2(e,e)*0.5,size-Vector2(e,e)),Color(0.8,0.05,0.05,flash*0.35*(1.0-k*0.22)),false,26)
 	if mir.visible: var mr := mirror_rect(); o.draw_style_box(UI.box(Color(0,0,0,0),12,0.0,Color(0.02,0.02,0.03),6),mr.grow(5))
 	for k in B:
@@ -206,7 +210,9 @@ func _paint() -> void:
 		var v := int(absf(play.vel.dot(play.fwd(play.yaw)))*3.6); _txt(str(v),Vector2(size.x-162,72),56,Color.WHITE,2,200); _txt(G.t("kmh"),Vector2(size.x-154,72),18,Color(0.85,0.9,1),0,64); o.draw_rect(Rect2(size.x-316,86,216,7),Color(0,0,0,0.5)); o.draw_rect(Rect2(size.x-316,86,216*clampf(v/float(play.spec.v),0,1),7),UI.YEL if v < play.spec.v*0.85 else UI.RED)
 		_txt(play.gear_text(),Vector2(size.x-300,72),26,UI.YEL,1,40)
 	if play.driving and G.s.fuelon: var fr := Rect2(size.x-316,98,216,5); o.draw_rect(fr,Color(0,0,0,0.5)); o.draw_rect(Rect2(fr.position,Vector2(216*play.tank/100.0,5)),Color(0.35,0.75,1.0) if play.tank > 12 else UI.RED); UI.ico(o,"fuel",Vector2(size.x-332,98),10,Color(0.75,0.88,1.0) if play.tank > 12 else UI.RED)
-	if play.gear.zoom: o.draw_arc(size/2,size.y*0.78,0,TAU,64,Color(0,0,0,0.96),size.y*0.66,true)
+	if not play.driving and play.seat < 0 and play.item in ["paint","pistol","rifle"] and not blocked: # where the shot goes
+		var q := size*0.5; var w := Color(1,1,1,0.9); var dk := Color(0,0,0,0.5); for k in 4: var v := Vector2.from_angle(k*PI/2); o.draw_line(q+v*6,q+v*(17 if not play.gear.zoom else 190),dk,4.0); o.draw_line(q+v*7,q+v*(16 if not play.gear.zoom else 190),w if not play.gear.zoom else Color(0,0,0,0.85),2.0)
+		o.draw_circle(q,2.2,Color(1,0.25,0.2)); var am := "%d"%int(G.s.items[play.item]); var F := UI.font(); var bt: Vector2 = B.fire[0] if B.has("fire") else q; o.draw_string_outline(F,bt+Vector2(-40,-50),am,HORIZONTAL_ALIGNMENT_CENTER,80,20,6,Color(0,0,0,0.7)); o.draw_string(F,bt+Vector2(-40,-50),am,HORIZONTAL_ALIGNMENT_CENTER,80,20,UI.YEL)
 	if play.dscore > 40: _txt(G.t("driftpts")+"  %d"%int(play.dscore),Vector2(size.x/2,168+top()*0.75),30,UI.YEL,1,600)
 	elif play.wh > 0.35: _txt(G.t("wheelie")+"  %d "%int(whel)+G.t("m"),Vector2(size.x/2,168+top()*0.75),30,UI.YEL,1,600); o.draw_rect(Rect2(size.x/2-110,184+top()*0.75,220,8),Color(0,0,0,0.5)); o.draw_rect(Rect2(size.x/2-110+220*clampf(play.wh/1.22,0,1)-5,180+top()*0.75,10,16),UI.RED if play.wh > 1.0 else UI.GRN)
 	elif play.wh < -0.18: _txt(G.t("stoppie")+"  %d "%int(whel)+G.t("m"),Vector2(size.x/2,168+top()*0.75),30,UI.YEL,1,600); o.draw_rect(Rect2(size.x/2-110,184+top()*0.75,220,8),Color(0,0,0,0.5)); o.draw_rect(Rect2(size.x/2-110+220*clampf(-play.wh/1.0,0,1)-5,180+top()*0.75,10,16),UI.RED if play.wh < -0.8 else UI.GRN)

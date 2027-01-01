@@ -250,6 +250,25 @@ func t_lanb() -> void: # guest
 	ok(P.seat > 0,"sits in the host's car"); var p0: Vector3 = P.me_pos(); await wait(4.0); print("rode %.0f m seat %d"%[p0.distance_to(P.me_pos()),P.seat]); ok(p0.distance_to(P.me_pos()) > 15,"moves with the host"); await shot("languest"); var heard := false; for k in 60*7: await get_tree().physics_frame; if not Voice.speakers().is_empty(): heard = true
 	print("voice got ",Voice.got," P ",Voice.P != null); ok(heard or Voice.got > 5,"voice packets arrive and play"); P.leave_ride(); await wait(1.0); ok(P.seat < 0,"gets out"); await shot("lanout"); G.s.icol.flag = 1; P.use("flag"); await wait(1.5); P.item = "smoke"; P.gear.cd = 0; P.gear.act(); print("guest smoke ",P.gear.clouds.size()); await wait(2.0)
 
+func t_dna() -> void: # host: sees the guest's outfit, dance and shot
+	await M.play(); ok(await _open(),"room opened"); Net.set_region(int(G.s.region)); for k in 60*30: if Net.peers.size() == 0: await get_tree().physics_frame
+	if Net.peers.is_empty(): ok(false,"guest is here"); return
+	var id: int = Net.peers.keys()[0]; var shots := [0]; Net.event.connect(func(_i,k,_v): if k == "shot": shots[0] += 1); P.toggle_car(); var top := false; var dn := false; var wp := false; var bow := false
+	for k in 60*40:
+		if Net.peers.is_empty(): break
+		await get_tree().physics_frame; if not P.remotes.has(id): continue
+		var h: Human = P.remotes[id].hum; if int(h.L.get("top",0)) == 21: top = true
+		if h.clip == "salsa": dn = true
+		if h.hid == "rifle": wp = true
+		if shots[0] >= 2 and h.aim > 0: bow = true
+		if top and dn and wp and bow: break
+	ok(top,"the guest's tuxedo is seen"); ok(dn,"the guest's salsa is seen"); ok(wp,"the rifle is in the guest's hands"); ok(bow,"two shots arrive, the guest aims"); print("END dna")
+func t_dnb() -> void: # guest
+	await wait(4.0); var js := []; Net.joined.connect(func(r): js.append(r)); G.s.look.f = 0; G.s.look.top = 21; await _enter(); for k in 60*8: if js.is_empty(): await get_tree().physics_frame
+	ok(js.size() == 1,"joined"); if M.scr != "game": await M.play()
+	for k in 60*8: if P.remotes.is_empty(): await get_tree().physics_frame
+	P.toggle_car(); await wait(1.0); P.dance("salsa"); await wait(5.0); P.emote = 0; await wait(0.5); G.s.items["rifle"] = 20; P.use("rifle"); await wait(2.0); for k in 3: P.gear.act(); await wait(2.2)
+	await wait(3.0); print("rounds left ",G.s.items["rifle"]," END dnb")
 func t_rpath() -> void:
 	await M.play(); var r: PackedVector3Array = P.W.race_path(); var mx := 0.0; for k in range(1,r.size()): var d := r[k].distance_to(r[k-1]); if d > 14: print(k," gap %.0f "%d,r[k-1],r[k])
 	print("n ",r.size()," end ",r[-1]); for k in range(150,r.size(),30): print(k,r[k]," on ",P.W.on_road(r[k].x,r[k].z)," g %.1f"%P.W.ground(r[k].x,r[k].z))
@@ -491,7 +510,7 @@ func t_moto() -> void: # stoppie, bike drift, manual box, pillion, helmets
 	P.vel = P.fwd(P.yaw)*16; H.inp.brake = 1; H.inp.whe = 1; for k in 200: if P.driving: await get_tree().physics_frame; if P.vel.length() < 8: P.vel = P.fwd(P.yaw)*16
 	ok(not P.driving,"goes over the bars when overdone"); H.inp.brake = 0; H.inp.whe = 0; await wait(3.5); print("recovered by the game ",P.driving); if not P.driving: P.hp = P.pos+Vector3(1,0,0); P.toggle_car()
 	print("on bike ",P.driving," life ",P.life," out ",P.out," fall ",P.fall); await runway(); await wait(0.5); H.inp.gas = 1.0; await hold(2.2); police_off(); print("before the slide: v %.0f driving %s eon %s out %.1f at %s push %s heat %s black %.1f chunk %s"%[P.vel.length(),P.driving,P.eon,P.out,P.pos,P.W.resolve(P.pos.x,P.pos.z,1.0,P.pos.y),P.police.heat,H.black,P.W.chunks.size() if P.W.geo else 0]); await shot("pre")
-	H.inp.steer = -1.0; H.inp.hand = 1.0; var mx := 0.0; for k in 75: await get_tree().physics_frame; mx = maxf(mx,absf(P.slip)); if k == 35: await shot("bdrift")
+	H.inp.steer = 1.0; H.inp.hand = 1.0; var mx := 0.0; for k in 75: await get_tree().physics_frame; mx = maxf(mx,absf(P.slip)); if k == 35: await shot("bdrift")
 	print("bike slip %.0f deg score %d"%[rad_to_deg(mx),int(P.dscore)]); ok(mx > 0.25 and mx < 1.4 and P.dscore > 20 and P.driving,"bike drift scores"); H.inp.hand = 0; H.inp.steer = 0; H.inp.gas = 0; G.s.man = true; hot("golfr"); await runway(); H.inp.gas = 1.0; await hold(4.0); var a: float = P.vel.length(); ok(P.eng.gear == 1,"stays in first until you shift"); H._tap("gup"); await hold(2.5); print("first %.0f second %.0f km/h"%[a*3.6,P.vel.length()*3.6]); ok(P.eng.gear == 2 and P.vel.length() > a*1.15,"second gear goes faster"); await shot("man"); ok(not P.eng.set_gear(-1,P.vel.length()),"no over-revving downshift"); G.s.man = false; H.inp.gas = 0
 func t_veh() -> void: # each vehicle drives: speed, weight in a turn, fuel
 	await M.play(); clear_road(); var r := []
@@ -1032,6 +1051,34 @@ func t_site() -> void: # pictures for the web page: LG=0..2; RG=1 city and scree
 	M.phone(); await wait(0.6); await shot("phone")
 	Phone._on({"t":"call","id":"c","name":"WHSTO Crew","grp":true,"g":"","host":412345678,"open":true,"sec":75,"m":[{"n":412345678,"name":"Yacine","h":"","s":"in","mic":true,"mut":false,"ix":0},{"n":523456789,"name":"Nour","h":"","s":"in","mic":true,"mut":false,"ix":1},{"n":634567891,"name":"Karim","h":"","s":"in","mic":true,"mut":false,"ix":2},{"n":745678912,"name":"Lina","h":"","s":"in","mic":true,"mut":false,"ix":3},{"n":856789123,"name":"Omar","h":"","s":"in","mic":true,"mut":false,"ix":4}]}); Phone.talk[523456789] = Time.get_ticks_msec()+60000; M.tel.go("call"); await wait(0.4); await shot("call"); M.tel.close(); Phone.call = {}
 	H.visible = false; P.set_physics_process(false); var r := Vector3(-P.fwd(P.yaw).z,0,P.fwd(P.yaw).x); await _cam(P.pos+P.fwd(P.yaw)*5.6-r*2.6+Vector3.UP*1.1,P.pos+Vector3.UP*0.8,"hero"); await _cam(P.pos+P.fwd(P.yaw)*5.6+r*2.6+Vector3.UP*1.5,P.pos+Vector3.UP*0.8,"hero2")
+func t_moves() -> void: # recorded dances and walking on real people; the menu; a flip ends where it lands
+	await M.play(); clear_road(); await straight(); await wait(0.3); P.toggle_car(); await wait(0.4); P.place_car(P.pos+Vector3(0,0,60),P.yaw) if P.has_method("place_car") else null; P.look = Vector2(P.hyaw+PI,0.05); RenderingServer.render_loop_enabled = false
+	var H := []; var fr: Vector3 = P.fwd(P.hyaw); var rt: Vector3 = Vector3(-fr.z,0,fr.x); var base: Vector3 = P.hp; var L := ["salsa","indian","mac","russ","twist","brk2","whirl","mick","flip","charles","walk","jog"]; P.me.visible = false; P.hud.visible = false
+	for k in L.size(): var h := Human.new(); P.add_child(h); var w := Wear.DEF.duplicate(); w.top = k%8; w.tc = k%15; w.pants = k%4; h.setup({"f":k%3 == 1,"w":w}); h.position = base+rt*((k%6-2.5)*1.5)+fr*(0.0 if k < 6 else 2.2); h.position.y = P.W.ground(h.position.x,h.position.z,base.y+1); h.rotation.y = P.hyaw+PI; H.append(h)
+	P.set_physics_process(false); P.set_process(false); var step := func(n: int): for i in n: await get_tree().process_frame; for k in H.size(): H[k].animate(1.0/60,1.5 if L[k] == "walk" else 5.0 if L[k] == "jog" else 0.0,20+Human.MOVES.find(L[k]) if L[k] in Human.MOVES else 0)
+	for s in 3: await step.call(40); P.cam.look_at_from_position(base-fr*6.2+Vector3(0,1.9,0),base+Vector3(0,0.9,0)); P.cam.fov = 62; await shot("mv%d"%s)
+	for h in H: h.queue_free()
+	P.set_physics_process(true); P.set_process(true); P.me.visible = true; P.hud.visible = true; M.dances(); P.dance("salsa"); M.dances(); await wait(1.2); await shot("dmenu"); ok(P.emote >= 20,"dancing"); P.dance("salsa"); ok(P.emote == 0,"second tap stops")
+	var a: Vector3 = P.hp; P.dance("flip"); await wait(1.6); ok(P.emote == 0 and P.hp.distance_to(a) > 0.5,"flip ends %.1f m further"%P.hp.distance_to(a)); M.clear(); M.scr = "game"; P.hud.blocked = false
+func t_skins() -> void: # the new outfits, front and back, standing and walking
+	await M.play(); clear_road(); await straight(); await wait(0.3); P.toggle_car(); await wait(0.4); RenderingServer.render_loop_enabled = false; var fr: Vector3 = P.fwd(P.hyaw); var rt: Vector3 = Vector3(-fr.z,0,fr.x); var base: Vector3 = P.hp-fr*7.0; P.me.visible = false; P.hud.visible = false; P.set_physics_process(false); P.set_process(false); var H := []
+	var T := [[21,0,1],[22,0,2],[23,0,3],[24,1,1],[25,0,3],[25,1,6],[26,0,1],[26,1,5]]
+	for k in T.size(): var h := Human.new(); P.add_child(h); var w := Wear.DEF.duplicate(); w.f = T[k][1]; w.top = T[k][0]; w.tc = T[k][2]; w.beard = 0; w.glasses = 0; w.shoe = 3 if k < 4 else 4; w.hair = 5 if w.f == 0 else 2; h.setup(Wear.clean(w)); h.position = base+rt*((k-3.5)*0.95); h.position.y = P.W.ground(h.position.x,h.position.z,base.y+1); h.rotation.y = P.hyaw+PI; H.append(h)
+	for s in 2:
+		for i in 50: for h in H: h.animate(1.0/60,1.5 if s == 1 else 0.0,0)
+		P.cam.look_at_from_position(base-fr*5.0+Vector3(0,1.5,0),base+Vector3(0,0.85,0)); P.cam.fov = 48; await shot("sk%d"%s); for h in H: h.rotation.y = P.hyaw+0.3
+func t_wpn() -> void: # every weapon in the hand, shots on the board, ammunition, blows, pictures
+	await M.play(); clear_road(); await straight(); await wait(0.3); P.toggle_car(); await wait(0.4); RenderingServer.render_loop_enabled = false; G.s.gear = true; var b: float = P.hyaw
+	for id in Gear.GUNS+Gear.MELEE:
+		P.item = ""; P.use(id); ok(P.item == id,"equipped "+id+("" if not P.safe() else " (safe zone)")); await wait(0.4); P.look = Vector2(P.hyaw+2.5,0.05); await wait(0.15); await near("w_"+id)
+		if id in Gear.GUNS: P.me.aim = 3.0; await wait(0.4); P.look = Vector2(P.hyaw+2.2,0.05); await wait(0.1); await near("w_"+id+"_a"); P.me.aim = 0.0
+		P.hyaw = b
+	P.item = ""; P.use("target"); P.look = Vector2(b,0.0); await wait(0.2); P.gear.act(); ok(P.gear.targets.size() == 1,"target up"); var q: Dictionary = P.gear.targets[0] if P.gear.targets.size() else {}; if q.is_empty(): return
+	P.hp -= P.fwd(b)*9.0; P.item = ""; P.use("pistol"); await wait(0.5); var n0: int = G.s.items.pistol; var c: Vector3 = q.n.global_position+Vector3(0,1.25,0)
+	for k in 4: var d: Vector3 = c+Vector3(0.1*k-0.15,0,0)-P.cam.global_position; P.look = Vector2(atan2(-d.x,-d.z),P.look.y); await wait(0.1); P.cam.look_at(c+Vector3(0,0.08*k-0.1,0)); P.gear.cd = 0; P.gear.act(); await wait(0.1)
+	ok(G.s.items.pistol == n0-4,"four rounds used"); ok(q.c >= 3,"%d hits, %d points"%[q.c,q.s]); P.cam.look_at(c); P.gear.cd = 0; P.gear.act(); await shot("wshot"); P.item = ""; P.use("rifle"); await wait(0.3); P.gear.zoom = true; await wait(0.2); await shot("wscope"); P.gear.zoom = false; P.item = ""; P.use("bat"); await wait(0.3); P.gear.cd = 0; P.gear.act(); ok(P.emote >= 20,"swing"); await wait(0.35); await shot("wswing"); await wait(1.4); ok(P.emote == 0,"swing over")
+	M.isel = "rifle"; M.iscr = 300; M.inventory(true); await wait(0.3); await shot("winv")
+func near(n: String) -> void: P.set_process(false); P.set_physics_process(false); var c: Vector3 = P.hp+Vector3(0,1.25,0); var d: Vector3 = (P.fwd(P.hyaw)*1.25+Vector3(0,0.15,0))+P.fwd(P.hyaw+1.2)*1.0; P.hud.visible = false; P.cam.look_at_from_position(c+d,c); P.cam.fov = 48; await get_tree().process_frame; await shot(n); P.set_process.call_deferred(true); P.set_physics_process.call_deferred(true); P.hud.visible = true
 func t_cred() -> void: # the credits page, and the imported cars in the garage
 	M.stab = 1; M.settings(); await shot("set"); M.credits(false); await wait(0.1); await shot("cred"); G.s.own.erase("e46"); G.load_game() if G.has_method("load_game") else null
 	for id in ["e46","etron"]: M.sel = G.CARS.find(G.car(id)); M.gfil = -1; M._garage(); await wait(0.3); await shot("g_"+id)

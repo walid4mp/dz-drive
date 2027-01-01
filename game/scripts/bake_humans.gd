@@ -5,7 +5,7 @@ func _init() -> void:
 	# PART=i/n bakes every n-th file only, so several processes can share the work
 	var pt := OS.get_environment("PART").split("/"); var num := 0
 	for f in DirAccess.get_files_at(D):
-		if not f.ends_with(".raw"): continue
+		if not f.ends_with(".raw") or (OS.get_environment("ONLY") != "" and not f.get_basename().substr(2) in OS.get_environment("ONLY").split(",")): continue
 		num += 1; if pt.size() == 2 and num%int(pt[1]) != int(pt[0]): continue
 		var b := FileAccess.get_file_as_bytes(D+f); var nv := b.decode_u32(0); var nt := b.decode_u32(4); var o := 8; var a := []; a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = _v3(_fl(b,o,nv*3)); o += nv*12; a[Mesh.ARRAY_NORMAL] = _v3(_fl(b,o,nv*3)); o += nv*12

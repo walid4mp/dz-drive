@@ -260,6 +260,7 @@ func _walk(dt: float) -> void:
 	if fall > 0: me.position = hp; me.rotation = Vector3(0,hyaw,0); me.animate(dt,0,6 if fall > 0.8 else 9); return
 	var i := hud.inp; var mv := Vector2(i.jx,i.jy); var run: bool = i.run > 0.5 and limp <= 0
 	if emo_t > 0: emo_t -= dt; if emo_t <= 0 and emote == 2: emote = 0
+	if emote >= 20 and me.clip != "" and me.ct >= Human.mlen(me.clip)-0.001 and int(Human.MV.c[me.clip].l) == 0 and emo_t <= 0: end_move()
 	if mv.length() > 0.15:
 		emote = 0; var ca := look.x; var want := Vector3(mv.x*cos(ca)+mv.y*sin(ca),0,-mv.x*sin(ca)+mv.y*cos(ca)); hyaw = lerp_angle(hyaw,atan2(-want.x,-want.z),1-exp(-11*dt)); hspd = move_toward(hspd,(5.6 if run else (2.0 if limp <= 0 else 1.2))*clampf(mv.length(),0.4,1),dt*12)
 	else: hspd = move_toward(hspd,0,dt*14)
@@ -353,6 +354,7 @@ func on_net(id: int, k: String, v) -> void: # events between friends; the owner 
 		"help": revive()
 		"smoke": if v is Array and v.size() == 4 and Vector3(v[0],v[1],v[2]).distance_to(me_pos()) < 400: gear.smoke(Vector3(v[0],v[1],v[2]),int(v[3]))
 		"ball": if v is Array and v.size() == 6 and Vector3(v[0],v[1],v[2]).distance_to(me_pos()) < 160: gear.on_ball(v)
+		"shot": if v is Array and v.size() == 4 and G.s.gear and remotes.has(id) and remotes[id].hum.visible and Vector3(v[0],v[1],v[2]).distance_to(remotes[id].hum.position) < 310: gear.on_shot(remotes[id].hum,v)
 		"splat": if v is Array and v.size() == 6 and G.s.gear: fx.paint(Vector3(v[0],v[1],v[2]),Vector3(v[3],v[4],v[5]).normalized(),{})
 		"conv": ask.emit("conv",id,nm+"  "+tr3x("يدعوك إلى قافلته","vous invite dans son convoi","invites you to a convoy"))
 		"cyes": toast(nm+"  "+tr3x("انضم إلى القافلة","a rejoint le convoi","joined the convoy"))
@@ -371,6 +373,13 @@ func on_net(id: int, k: String, v) -> void: # events between friends; the owner 
 		"dest": if v is Vector3 and v.is_finite(): go_to(v,nm)
 static func tr3x(a: String, f: String, e: String) -> String: return [a,f,e][int(G.s.lang)]
 func accept(id: int) -> void: var k := free_seat(); if k > 0 and driving: seats[k] = {"k":"peer","id":id}; Net.send(id,"seat",k)
+func end_move() -> void: # a flip or a cartwheel ends further on: the player stays where it landed
+	var n: String = Human.MOVES[clampi(emote-20,0,Human.MOVES.size()-1)]; var o := Human.moff(n,99.0).rotated(Vector3.UP,hyaw)*me.sk.scale; emote = 0; var a := hp; hp += Vector3(o.x,0,o.z); var w := W.resolve(hp.x,hp.z,0.34,hp.y); hp.x += w.x; hp.z += w.y
+	if absf(W.ground(hp.x,hp.z,hp.y+0.5)-a.y) > 1.2: hp = a
+	me.position = hp; me._oldp = Vector3(0,me.py,0); me._was = 0
+func dance(n: String) -> void: # one of Human.MOVES; loops go on until the player walks
+	if driving or seat >= 0 or out > 0 or fall > 0: return
+	item = ""; var k := 20+Human.MOVES.find(n); emote = 0 if emote == k else k; hspd = 0; emo_t = Human.mlen(n) if int(Human.moves()[n].l) == 0 else 0.0
 func do_emote(k: int) -> void: emote = 0 if emote == k else k; emo_t = 2.6; hspd = 0
 func drag(d: Vector2) -> void:
 	look_t = 1.6; if gear and gear.zoom: d *= 0.25

@@ -14,13 +14,17 @@ static func mt(tex: String, col := Color.WHITE, rough := 0.85, cut := false, two
 		MT[k] = m
 	return MT[k]
 static func _metal(c: Color) -> StandardMaterial3D: var m := mt("",c,0.22,false,true); m.metallic = 0.75; m.emission_enabled = true; m.emission = c*0.10; return m
+var aim := 0.0 # seconds a gun stays raised after a shot
 var held: BoneAttachment3D; var hold_mode := 0; var hid := ""
 func hold(id: String, c := Color.WHITE) -> void: # shows a piece of equipment in the right hand
 	if held and is_instance_valid(held): held.free()
 	held = null; hid = id; hold_mode = 0; if id == "" or sk == null: return
-	hold_mode = 10 if id in ["torch","paint","mega","bino"] else 11; for q in 12: animate(0.05,0.0,hold_mode)
+	hold_mode = 10 if id in ["torch","paint","mega","bino"] else 11; aim = 1.0 if id in Gear.GUNS else 0.0; for q in 12: animate(0.05,0.0,hold_mode)
 	sk.force_update_all_bone_transforms(); var g := sk.get_bone_global_pose(B.hand_r); held = BoneAttachment3D.new(); held.bone_name = "hand_r"; sk.add_child(held); var m := Gear.mesh(id,c); held.add_child(m)
-	var tip := sk.get_bone_global_pose(B.middle_01_r).origin; m.transform = Transform3D(g.basis.orthonormalized().inverse(),Vector3.ZERO)*Transform3D(m.transform.basis,(tip-g.origin)*0.85+Vector3(0.0,0.0,-0.02)+{"ball":Vector3(-0.03,0.13,-0.02),"shield":Vector3(-0.10,0,0),"bino":Vector3(-0.05,0.03,0)}.get(id,Vector3.ZERO))
+	var tip := sk.get_bone_global_pose(B.middle_01_r).origin; m.transform = Transform3D(g.basis.orthonormalized().inverse(),Vector3.ZERO)*Transform3D(m.transform.basis,(tip-g.origin)*0.85+Vector3(0.0,0.0,-0.02)+{"ball":Vector3(-0.03,0.13,-0.02),"shield":Vector3(-0.10,0,0),"bino":Vector3(-0.05,0.03,0)}.get(id,Vector3.ZERO)); aim = 0.0
+	if id in Gear.MELEE or id == "target": # the handle lies across the palm, whatever the arm does
+		var fw: Vector3 = q0["cr"][0]; var up: Vector3 = (q0["cr"][1]-fw*fw.dot(q0["cr"][1])).normalized(); m.transform = Transform3D(Basis(up.cross(-fw),up,-fw),(sk.get_bone_rest(B.middle_01_r).origin)*0.85+fw.cross(up)*0.0)
+		if id == "target": m.scale = Vector3.ONE*0.5; m.position -= m.basis.y*0.7
 var low := false; var L := {}; var cloak: MeshInstance3D
 func _hair(i: MeshInstance3D) -> void: hairs.append(i) # everything that comes off under a helmet
 func _add(n: String, m: Material, near := false) -> MeshInstance3D:
@@ -31,7 +35,7 @@ func _add(n: String, m: Material, near := false) -> MeshInstance3D:
 func setup(k: Dictionary, lo := false) -> Human:
 	low = lo; held = null
 	for c in get_children(): c.free()
-	var f := bool(k.f); tag = "f" if f else "m"; B.clear(); hairs.clear(); helmet.clear(); cloak = null; curl = -1.0
+	var f := bool(k.f); tag = "f" if f else "m"; B.clear(); _bi.clear(); _was = 0; _fade = 0.0; hairs.clear(); helmet.clear(); cloak = null; curl = -1.0
 	if JT.is_empty(): JT = JSON.parse_string(FileAccess.get_file_as_string("res://human/joints.json"))
 	sk = Skeleton3D.new(); var js: Array = JT[tag]; var gp := []; var sn := Skin.new()
 	for j in js:
@@ -46,8 +50,8 @@ func setup(k: Dictionary, lo := false) -> Human:
 	var skn: Color = G.SKIN[w.skin]; var ref := Color(0.90,0.70,0.56); var st := Color(clampf(skn.r/ref.r,0.3,1.06),clampf(skn.g/ref.g,0.25,1.06),clampf(skn.b/ref.b,0.2,1.06)); var stx := "skin_"+tag; var mesh_beard: bool = w.beard == 1 and (w.age > 0 or w.skin == 3)
 	if w.skin == 3: stx += "q" if w.age == 2 else "k"; st = Color(1.05,1.0,0.98)
 	elif w.age > 0: stx += "o" if w.age == 2 else "a"
-	elif w.beard == 1: stx += "b"
-	var sm := mt(stx+".jpg",st,0.62); _add("trunk_"+("suit" if f and w.top == 10 else str(d.body)),sm); _add("head_%d"%w.face,sm); _add("eyes",mt("eye.jpg",Color.WHITE,0.15),true); var bw := Color(0.12,0.09,0.08) if w.age < 2 else Color(0.45,0.43,0.40); _add("brow",mt("brow.png",bw,0.9,true),true)
+	elif w.beard == 1 and not f: stx += "b"
+	var sm := mt(stx+".jpg",st,0.62); _add("trunk_"+("suit" if f and w.top in [10,24] else str(d.body)),sm); _add("head_%d"%w.face,sm); _add("eyes",mt("eye.jpg",Color.WHITE,0.15),true); var bw := Color(0.12,0.09,0.08) if w.age < 2 else Color(0.45,0.43,0.40); _add("brow",mt("brow.png",bw,0.9,true),true)
 	if f: _add("lash",mt("lash.png",Color(0.05,0.05,0.05),0.9,true),true)
 	match int(w.top):
 		0: _add("hoodie",mt("sweater.jpg",tc*1.15,0.88)); _add("hood",mt("",tc*0.9,0.95)); _add("dback",mt("@hoodie.png",Color.WHITE,0.8,true)); _add("dchest",mt("@hoodie.png",Color.WHITE,0.8,true),true)
@@ -55,8 +59,8 @@ func setup(k: Dictionary, lo := false) -> Human:
 		_:
 			for q in d.m:
 				var tx: String = q[1]; if tx == "suit": tx = "suit_%s.jpg"%tag
-				var c: Color = q[2] if q[2] is Color else (tc*1.3 if q[2] == "c" else ((Color.WHITE*0.5+tc*0.9)*1.2 if q[2] == "half" else (Color.WHITE*0.72+tc*0.55 if q[2] == "pale" else Color.WHITE))); c.a = 1.0
-				var i := _add(q[0],mt(tx,c,q[3],tx.ends_with("png"),q[0] in ["cloak","caftan","robe","robe_cape","kabyle","even","summer","suit"]))
+				var c: Color = q[2] if q[2] is Color else (tc*1.3 if q[2] == "c" else ((Color.WHITE*0.5+tc*0.9)*1.2 if q[2] == "half" else (Color.WHITE*0.72+tc*0.55 if q[2] == "pale" else (Color.WHITE*1.1+tc*3.0 if q[2] == "lift" else Color.WHITE)))); c.a = 1.0
+				var i := _add(q[0],mt(tx,c,q[3],tx.ends_with("png"),q[0] in ["cloak","caftan","robe","robe_cape","kabyle","even","summer","suit","fsuit","tux","bow","dbsuit","jup"]))
 				if q[0] == "cloak": cloak = i
 	if not d.get("full",false):
 		var bi: int = d.get("set",w.bot) if w.top == 8 else w.bot; if w.top == 3: bi = 5
@@ -64,7 +68,8 @@ func setup(k: Dictionary, lo := false) -> Human:
 		if bi == 0: _add("jeans",mt("jeans_%s%s.jpg"%[tag,"" if pc.b > pc.r*1.25 else "g"],pc.lightened(0.18)*1.25 if pc.b > pc.r*1.25 else pc*1.3,0.9))
 		else: _add(bd.m[0],mt(bd.m[1],(tc if w.top == 8 else pc)*1.35,0.9,bd.m[1].ends_with("png"),bi == 5)); if bd.has("x"): _add(bd.x,mt("stripe.png",Color.WHITE,0.8,true))
 	var sh: Dictionary = Wear.SHOES[w.shoe]; var stex: String = sh.m[1]; if stex == "sh_ank": stex += tag+".jpg"
-	_add(sh.m[0],mt(stex,Color.WHITE if sh.m[2] == "n" else (Wear.COL[w.shc] as Color)*1.2,0.6)); var hc: Color = G.HAIRC[w.hc] if w.age < 2 or w.hair == 3 else Color(0.42,0.41,0.40); var hc2 := Color(hc.r*1.45+0.03,hc.g*1.45+0.03,hc.b*1.45+0.03)
+	if w.top != 26: _add(sh.m[0],mt(stex,Color.WHITE if sh.m[2] == "n" else (Wear.COL[w.shc] as Color)*1.2,0.6))
+	var hc: Color = G.HAIRC[w.hc] if w.age < 2 or w.hair == 3 else Color(0.42,0.41,0.40); var hc2 := Color(hc.r*1.45+0.03,hc.g*1.45+0.03,hc.b*1.45+0.03)
 	var hat: Dictionary = Wear.HATS[w.hat]; var covered: bool = w.hat > 0 and not hat.get("keep",false); var hr := Wear.hair(w.hair)
 	if w.hair == 3: _hair(_add("hijab",mt("hijab.jpg",hc*1.1,0.95)))
 	elif covered and hr[3] != "": _hair(_add("hair_c",mt("hair_fa.png" if f else "hair_mb.png",hc2,0.7,true)))
@@ -102,9 +107,66 @@ func _curl(c: float) -> void:
 		for n in ["index","middle","ring","pinky"]: for j in 3: Q("%s_0%d_%s"%[n,j+1,s],Quaternion(ax,c*[0.55,0.75,0.5][j]*(1.0+0.15*["index","middle","ring","pinky"].find(n))))
 		Q("thumb_02_"+s,Quaternion(ax,c*0.3))
 const CURL := 1.0
+# ---- recorded movement (human/moves.bin, made by tools/moves): 20 bones at 20 frames a second. The order of MOVES is the network code 20+k: only add at the end
+const MOVES := ["salsa","salsa2","lambada","whirl","charles","charles2","indian","indian2","mac","chick","russ","robot","twist","party","party2","club","mick","moon","brk","brk2","mj","flip","wheel","bow","shoot","swing"]
+static var MV := {}; static var MB := PackedByteArray()
+static func moves() -> Dictionary:
+	if MV.is_empty(): MV = JSON.parse_string(FileAccess.get_file_as_string("res://human/moves.json")); MB = FileAccess.get_file_as_bytes("res://human/moves.bin")
+	return MV.c
+static func mlen(n: String) -> float: return (int(moves()[n].n)-(0 if int(MV.c[n].l) == 1 else 1))/float(MV.fps)
+static func moff(n: String, t: float) -> Vector3: # where the pelvis is, relative to standing still
+	var c: Dictionary = moves()[n]; var o: int = int(c.o)+mini(int(t*float(MV.fps)),int(c.n)-1)*166; return Vector3(MB.decode_s16(o),MB.decode_s16(o+2),MB.decode_s16(o+4))/4000.0
+var _bi := PackedInt32Array(); var _was := 0; var _fade := 0.0; var _old: Array[Quaternion] = []; var _oldp := Vector3.ZERO; var clip := ""; var ct := 0.0; var gait := 0.0
+func _sample(n: String, t: float, k: float) -> void: # k: weight over the present pose
+	var c: Dictionary = moves()[n]; var N := int(c.n); var f: float = t*float(MV.fps); var a := int(f); var u := f-a; var b := a+1
+	if int(c.l) == 1: a = a%N; b = b%N
+	else: a = mini(a,N-1); b = mini(b,N-1)
+	var A := int(c.o)+a*166; var C := int(c.o)+b*166; var q := py/0.93439/4000.0
+	var p := Vector3(MB.decode_s16(A),MB.decode_s16(A+2),MB.decode_s16(A+4)).lerp(Vector3(MB.decode_s16(C),MB.decode_s16(C+2),MB.decode_s16(C+4)),u)*q+sk.get_bone_rest(B.pelvis).origin
+	sk.set_bone_pose_position(B.pelvis,p if k >= 1.0 else sk.get_bone_pose_position(B.pelvis).lerp(p,k))
+	for i in 20:
+		var x := A+6+i*8; var y := C+6+i*8; var v := Vector4(MB.decode_s16(x),MB.decode_s16(x+2),MB.decode_s16(x+4),MB.decode_s16(x+6)); var w := Vector4(MB.decode_s16(y),MB.decode_s16(y+2),MB.decode_s16(y+4),MB.decode_s16(y+6)); if v.dot(w) < 0: w = -w
+		v = v.lerp(w,u).normalized(); var r := Quaternion(v.x,v.y,v.z,v.w); sk.set_bone_pose_rotation(_bi[i],r if k >= 1.0 else sk.get_bone_pose_rotation(_bi[i]).slerp(r,k))
+func animate(dt: float, speed: float, mode := 0) -> void:
+	if sk == null: return
+	if _bi.is_empty() or _old.is_empty(): moves(); _bi.clear(); _old.clear(); for b in MV.b: _bi.append(B[b]); _old.append(Quaternion.IDENTITY)
+	if aim > 0: aim -= dt
+	if mode == 11 and hid in Gear.GUNS: mode = (13 if hid == "pistol" else 14) if aim > 0 else 15
+	var loco := speed > 0.35 and not low and mode in [0,10,11,13,14,15]; var kind := mode if mode >= 20 else (100+(mode if mode > 12 else 0) if loco else 200+mode)
+	if kind != _was: # every change of movement melts into the next one
+		_fade = 0.28 if _was != 0 and mode != 6 else 0.0; _was = kind; ct = 0.0; _oldp = sk.get_bone_pose_position(B.pelvis); for i in 20: _old[i] = sk.get_bone_pose_rotation(_bi[i])
+	if mode >= 20:
+		clip = MOVES[mini(mode-20,MOVES.size()-1)]; var l := mlen(clip); lie = 0.0; sk.rotation.x = 0.0; sk.position.y = 0.0; amp = 0.0
+		ct = fmod(Time.get_unix_time_from_system(),l) if int(MV.c[clip].l) == 1 else minf(ct+dt,l); _sample(clip,ct,1.0); for s in ["r","l"]: R("ball_"+s,Vector3.ZERO)
+		_curl(0.35 if not clip in ["shoot","swing"] else 1.3)
+	elif loco:
+		var v: Dictionary = MV.c; var w := speed/py*0.93439; var k := smoothstep(2.1,4.2,w); var k2 := smoothstep(6.0,8.0,w); var lw := mlen("walk"); var lj := mlen("jog")
+		var rate := lerpf(w/float(v.walk.v)/lw,w/float(v.jog.v)/lj,k); rate = clampf(rate,0.35,lerpf(1.55,2.0,k)); gait = fposmod(gait+dt*rate,1.0); idle += dt; lie = move_toward(lie,0.0,dt*1.6); sk.rotation.x = lie*PI*0.5; sk.position.y = lie*0.13; amp = 1.0; phase = gait*TAU
+		if k < 1.0: _sample("walk",gait*lw,1.0)
+		if k > 0.0: _sample("jog",gait*lj,k)
+		if k2 > 0.0: _sample("sprint",gait*mlen("sprint"),k2)
+		for s in ["r","l"]: R("ball_"+s,Vector3.ZERO)
+		if mode >= 13: _guns(mode)
+		elif mode >= 10: var sg: float = q0["gr"]; var q: Quaternion = q0["r"]; Q("clavicle_r",Quaternion.IDENTITY); Q("upperarm_r",(Quaternion(Vector3.RIGHT,1.35) if mode == 10 else Quaternion(Vector3.RIGHT,0.30)*Quaternion(Vector3.BACK,sg*0.10))*q); Q("lowerarm_r",q.inverse()*Quaternion(Vector3.RIGHT,0.1 if mode == 10 else 1.15)*q*(q0["er"] as Quaternion)); Q("hand_r",Quaternion.IDENTITY)
+		_curl(0.45+0.5*k)
+	else:
+		if _fade > 0 or ct == 0.0: for b in ["clavicle_l","clavicle_r","hand_l","hand_r"]: Q(b,Quaternion.IDENTITY)
+		_move(dt,speed,mode if mode < 13 else 0); ct += dt
+		if mode >= 13: _guns(mode)
+	if _fade > 0:
+		_fade -= dt; var k := smoothstep(0.0,0.28,maxf(0.0,_fade)); sk.set_bone_pose_position(B.pelvis,sk.get_bone_pose_position(B.pelvis).lerp(_oldp,k)); for i in 20: Q(MV.b[i],sk.get_bone_pose_rotation(_bi[i]).slerp(_old[i],k))
+func _guns(mode: int) -> void: # 13 pistol in both hands, 14 rifle at the shoulder, 15 carried low
+	var sh := sk.get_bone_rest(B.upperarm_r).origin.x; var y := (sk.get_bone_global_rest(B.upperarm_r).origin.y); var s := sk.scale; var U := Basis(Vector3.UP,0.0); _curl(1.15)
+	for b in ["clavicle_l","clavicle_r"]: Q(b,Quaternion.IDENTITY)
+	var r := Vector3(0.05,y-0.02,-0.50); var l := Vector3(0.00,y-0.05,-0.47)
+	if mode == 14: r = Vector3(0.13,y-0.04,-0.27); l = Vector3(0.10,y-0.05,-0.56)
+	elif mode == 15: r = Vector3(0.14,y-0.38,-0.24) if hid == "rifle" else Vector3(0.20,y-0.46,-0.10); l = Vector3(-0.06,y-0.30,-0.46)
+	_ik("upperarm_r","lowerarm_r","hand_r",r*s,Vector3(0.7,-0.8,0.1)); _turn("hand_r",Basis(Vector3.RIGHT,0.0 if mode < 15 else (0.45 if hid == "rifle" else -0.9)))
+	if mode < 15 or hid == "rifle": _ik("upperarm_l","lowerarm_l","hand_l",l*s,Vector3(-0.7,-0.8,0.1)); _turn("hand_l",Basis(Vector3.UP,-0.35))
+func _turn(b: String, g: Basis) -> void: sk.force_update_all_bone_transforms(); Q(b,(sk.get_bone_global_pose(sk.get_bone_parent(B[b])).basis.orthonormalized().inverse()*g).get_rotation_quaternion()) # wanted rotation in body space
 # mode: 0 move, 1 sit, 2 wave, 3 ride a motorbike, 4 talk, 5 hitch-hike, 6 lying, 7 pillion seat, 8 phone, 9 getting up, 10 point an item, 11 carry one
 var lie := 0.0
-func animate(dt: float, speed: float, mode := 0) -> void:
+func _move(dt: float, speed: float, mode := 0) -> void:
 	if sk == null: return
 	var run := clampf((speed-2.2)/3.0,0,1); amp = move_toward(amp,clampf(speed/1.5,0,1),dt*6); phase = fmod(phase+dt*(speed*(3.7-1.2*run)),TAU); idle += dt
 	lie = move_toward(lie,1.0 if mode == 6 else 0.0,dt*(4.0 if mode == 6 else 1.6)); sk.rotation.x = lie*PI*0.5; sk.position.y = lie*0.13

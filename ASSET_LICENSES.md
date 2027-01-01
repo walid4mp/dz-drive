@@ -143,5 +143,18 @@
 - **بورش 911 (CC BY-SA 4.0):** النسخة المعدّلة `veh/car_c911.res` و`veh/wh_c911.res` و`tex/car_c911.png` منشورة هنا بالترخيص نفسه.
 - **رُفضت:** نماذج BMW M8 ملفاتها مسماة CSR2 (منسوخة من لعبة تجارية) ورفوع مشابهة.
 
+## الحركات والأسلحة والأزياء المضافة في 0.15.0
+| الملفات | المصدر | الترخيص |
+|---|---|---|
+| `human/moves.bin`: 19 رقصة وحركة من التقاط حركي حقيقي (سالسا، لامبادا، هندية، روسية، تشارلستون، ماكارينا، بريك دانس، شقلبات…) | mocap.cs.cmu.edu، نسخة BVH من Bruce Hahne عبر github.com/una-dinosauria/cmu-mocap | «free for use in research and commercial projects worldwide»، مع طلب ذكر NSF EIA-0196217 |
+| `human/moves.bin`: المشي والجري والتصويب والضربة ورقصة النادي | Quaternius, Universal Animation Library، عبر github.com/J-Ponzo/gltf-universal-animation-library | CC0 |
+| `wpn/w_pistol.glb`, `w_rifle.glb` | Poly Haven: Service Pistol، Bolt Action Rifle 7.62 (Mateusz Sadek) | CC0 |
+| `wpn/w_bat, w_katana, w_crowbar, w_axe, w_machete` | Poly Haven: Baseball Bat (Enrique Martín)، Antique Katana 01 (Tal Swicegood)، Crowbar 01 (Alexander Otterbeck)، Hatchet (James Ray Cock, Ulan Cabanilla)، Machete (Ulan Cabanilla) | CC0 |
+| `human/*_tux, bow, dbsuit, fsuit` | toigo_suit_with_dinner_jacket, toigo_suit_with_jacket_and_bowtie, toigo_male_double-breasted_suit, toigo_female_suit (MRT)، حزمة MakeHuman suits01 | CC0 |
+| `human/*_hero`, `human/*_jup` | culturalibre_hero_suit_1 (culturalibre)، matcreator_mc-scifi-armor_jupiter7 (MatCreator)، حزمة suits02 | CC0 |
+| `wpn/target.png, flash.png`, `snd/gun_p, gun_r, dry, swish` | مولّدة برمجيًا | ملك المشروع |
+
+الأدوات: `tools/moves/` و`tools/skins.py`. رُفضت قطع من الحزم نفسها لأن ترخيصها AGPL أو CC-BY-NC.
+
 ## العلامات التجارية
 أسماء المركبات (Renault وFerrari وLamborghini وKawasaki وDucati وغيرها) ملك لأصحابها، وترخيص المجسم لا يمنح حق الاسم أو التصميم. السيارات المصنوعة للمشروع بلا شعارات، والنماذج الجاهزة المذكورة أعلاه تحمل شعاراتها. قبل النشر التجاري خذ إذن الشركات، أو اجعل `REAL = false` في `scripts/game.gd` لتظهر أسماء مخترعة.

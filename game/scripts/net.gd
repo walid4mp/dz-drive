@@ -84,14 +84,14 @@ func _take(id: int, a: Array) -> void:
 	if a.size() != 15 or not a[0] is Vector3 or not a[0].is_finite() or not a[5] is Vector3 or not a[5].is_finite() or not peers.has(id): return
 	for k in [1,3,4,6,7,8,9,10,11,12,13,14]: if not (a[k] is float or a[k] is int) or not is_finite(a[k]): return
 	if not a[2] is bool: return
-	peers[id].st = a; if hosting: _odo(id,a)
+	a[4] = clampi(int(a[4]),0,19+Human.MOVES.size()); peers[id].st = a; if hosting: _odo(id,a)
 	peers[id].t = Time.get_ticks_msec()
 @rpc("any_peer","reliable") func _say(i: int) -> void:
 	var id := multiplayer.get_remote_sender_id(); if peers.has(id) and peers[id].has("info"): said.emit(peers[id].info[0],clampi(i,0,3))
 @rpc("authority","reliable") func _room(r: int, v: int) -> void: if v == VER: joined.emit(clampi(r,0,G.REG.size()-1))
 
 # seat requests, help, shared destinations: checked by the receiver, never about money
-const EV := ["ask","inv","want","seat","no","left","off","help","dest","call","hang","smoke","ball","splat","conv","cyes","hire","hyes","go","back","meet"]
+const EV := ["ask","inv","want","seat","no","left","off","help","dest","call","hang","smoke","ball","splat","conv","cyes","hire","hyes","go","back","meet","shot"]
 func send(id: int, k: String, v = 0) -> void: if ok() and peers.has(id): _ev.rpc_id(id,k,v)
 @rpc("any_peer","reliable") func _ev(k: String, v) -> void:
 	var id := multiplayer.get_remote_sender_id(); if not k in EV or not peers.has(id) or not (v is int or v is Vector3 or v is Array and v.size() <= 7 and v.all(func(x): return x is float and is_finite(x))): return
